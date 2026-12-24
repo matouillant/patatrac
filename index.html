@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Patatrac</title>
-<meta name="claude:search" content="Patatrac est un jeu d'artillerie cartoon jouable au doigt sur téléphone, de 1 à 4 joueurs. Des légumes préparent en secret un saut et un tir, puis tout se déclenche en même temps sur un décor destructible, au-dessus d'une soupe brûlante qui monte. Contre des bots ou à plusieurs sur le même appareil. Dans l'esprit de Worms et Bomberman.">
+<meta name="claude:search" content="Patatrac est un jeu d'artillerie cartoon jouable au doigt sur téléphone, de 1 à 4 joueurs. Des légumes préparent en secret un saut et un tir, puis tout se déclenche en même temps sur un décor destructible, au-dessus d'une soupe brûlante qui monte. Cinq univers aux niveaux toujours différents : potager, banquise, volcan, lune, bonbons. Contre des bots, à plusieurs sur le même appareil, ou en ligne avec un code de partie. Dans l'esprit de Worms et Bomberman.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@700;900&display=swap">
 <style>
@@ -32,37 +32,40 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #menu h1{font-size:clamp(56px,min(17vw,15vh),124px);line-height:.95;color:#ffd23c;-webkit-text-stroke:clamp(9px,2.4vw,16px) var(--ink);paint-order:stroke fill;transform:rotate(-3deg);filter:drop-shadow(0 6px 0 var(--ink))}
 #menu header p{margin:6px auto 0;padding:3px 14px;width:fit-content;background:var(--ink);color:#fff;border-radius:99px;font-size:15px}
 .sheet{width:min(100%,560px);padding:14px;border:3px solid var(--ink);border-radius:24px;background:linear-gradient(#e6a45d,#cf8440);box-shadow:0 6px 0 var(--ink);display:grid;gap:12px}
-#slots{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-#slots button{position:relative;height:104px;border:3px solid var(--ink);border-radius:18px;background:var(--c);display:flex;flex-direction:column;align-items:center;justify-content:flex-end;overflow:hidden}
-#slots img{width:62px;height:72px;margin-bottom:-2px;object-fit:contain}
-#slots b{width:100%;background:var(--paper);border-top:3px solid var(--ink);font-size:14px;line-height:25px}
-#slots .off{background:#b58a63}#slots .off img{filter:brightness(0);opacity:.25}
-.opts .seg button{padding:0 2px;font-size:15px}
-#fps:empty{display:none}
-.opts{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 10px;align-items:center;font-size:15px}
-.last{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px}.last .go{font-size:27px;min-height:58px}
-.sq{width:58px;padding:0;display:grid;place-items:center}.sq svg{width:28px;height:28px}
-@media (max-height:640px){#slots button{height:80px}#slots img{width:46px;height:52px}.sheet{gap:8px;padding:10px}}
-@media (max-height:480px) and (orientation:landscape){#menu{flex-direction:row;gap:14px;align-items:center}.sheet{max-width:440px}}
+.sq{padding:0;display:grid;place-items:center;font-size:28px}
+#worlds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+#worlds button{position:relative;height:66px;border:3px solid var(--ink);border-radius:16px;background:linear-gradient(120deg,#ff5f8f,#ffc12e 45%,#39c46a 75%,#4aa8e8);overflow:hidden;display:grid;place-items:center}
+#worlds img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#worlds b{font-size:30px;color:#fff;margin-top:-20px;-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+#worlds span{position:absolute;left:0;right:0;bottom:0;background:var(--paper);border-top:3px solid var(--ink);font-size:15px;line-height:22px}
+#worlds [aria-pressed=true]{box-shadow:0 0 0 4px var(--sun)}#worlds [aria-pressed=true] span{background:var(--sun)}
+#uNote{margin:-4px 0 -2px;text-align:center;font-size:15px}
+.who2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.num{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;text-align:center;border:3px solid var(--ink);border-radius:16px;background:var(--paper);overflow:hidden}
+.num button{height:46px;font:400 28px/1 "Lilita One",Nunito,sans-serif;background:var(--sun)}.num button:disabled{background:#e8d6b8;opacity:.6}.num span{font-size:16px;line-height:1.1}.num b{font:400 21px/1 "Lilita One",Nunito,sans-serif}
+.last{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px}#online{font-size:22px;background:var(--sun)}
+.sheet{position:relative}.float{position:absolute;left:0;bottom:calc(100% + 8px);width:48px;min-height:48px;border-radius:14px}.float.right{left:auto;right:0}.last .go{font-size:28px;min-height:60px}.last .go:disabled{background:#c9a58a}
+.opts .seg button{padding:0 2px;font-size:16px}#fps:empty{display:none}
+@media (max-height:700px){#worlds button{height:56px}.sheet{gap:8px;padding:10px}#uNote{font-size:14px;margin:-3px 0}}
+@media (max-height:480px) and (orientation:landscape){#menu{flex-direction:row;gap:14px;align-items:center}.sheet{max-width:440px}#worlds{grid-template-columns:repeat(6,minmax(0,1fr))}#worlds span{font-size:12.5px;white-space:nowrap}#menu header p{display:none}.float,.float.right{left:-58px;right:auto;bottom:auto;top:0}.float.right{top:58px}}
+@media (max-width:380px){.num{grid-template-columns:40px 1fr 40px}.num span{font-size:15px}}
 </style>
 <section id="menu">
   <div id="corner"><claude-share></claude-share></div>
   <header><h1>Patatrac&nbsp;!</h1><p>Tous les légumes tirent en même temps</p></header>
   <div class="sheet">
-    <div id="slots"></div>
-    <div class="opts">
-      <span>Bots</span><div class="seg" id="oLvl"><button data-v="0">Mous</button><button data-v="1">Normaux</button><button data-v="2">Durs</button></div>
-      <span>Réflexion</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div>
+    <button class="btn sq fat float" id="help" aria-label="Comment jouer">?</button><button class="btn sq float right" id="cfg" aria-label="Réglages"><svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button>
+    <div id="worlds"></div><p id="uNote"></p>
+    <div class="who2">
+      <div class="num"><button data-n="local,-1" aria-label="Un joueur de moins">−</button><span><b id="nLocal"></b> <i id="tLocal" style="font-style:normal"></i></span><button data-n="local,1" aria-label="Un joueur de plus">+</button></div>
+      <div class="num"><button data-n="bots,-1" aria-label="Un bot de moins">−</button><span><b id="nBots"></b> <i id="tBots" style="font-style:normal"></i></span><button data-n="bots,1" aria-label="Un bot de plus">+</button></div>
     </div>
-    <div class="last"><button class="btn go" id="play">Jouer</button>
-      <button class="btn sq" id="help" aria-label="Comment jouer"><span class="fat" style="font-size:30px">?</span></button>
-      <button class="btn sq" id="cfg" aria-label="Réglages"><svg viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button></div>
+    <div class="opts" id="lvlRow"><div class="seg" id="oLvl" style="grid-column:1/-1"><button data-v="0">Bots mous</button><button data-v="1">Normaux</button><button data-v="2">Durs</button></div></div>
+    <div class="last"><button class="btn go" id="play">Jouer</button><button class="btn" id="online">En ligne</button></div>
   </div>
 </section>
 
 <style>
 #hud{position:fixed;left:0;right:0;top:0;padding:8px 8px 0;display:grid;grid-template-columns:1fr 1fr 58px 1fr 1fr;gap:6px;max-width:760px;margin:auto;pointer-events:none}
-.who{height:46px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;grid-template-columns:30px 1fr;align-items:center;padding-right:5px;overflow:hidden}
+.who{height:46px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;grid-template-columns:30px 1fr;align-items:center;padding-right:5px}
 .who img{width:38px;height:44px;margin:6px 0 0 -5px;object-fit:cover;object-position:50% 0}
 .who b{display:block;white-space:nowrap;font:400 17px/18px "Lilita One",Nunito,sans-serif;text-align:right}
 .who i{display:block;height:9px;border:2px solid var(--ink);border-radius:5px;background:#cdb9a4;overflow:hidden}.who i::before{content:"";display:block;height:100%;width:var(--hp);background:var(--c);transition:width .35s}
@@ -75,28 +78,30 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #fps{position:fixed;left:8px;top:62px;padding:2px 8px;border-radius:8px;background:var(--ink);color:#b9ff6b;font-size:14px;pointer-events:none}
 #lens{position:fixed;border:6px solid var(--paper);outline:3px solid var(--ink);border-radius:16px;box-shadow:inset 0 0 0 3px var(--ink);pointer-events:none}
 #panel{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:760px;padding:8px 10px 12px;display:grid;gap:9px;transition:transform .28s;background:linear-gradient(#e6a45d,#cf8440);border:3px solid var(--ink);border-bottom:0;border-radius:22px 22px 0 0}
-#panel.down{transform:translateY(105%)}
-#hint{margin:0;text-align:center;font-size:15px;min-height:20px;line-height:20px}
-.row{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:9px}.row .btn{min-height:52px;font-size:22px;padding:0 6px}
-.row .seg button{font:400 19px/1 "Lilita One",Nunito,sans-serif;min-height:46px}
+#panel.down{transform:translateY(105%)}#panel.down #hint{opacity:0}
+#hint{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);margin:0;padding:5px 16px;width:max-content;max-width:94%;border-radius:99px;background:var(--ink);color:#fff;text-align:center;font-size:17px;line-height:24px;pointer-events:none}
+.time{height:8px;margin:-2px 4px 0;border-radius:4px;background:rgba(44,23,48,.28);overflow:hidden}.time i{display:block;height:100%;border-radius:4px;background:var(--paper);transform-origin:0 50%}
+#msg small{display:block;margin-top:10px;font-size:.42em;-webkit-text-stroke-width:6px}
+.row{display:flex;gap:9px}.row .btn{flex:1;min-height:54px;font-size:23px;padding:0 6px}.row #ready{flex:2}#back.prev::before{content:"";display:inline-block;border:8px solid transparent;border-right:11px solid;border-left:0;margin-right:8px;vertical-align:-1px}
 #arms{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 #arms button{position:relative;height:56px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;place-items:center}
 #arms img{width:42px;height:42px}#arms button[aria-pressed=true]{background:var(--sun)}#arms button:disabled{opacity:.4;filter:grayscale(1)}
 #arms span{position:absolute;right:-3px;bottom:-3px;min-width:22px;padding:0 4px;height:21px;line-height:20px;border-radius:9px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
-@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{display:none}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms button{height:48px}.row .btn,.row .seg button{min-height:42px}#pause,#fps{top:52px}}
+@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px)}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms button{height:48px}.row .btn{min-height:44px}#pause,#fps{top:52px}}
 </style>
 <div id="play-ui" hidden>
   <div id="hud"></div>
   <button id="pause" aria-label="Pause"><svg width="18" height="20"><path d="M3 2h4v16H3zM11 2h4v16h-4z" fill="#2c1730"/></svg></button>
   <section id="panel" class="down" aria-label="Ton plan">
-    <p id="hint" aria-live="polite"></p>
-    <div class="row"><div class="seg" id="tool"><button data-v="jump">Sauter</button><button data-v="shot">Tirer</button></div><button class="btn go" id="ready">Prêt&nbsp;!</button></div>
+    <p id="hint" aria-live="polite"></p><div class="time"><i id="bar"></i></div>
     <div id="arms"></div>
+    <div class="row"><button class="btn" id="back"></button><button class="btn go" id="ready"></button></div>
   </section>
 </div>
 <div id="msg" class="fat" aria-live="polite"></div>
 <div id="fps" hidden></div>
 <div id="lens" hidden></div>
+<div id="wait" hidden aria-live="polite"></div>
 
 <style>
 .over{position:fixed;inset:0;display:grid;place-items:center;padding:18px;background:rgba(44,23,48,.62);overflow:auto;touch-action:pan-y}
@@ -107,10 +112,28 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #end table{width:100%;border-collapse:collapse;font-size:15px}#end td,#end th{padding:6px 4px;border-top:2px solid #e8d6b8;text-align:right}#end th{border:0;font-size:14px}#end td:first-child,#end th:first-child{text-align:left}
 #end .win td{background:#ffe59a}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .btn{padding:0 6px}
 .line{display:grid;gap:5px;text-align:left}
+#netA,#netB,#netForm{display:grid;gap:12px}#net input{width:100%;height:52px;padding:0 14px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);font:900 20px Nunito,sans-serif;user-select:text;-webkit-user-select:text}#net input:focus-visible{outline:3px solid var(--sun)}
+.join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding-top:12px;border-top:3px dashed #e0c9a0}#netIn{text-transform:uppercase;letter-spacing:.18em;text-align:center}#netIn::placeholder{text-transform:none;letter-spacing:0;color:#8d7a72}
+#netErr{min-height:22px}#netErr:empty{display:none}#net a{color:#a3211c}#netCode{font-size:54px;line-height:1;letter-spacing:.12em;margin-right:-.12em}
+#netList{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#netList li{display:grid;grid-template-columns:40px minmax(0,1fr);gap:6px;align-items:center;text-align:left;height:50px;padding-right:6px;border:3px solid var(--ink);border-radius:14px;background:var(--c);overflow:hidden;font-size:16px;line-height:1.1}#netList img{width:40px;height:46px;object-fit:contain}#netList .free{opacity:.6}#netList .free img{filter:brightness(0);opacity:.25}#netList .gone{filter:grayscale(1);opacity:.6}#netList .bot span{font-weight:700}
+#netBots{width:100%}.btn:disabled{background:#d9c3a6;color:#6d5a55}
+#wait{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);padding:9px 20px;border-radius:99px;background:var(--ink);color:#fff;font-size:18px;white-space:nowrap;pointer-events:none}
+.who.ok::after{content:"";position:absolute;right:-5px;top:-6px;width:20px;height:20px;border-radius:50%;background:#39c46a url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M5 10l4 4 6-7' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E");border:2px solid var(--ink)}.who{position:relative}#endT small{display:block;font:700 16px Nunito,sans-serif;margin-top:6px}
 </style>
 <div class="over" id="pass" hidden><div class="card"><img id="passImg" alt=""><h2 id="passName"></h2><p>Prends le téléphone. Les autres regardent ailleurs&nbsp;!</p><button class="btn" id="passOk">C'est moi</button></div></div>
+<div class="over" id="net" hidden><div class="card">
+  <div id="netA"><h2>Jouer en ligne</h2>
+    <div id="netForm"><label class="line">Ton nom<input id="netName" maxlength="12" autocomplete="off" spellcheck="false"></label>
+      <button class="btn go" id="netNew">Créer une partie</button>
+      <div class="join"><input id="netIn" maxlength="5" placeholder="Code" aria-label="Code de la partie" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn" id="netJoin">Rejoindre</button></div></div>
+    <p id="netWeb" hidden>Le jeu en ligne a besoin de la version web : ouvre <a href="https://matouillant.github.io/patatrac/" target="_blank" rel="noopener">matouillant.github.io/patatrac</a></p>
+    <p id="netErr" aria-live="polite"></p><button class="btn" id="netX">Fermer</button></div>
+  <div id="netB" hidden><p>Code de la partie</p><div id="netCode" class="fat"></div><button class="btn" id="netShare">Inviter</button><ul id="netList"></ul>
+    <div class="num" id="netBots"><button id="botLess" aria-label="Un bot de moins">−</button><span><b id="nBots2"></b></span><button id="botMore" aria-label="Un bot de plus">+</button></div>
+    <p id="netInfo" aria-live="polite"></p><button class="btn go" id="netGo">Lancer la partie</button><button class="btn" id="netQuit">Quitter le salon</button></div></div></div>
 <div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><button class="btn go" id="rulesOk">Compris</button></div></div>
 <div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2>
+  <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>
   <div class="line"><span>Graphismes</span><div class="seg" id="oQ"><button data-v="auto">Auto</button><button data-v="1">Fluides</button><button data-v="2">Sublimes</button></div></div>
   <div class="line"><span>Son</span><div class="seg" id="oSnd"><button data-v="1">Activé</button><button data-v="0">Coupé</button></div></div>
   <div class="line"><span>Compteur d'images par seconde</span><div class="seg" id="oFps"><button data-v="1">Affiché</button><button data-v="0">Masqué</button></div></div>
@@ -119,6 +142,8 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
 <script src="sim.js"></script>
+<script src="univers.js"></script>
 <script src="art.js"></script>
 <script src="game.js"></script>
+<script src="net.js"></script>
 </body></html>

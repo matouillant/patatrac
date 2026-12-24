@@ -1,14 +1,14 @@
 /* Patatrac : rendu Phaser, commandes tactiles, déroulement des parties. */
 {
 'use strict';
-const $ = i => document.getElementById(i), P = Patatrac, { Sim, WEAPONS, ARSENAL, R, DT, JUMP_MAX, SHOT_MAX, clamp } = P, { VEG, BIOMES, INK } = Art;
+const $ = i => document.getElementById(i), P = Patatrac, { Sim, WEAPONS, ARSENAL, R, DT, clamp } = P, { VEG, INK } = Art, UNI = Univers;
 const hex = s => parseInt(s.slice(1), 16), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- préférences ----------
-const set = { slots: ['j', 'bot', 'bot', 'bot'], lvl: 1, time: 10, q: 'auto', snd: 1, fps: 0, seen: 0 };
-try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-1') || '{}')); } catch (e) { /* stockage indisponible */ }
-const save = () => { try { localStorage.setItem('patatrac-1', JSON.stringify(set)); } catch (e) { /* idem */ } };
+const set = { uni: 'hasard', local: 1, bots: 3, lvl: 1, time: 20, q: 'auto', snd: 1, fps: 0, tut: 0, recent: [], name: '' };
+try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-2') || '{}')); } catch (e) { /* stockage indisponible */ }
+const save = () => { try { localStorage.setItem('patatrac-2', JSON.stringify(set)); } catch (e) { /* idem */ } };
 
 // ---------- qualité graphique ----------
 // 1 = téléphone (45 FPS plancher), 2 = PC. "cut" monte tout seul si le rythme baisse.
@@ -36,7 +36,7 @@ const Snd = {
 const FRAG = `
 #define SHADER_NAME PATATRAC
 precision highp float;
-uniform sampler2D uMainSampler; uniform vec2 uRes; uniform float uT, uSoup, uZ; uniform vec4 uW[4]; uniform vec2 uSun; uniform vec3 uSunC;
+uniform sampler2D uMainSampler; uniform vec2 uRes; uniform float uT, uSoup, uZ, uRay; uniform vec4 uW[4]; uniform vec2 uSun; uniform vec3 uSunC;
 varying vec2 outTexCoord;
 vec3 at(vec2 p){ p=clamp(p,vec2(1.),uRes-1.); return texture2D(uMainSampler,vec2(p.x,uRes.y-p.y)/uRes).rgb; }
 void main(){
@@ -53,7 +53,7 @@ void main(){
   } else { c=at(q); if(ca>.4){ vec2 o=vec2(min(ca,9.)*.45*uZ,0.); c.r=at(q+o).r; c.b=at(q-o).b; } }
   vec2 v=p-uSun; float a=atan(v.y,v.x), l=length(v)/uRes.y;
   float ray=(.5+.5*sin(a*23.+uT*.13))*(.5+.5*sin(a*11.-uT*.09));
-  c+=uSunC*(ray*.24*exp(-l*1.7)+.10*exp(-l*4.));
+  c+=uSunC*uRay*(ray*.24*exp(-l*1.7)+.10*exp(-l*4.));
   vec2 e=outTexCoord-.5; c*=1.06-dot(e,e)*.5;
   gl_FragColor=vec4(c,1.);
 }`;
@@ -65,14 +65,14 @@ if (window.Phaser) Post = class extends Phaser.Renderer.WebGL.Pipelines.PostFXPi
     const w = this.renderer.width, h = this.renderer.height, z = V.z * L.dpr, B = G.B;
     this.set2f('uRes', w, h); this.set1f('uT', V.t); this.set1f('uSoup', (V.soup - V.y) * z); this.set1f('uZ', z);
     this.set4fv('uW', waves.flatMap(o => [(o.x - V.x) * z, (o.y - V.y) * z, o.r * z, o.f]));
-    this.set2f('uSun', w * .786, h * .17); const c = hex(B.sun); this.set3f('uSunC', (c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255);
+    this.set2f('uSun', w * (B.sx * 1.1 - .05), h * (B.sy * 1.1 - .05)); const c = hex(B.sun); this.set3f('uSunC', (c >> 16) / 255, (c >> 8 & 255) / 255, (c & 255) / 255); this.set1f('uRay', B.night ? .35 : 1);
   }
 };
 
 // ---------- état ----------
 const V = { t: 0, z: 1, x: 0, y: 0, w: 1, h: 1, soup: 0, mx: 0 }; // vue : coin et taille en unités du monde
-const G = { mode: 'menu', sim: null, B: BIOMES[0], who: [], plans: [], wins: {}, speed: 1, slow: 0, acc: 0, wait: 0, paused: false };
-let S = null, K = 1, gSoup, gAim, gBar, ghost, lens, mark; // scène Phaser
+const G = { mode: 'menu', sim: null, B: null, step: 1, who: [], plans: [], wins: {}, speed: 1, slow: 0, acc: 0, wait: 0, paused: false };
+let S = null, K = 1, gSoup, gAim, gBar, ghost, hand, lens, mark; // scène Phaser
 
 // ---------- atlas : tous les sprites dans une seule texture ----------
 function buildAtlas() {
@@ -87,11 +87,12 @@ function buildAtlas() {
   put('drop', 20, 20, c => { c.fillStyle = INK; c.fill(Art.E(10, 10, 9, 9)); c.fillStyle = '#fff'; c.fill(Art.E(10, 10, 6.500, 6.500)); });
   put('clod', 24, 24, c => { c.lineWidth = 4; c.strokeStyle = INK; c.lineJoin = 'round'; const p = Art.D('M4 9L12 3L20 8L19 18L9 21L4 16Z'); c.stroke(p); c.fillStyle = '#fff'; c.fill(p); });
   put('leaf', 20, 14, c => { c.fillStyle = '#fff'; c.fill(Art.D('M1 7Q10 -4 19 7Q10 18 1 7Z')); });
+  put('main', 64, 70, c => { c.lineWidth = 5; c.strokeStyle = INK; c.lineJoin = 'round'; const p = Art.D('M22 6Q29 3 31 11V30Q37 25 41 32Q47 28 50 35Q58 33 58 42V50Q57 66 40 66H32Q22 66 17 56L6 40Q6 33 13 35L20 41V11Q20 7 22 6Z'); c.fillStyle = '#fff'; c.fill(p); c.stroke(p); c.lineWidth = 3; c.stroke(Art.D('M31 30V42M41 33V43M50 37V44')); });
   put('shade', 64, 20, c => { c.fillStyle = 'rgba(30,10,40,.35)'; c.fill(Art.E(32, 10, 30, 8)); });
   for (const o of [...live, ...free]) (o.im || o).destroy(); live.length = free.length = 0; // particules liées à l'ancien atlas
   if (S.textures.exists('atl')) S.textures.remove('atl');
   const t = S.textures.addCanvas('atl', c); for (const n in fr) { const [a, b, w, h] = fr[n]; t.add(n, 0, a * K, b * K, w * K, h * K); }
-  if (ghost) { ghost.setTexture('atl', 'patateidle'); mark.box.setTexture('atl', 'box'); mark.ic.setTexture('atl', 'soin'); }
+  if (ghost) { ghost.setTexture('atl', 'patateidle'); mark.box.setTexture('atl', 'box'); mark.ic.setTexture('atl', 'soin'); hand.setTexture('atl', 'main'); }
 }
 const spr = (n, x, y, d) => S.add.image(x, y, 'atl', n).setScale(1 / K).setDepth(d);
 const urls = {}; // vignettes HTML
@@ -104,13 +105,21 @@ function region() { // zone libre à l'écran, en px CSS
   if (G.mode === 'menu') { const a = $('menu').querySelector('header').getBoundingClientRect(), b = $('menu').querySelector('.sheet').getBoundingClientRect(); return b.left > a.right - 4 ? { x: 0, y: a.bottom, w: b.left, h: h - a.bottom } : { x: 0, y: a.bottom, w, h: Math.max(60, b.top - a.bottom + 6) }; }
   const a = $('hud').getBoundingClientRect().bottom, p = $('panel').offsetHeight; return { x: 0, y: a, w, h: h - a - p + 14 };
 }
-function newWorld(menu, players) {
-  G.B = menu && G.sim ? G.B : pick(BIOMES);
+/** Fiche d'un niveau : tout ce qu'il faut pour le recréer à l'identique sur un autre appareil. */
+function newSpec(menu) {
   const r = region(), a = r.h / r.w; let W, H;
   if (menu) { H = 260; W = Math.round(clamp(260 / a, 420, 1600)); }
   else if (a >= .95) { W = 580; H = Math.round(clamp(580 * a, 700, 1060)); }
   else { H = 620; W = Math.round(clamp(620 / a, 760, 1560)); }
-  G.sim = new Sim({ seed: Math.floor(Math.random() * 1e9), W, H, players, menu });
+  const u = set.uni === 'hasard' ? pick(UNI.filter(x => x.id !== G.lastU)).id : set.uni; if (!menu) G.lastU = u;
+  return { seed: Math.floor(Math.random() * 2 ** 31), uni: u, pal: rnd() < .6 ? 0 : 1, W, H, avoid: set.recent };
+}
+function newWorld(menu, players, spec = newSpec(menu)) {
+  const u = UNI.find(x => x.id === spec.uni), q = P.rng(spec.seed ^ 0x2f1), pal = u.pal[spec.pal];
+  G.U = u; G.B = { mote: u.mote, ...pal, world: u.id, seed: spec.seed % 1e6, sx: q() < .5 ? .14 + q() * .22 : .64 + q() * .22, sy: .13 + q() * .13 };
+  G.level = `${u.lieu[Math.floor(q() * u.lieu.length)]} ${u.de[Math.floor(q() * u.de.length)]}`;
+  G.sim = new Sim({ ...spec, uni: u.phys, players, menu });
+  if (!menu) { set.recent = [G.sim.layout, ...spec.avoid].slice(0, 3); save(); }
   V.soup = G.sim.soup; G.holes = [];
   buildAtlas(); layout(true); buildTerrain(); buildActors();
 }
@@ -128,8 +137,9 @@ function buildSky() {
   let list = [Art.sky(w * k, h * k, B), Art.hills(w * k, h * k, B, 0, L.hi), Art.hills(w * k, h * k, B, 1, L.hi), Art.hills(w * k, h * k, B, 2, L.hi)];
   if (!L.hi) { const o = list[0]; for (const q of list.slice(1)) o.x.drawImage(q, 0, 0); list = [o]; } // un seul calque sur téléphone
   bg = list.map((c, i) => { const n = 'bg' + i; if (S.textures.exists(n)) S.textures.remove(n); S.textures.addCanvas(n, c); return { im: S.add.image(0, 0, n).setOrigin(0).setDepth(i * 2), par: i * .3 + .1, m }; });
-  clouds = Array.from({ length: L.hi ? 7 : 3 }, (_, i) => { const c = spr('cloud', V.x + rnd(V.w), V.y + V.h * rnd(.05, .34), 1).setAlpha(G.B.id === 'automne' ? .5 : .92); c.k = rnd(.5, 1.1) * V.h / 760; c.setScale(c.k / K); c.v = 6 * c.k + i; return c; });
-  motes = Array.from({ length: L.amb }, () => { const im = spr(B.id === 'hiver' ? 'dot' : B.id === 'automne' ? 'leaf' : 'glow', V.x + rnd(V.w), V.y + rnd(V.h), rnd() < .3 ? 33 : 9); const s = rnd(.4, 1); im.setTint(hex(B.leaf)); im.setScale((B.id === 'automne' ? .8 : B.id === 'hiver' ? .45 : .22) * s / K); im.setAlpha(B.id === 'potager' ? .7 : .9); return { im, s, p: rnd(6) }; });
+  clouds = Array.from({ length: G.B.world === 'lune' ? 0 : L.hi ? 7 : 3 }, (_, i) => { const c = spr('cloud', V.x + rnd(V.w), V.y + V.h * rnd(.05, .34), 1).setAlpha(G.B.world === 'volcan' ? .45 : G.B.night ? .4 : G.B.sky[1] === '#f5786a' ? .5 : .92).setTint({ volcan: 0x6a4058, bonbons: 0xffd0ea }[G.B.world] || 0xffffff); c.k = rnd(.5, 1.1) * V.h / 760; c.setScale(c.k / K); c.v = 6 * c.k + i; return c; });
+  const M = { neige: ['dot', .45, .9], feuille: ['leaf', .8, .9], pollen: ['glow', .22, .7], braise: ['glow', .2, 1], poussiere: ['glow', .14, .8], sucre: ['dot', .3, .9] }[B.mote];
+  motes = Array.from({ length: L.amb }, (_, i) => { const im = spr(M[0], V.x + rnd(V.w), V.y + rnd(V.h), rnd() < .3 ? 33 : 9), s = rnd(.4, 1); im.setTint(B.mote === 'sucre' ? [0xff8fbe, 0x8fdcff, 0xffe27a, 0xffffff][i % 4] : hex(B.leaf)).setScale(M[1] * s / K).setAlpha(M[2]); if (B.mote === 'braise') im.setBlendMode(1); return { im, s, p: rnd(6) }; });
   placeSky();
 }
 function placeSky() { for (const b of bg) b.im.setPosition(V.x - V.w * b.m - V.mx * b.par * V.w * .04, V.y - V.h * b.m).setDisplaySize(V.w * (1 + 2 * b.m), V.h * (1 + 2 * b.m)); }
@@ -143,9 +153,9 @@ function buildTerrain() {
     const tx = S.textures.addCanvas(name, c); tx.add('t', 0, 1, 1, n, n);
     tiles.push({ n: name, tx, x: c.x, i, j, im: S.add.image(i * T, j * T, name, 't').setOrigin(0).setScale(1 / TS).setDepth(10) });
   }
-  tufts = []; const r = P.rng(G.sim.seed), gap = L.hi ? 17 : 44;
+  tufts = []; const r = P.rng(G.sim.seed), W0 = G.B.world, gap = (L.hi ? 17 : 44) * { potager: 1, banquise: 1.7, volcan: 1.7, lune: 2.4, bonbons: 2 }[W0];
   for (const l of G.sim.lands) for (let k = 12; k < l.top.length - 12; k += gap * (.6 + r() * .8) | 0) {
-    const x = l.x0 + k, y = l.top[k], im = spr(r() < .2 ? 'tuft1' : r() < .15 ? 'tuft2' : 'tuft0', x, y + 5, r() < .3 ? 23 : 11).setOrigin(.5, .95); const s = (G.B.id === 'hiver' ? .32 : .5) + r() * .4; im.setScale(s / K); tufts.push({ im, x, y, p: r() * 6 });
+    const x = l.x0 + k, y = l.top[k], im = spr(r() < .2 ? 'tuft1' : r() < .15 ? 'tuft2' : 'tuft0', x, y + 5, r() < .3 ? 23 : 11).setOrigin(.5, .95); if (!G.sim.solid(x, y + 3)) { im.destroy(); continue; } const s = (W0 === 'potager' ? .5 : .42) + r() * .4; im.setScale(s / K); tufts.push({ im, x, y, p: r() * 6 });
   }
 }
 function crater(x0, y0, x1, y1, path, grow, replay) {
@@ -160,8 +170,8 @@ function crumb(runs) { // efface une miette, contour compris
   for (const t of tiles) for (const [x, y, w] of runs) if (x < (t.i + 1) * T + 6 && x + w > t.i * T - 6 && y > t.j * T - 6 && y < (t.j + 1) * T + 6) { t.x.setTransform(TS, 0, 0, TS, 1 - t.i * T * TS, 1 - t.j * T * TS); t.x.clearRect(x - 4.5, y - 4.5, w + 9, 10); dirty.add(t); }
 }
 function buildActors() {
-  actors.forEach(a => { a.im.destroy(); a.sh.destroy(); a.wp.destroy(); }); shots.forEach(o => o.destroy()); shots.clear(); boxes.forEach(o => { o.b.destroy(); o.c.destroy(); }); boxes.clear(); floats.forEach(f => f.im.destroy());
-  actors = G.sim.chars.map(c => ({ c, sh: spr('shade', c.x, c.y, 19), im: spr(c.veg.id + 'idle', c.x, c.y, 21).setOrigin(.5, 82 / 146), wp: spr('tomate', c.x, c.y, 22).setVisible(false), sq: 0, sv: 0, hurt: 0, blink: rnd(1, 4), dir: c.x > G.sim.W / 2 ? -1 : 1, rot: 0, frame: '', p: rnd(6) }));
+  actors.forEach(a => { a.im.destroy(); a.sh.destroy(); a.wp.destroy(); if (a.nm) a.nm.destroy(); }); shots.forEach(o => o.destroy()); shots.clear(); boxes.forEach(o => { o.b.destroy(); o.c.destroy(); }); boxes.clear(); floats.forEach(f => f.im.destroy());
+  actors = G.sim.chars.map(c => ({ c, sh: spr('shade', c.x, c.y, 19), im: spr(c.veg.id + 'idle', c.x, c.y, 21).setOrigin(.5, 82 / 146), wp: spr('tomate', c.x, c.y, 22).setVisible(false), sq: 0, sv: 0, hurt: 0, blink: rnd(1, 4), dir: c.x > G.sim.W / 2 ? -1 : 1, rot: 0, frame: '', p: rnd(6), nm: G.names && G.mode !== 'menu' && S.add.text(0, 0, G.names[c.id], { fontFamily: 'Nunito, sans-serif', fontStyle: '900', fontSize: '30px', color: '#ffffff', stroke: INK, strokeThickness: 8 }).setOrigin(.5, 1).setScale(.5).setDepth(25) }));
   const deep = Array.from({ length: L.hi ? 14 : 7 }, (_, i) => ({ im: spr(['carotte', 'pea', 'pea', 'tomate', 'artichaut'][i % 5], 0, 0, 40.5).setTint(hex(G.B.soup)).setAlpha(.34), x: V.x + V.w * ((i + .5) / (L.hi ? 14 : 7) + rnd(-.05, .05)), s: rnd(.5, 1.15), p: rnd(6), deep: rnd(48, 190) }));
   floats = Array.from({ length: L.hi ? 9 : 4 }, () => { const im = spr(pick(['pea', 'pea', 'carotte', 'tomate']), 0, 0, 41); return { im, x: V.x + rnd(V.w), s: rnd(.22, .42), p: rnd(6) }; }).concat(deep);
 }
@@ -252,7 +262,7 @@ const mix = (o, k) => o['p' + k] === undefined ? o[k] : o['p' + k] + (o[k] - o['
 function drawActors(dt) {
   gBar.clear();
   for (const a of actors) {
-    const c = a.c, on = c.alive; a.im.visible = a.sh.visible = on; a.wp.visible = false; if (!on) continue;
+    const c = a.c, on = c.alive; a.im.visible = a.sh.visible = on; a.wp.visible = false; if (a.nm) a.nm.visible = on; if (!on) continue;
     const x = mix(c, 'x'), y = mix(c, 'y'), air = !c.ground, won = G.mode === 'over' && G.sim.winner === c.id;
     for (let q = dt; q > 0; q -= .012) { const h = Math.min(q, .012); a.sv += (-a.sq * 260 - a.sv * 13) * h; a.sq = clamp(a.sq + a.sv * h, -.25, .3); } a.hurt -= dt; a.blink -= dt; if (a.blink < -.12) a.blink = rnd(2, 5);
     if (air && Math.abs(c.vx) > 30 && G.mode === 'resolve') a.dir = c.vx < 0 ? -1 : 1;
@@ -260,9 +270,9 @@ function drawActors(dt) {
     const br = Math.sin(V.t * 3 + a.p) * .018, hop = won || G.mode === 'menu' ? Math.abs(Math.sin(V.t * (won ? 6 : 2.2) + a.p)) * (won ? 26 : 5) : 0, z = .56 / K;
     a.rot += ((air ? clamp(c.vx * .0011, -.6, .6) : 0) - a.rot) * Math.min(1, dt * 12);
     a.im.setPosition(x, y - 9 - hop + a.sq * 14).setScale(z * (1 + a.sq * .8 - br), z * (1 - a.sq + br)).setRotation(a.rot + (c.dying ? Math.sin(V.t * 50) * .12 : 0)).setFlipX(a.dir < 0);
-    a.sh.visible = !air; if (!air) a.sh.setPosition(x, y + R - 1).setScale(.8 / K);
+    if (a.nm) a.nm.setPosition(x, y - 64); a.sh.visible = !air; if (!air) a.sh.setPosition(x, y + R - 1).setScale(.8 / K);
     if (G.mode !== 'menu' && G.mode !== 'over') { const w = 46, yy = y - 62; gBar.fillStyle(hex(INK), 1).fillRoundedRect(x - w / 2 - 3, yy - 3, w + 6, 13, 5); if (c.hp > 0) gBar.fillStyle(hex(c.veg.col), 1).fillRoundedRect(x - w / 2, yy, Math.max(7, w * c.hp / 100), 7, 3); }
-    if (G.mode === 'plan' && G.cur === c.id && !G.plan.jump) { const b = y - 80 + Math.sin(V.t * 6) * 4; gBar.fillStyle(hex(INK), 1).fillTriangle(x - 15, b - 17, x + 15, b - 17, x, b + 6); gBar.fillStyle(0xffffff, 1).fillTriangle(x - 9, b - 13, x + 9, b - 13, x, b + 1); }
+    if (G.mode === 'plan' && G.cur === c.id && !G.plan.jump) { const b = y - (a.nm ? 98 : 80) + Math.sin(V.t * 6) * 4; gBar.fillStyle(hex(INK), 1).fillTriangle(x - 15, b - 17, x + 15, b - 17, x, b + 6); gBar.fillStyle(0xffffff, 1).fillTriangle(x - 9, b - 13, x + 9, b - 13, x, b + 1); }
   }
 }
 function drawShots() {
@@ -292,7 +302,7 @@ function drawSoon() {
 }
 /** Loupe : une seconde caméra, active seulement pendant que le doigt vise. */
 function drawLens() {
-  const p = G.plan, t = G.mode === 'plan' && !G.paused && G.drag && G.drag.moved && (G.tool === 'jump' ? p.jump && [p.land.x, Math.min(p.land.y, V.soup)] : p.path && p.path.length && (p.hit || p.path[p.path.length - 1]));
+  const p = G.plan, t = G.mode === 'plan' && !G.paused && G.drag && G.drag.on && (G.step === 1 ? p.jump && [p.land.x, p.land.y] : p.path && p.path.length && (p.hit || p.path[p.path.length - 1]));
   lens.setVisible(!!t); const el = $('lens'); if (el.hidden === !!t) el.hidden = !t; if (!t) return;
   const s = innerHeight < 480 ? 96 : 124, top = $('hud').offsetHeight + 34, low = innerHeight - $('panel').offsetHeight - s - 8, me = spot();
   // le coin qui ne cache ni la cible, ni le tireur, ni les autres ; on n'en change que s'il devient gênant
@@ -303,8 +313,13 @@ function drawLens() {
   const d = L.dpr; lens.setPosition(Math.round((x + 3) * d), Math.round((y + 3) * d)).setSize(Math.round((s - 6) * d), Math.round((s - 6) * d)); lens.setZoom(V.z * d * 2.1); lens.centerOn(t[0], t[1]);
 }
 function drawAim() {
-  gAim.clear(); ghost.setVisible(false); drawSoon(); drawLens(); if (G.mode !== 'plan' || G.paused) return;
+  gAim.clear(); ghost.setVisible(false); hand.setVisible(false); drawSoon(); drawLens(); if (G.mode !== 'plan' || G.paused) return;
   const p = G.plan, c = G.sim.chars[G.cur], col = hex(c.veg.col), a = actors[G.cur];
+  if (G.step === 1 && G.reach) { // là où l'on peut sauter
+    const b = .85 + Math.sin(V.t * 5) * .15, low = G.sim.nextSoup - R;
+    for (const q of G.reach) { gAim.fillStyle(hex(INK), .9).fillCircle(q.x, q.y + R - 2, 7.5); gAim.fillStyle(q.y > low ? 0xff4b45 : 0xffffff, b).fillCircle(q.x, q.y + R - 2, 5); }
+  }
+  coach(c);
   const dot = (x, y, r, k, al = 1) => { gAim.fillStyle(hex(INK), al).fillCircle(x, y, r + 2.6); gAim.fillStyle(k, al).fillCircle(x, y, r); };
   if (p.jump) { const l = p.land; for (let i = 1 + (V.t * 5 % 2 | 0); i < l.pts.length; i += 2) dot(l.pts[i][0], l.pts[i][1], 2.6, 0xffffff); ghost.setVisible(true).setFrame(c.veg.id + (l.soup ? 'hurt' : 'air')).setPosition(l.x, Math.min(l.y, V.soup) - 9).setScale(.56 / K).setAlpha(.62 + Math.sin(V.t * 6) * .12).setFlipX(a.dir < 0).setTint(l.soup ? 0xff6a5a : 0xffffff); }
   if (p.shot) {
@@ -312,7 +327,22 @@ function drawAim() {
     if (p.hit) { gAim.lineStyle(7, hex(INK), 1).strokeCircle(p.hit[0], p.hit[1], 13); gAim.lineStyle(3.5, 0xffffff, 1).strokeCircle(p.hit[0], p.hit[1], 13); }
     const o = spot(), q = Math.atan2(p.shot.y, p.shot.x); a.wp.setVisible(true).setFrame(p.w).setPosition(o.x + Math.cos(q) * 30, o.y - 4 + Math.sin(q) * 30).setScale(.5 / K).setRotation(p.w === 'carotte' ? q : 0); a.dir = p.shot.x < 0 ? -1 : 1;
   }
-  if (G.drag && G.drag.v) { const s = G.drag, x0 = V.x + s.x0 / V.z, y0 = V.y + s.y0 / V.z, x1 = V.x + s.x1 / V.z, y1 = V.y + s.y1 / V.z, k = s.k; gAim.lineStyle(9 / V.z * .6, hex(INK), .55).lineBetween(x0, y0, x1, y1); gAim.lineStyle(5 / V.z * .6, k > .97 ? 0xff4b45 : 0xffffff, .95).lineBetween(x0, y0, x1, y1); gAim.fillStyle(hex(INK), .5).fillCircle(x0, y0, 7 / V.z); gAim.fillStyle(0xffffff, .9).fillCircle(x1, y1, 13 / V.z); gAim.fillStyle(col, 1).fillCircle(x1, y1, 9 / V.z * (.3 + .7 * k)); }
+  const s = G.step === 2 && G.knob; if (s && (p.shot || G.drag)) {
+    const x0 = V.x + s.x0 / V.z, y0 = V.y + s.y0 / V.z, x1 = V.x + s.x1 / V.z, y1 = V.y + s.y1 / V.z, k = s.k, on = !!G.drag, z = 1 / V.z;
+    gAim.lineStyle(6 * z, hex(INK), .5).lineBetween(x0, y0, x1, y1); gAim.lineStyle(3 * z, k > .97 ? 0xff4b45 : 0xffffff, .95).lineBetween(x0, y0, x1, y1); gAim.fillStyle(hex(INK), .5).fillCircle(x0, y0, 7 * z);
+    if (!on) gAim.lineStyle(3 * z, 0xffffff, .5 + .4 * Math.sin(V.t * 5)).strokeCircle(x1, y1, (24 + Math.sin(V.t * 5) * 3) * z);
+    gAim.fillStyle(hex(INK), .9).fillCircle(x1, y1, 19 * z); gAim.fillStyle(0xffffff, 1).fillCircle(x1, y1, 16 * z); gAim.fillStyle(col, 1).fillCircle(x1, y1, 12 * z * (.35 + .65 * k));
+  }
+}
+/** Démonstration : une main montre le geste, au premier tour de la première partie. */
+function coach(c) {
+  const p = G.plan, on = set.tut < 2 && !G.drag && (G.step === 1 ? G.reach && G.reach.length && !p.jump : !p.shot); hand.setVisible(!!on); if (!on) return;
+  const u = V.t * .55 % 1, e = clamp((u - .2) / .45, 0, 1), k = e * e * (3 - 2 * e), z = 1 / V.z;
+  if (G.step === 1) {
+    if (!G.demo || G.demoR !== G.reach) { G.demoR = G.reach; G.demo = [...G.reach].filter(q => q.y < G.sim.nextSoup - 40).sort((a, b) => Math.abs(Math.hypot(a.x - c.x, a.y - c.y) - 150) - Math.abs(Math.hypot(b.x - c.x, b.y - c.y) - 150))[0] || G.reach[0]; }
+    const q = G.demo, tap = u > .65 ? (u - .65) / .35 : 0; if (tap) gAim.lineStyle(4 * z, 0xffffff, 1 - tap).strokeCircle(q.x, q.y + R, (10 + tap * 34) * z); hand.setPosition(c.x + (q.x - c.x) * k + 8 * z, c.y + (q.y + R - c.y) * k + 26 * z).setAlpha(u > .92 ? (1 - u) / .08 : 1);
+  } else { const x0 = V.x + innerWidth * .55 * z, y0 = V.y + innerHeight * .42 * z, x1 = x0 - 74 * z * k, y1 = y0 + 62 * z * k; gAim.lineStyle(5 * z, 0xffffff, .9).lineBetween(x0, y0, x1, y1); gAim.fillStyle(hex(INK), .6).fillCircle(x0, y0, 7 * z); hand.setPosition(x1 + 8 * z, y1 + 26 * z).setAlpha(1); }
+  hand.setScale(.72 * z / K);
 }
 const fpsM = { n: 0, t: 0, bad: 0, shown: 0 };
 function meter(d) {
@@ -341,15 +371,20 @@ function frame(time, delta) {
   drawSoup(); drawActors(dt); drawShots(); drawAim(); stepFx(dt);
   for (const t of dirty) t.tx.refresh(); dirty.clear();
   for (const c of clouds) { c.x += c.v * dt; if (c.x > V.x + V.w + 140) c.x = V.x - 140; }
-  if (L.hi) { V.mx += (V.mt || 0) * dt * 3 - V.mx * dt * 3; placeSky(); for (const t of tufts) t.im.rotation = Math.sin(V.t * 1.6 + t.x * .02 + t.p * .3) * .13; }
-  for (const m of motes) { const B = G.B.id, i = m.im; if (B === 'potager') { i.x += Math.sin(V.t * .5 + m.p) * 9 * dt; i.y -= 9 * m.s * dt; i.alpha = .35 + .35 * Math.sin(V.t * 2 + m.p); } else { i.x += (Math.sin(V.t + m.p) * 24 - 14) * dt; i.y += (B === 'hiver' ? 46 : 34) * m.s * dt; if (B === 'automne') i.rotation += dt * (1 + m.s); } if (i.y > V.soup) { i.y = V.y - 8; i.x = V.x + rnd(V.w); } if (i.y < V.y - 9) i.y = V.soup - 5; if (i.x < V.x - 9) i.x = V.x + V.w; }
+  if (L.hi) { V.mx += (V.mt || 0) * dt * 3 - V.mx * dt * 3; placeSky(); if (G.B.world === 'potager') for (const t of tufts) t.im.rotation = Math.sin(V.t * 1.6 + t.x * .02 + t.p * .3) * .13; }
+  const mt = G.B.mote; for (const m of motes) {
+    const i = m.im, w = Math.sin(V.t * (mt === 'braise' ? 1.4 : .6) + m.p);
+    if (mt === 'neige' || mt === 'feuille' || mt === 'sucre') { i.x += (w * 24 - (mt === 'sucre' ? 0 : 14)) * dt; i.y += (mt === 'neige' ? 46 : mt === 'sucre' ? 22 : 34) * m.s * dt; if (mt === 'feuille') i.rotation += dt * (1 + m.s); }
+    else { i.x += w * (mt === 'braise' ? 26 : 9) * dt; i.y -= (mt === 'braise' ? 60 : mt === 'poussiere' ? 4 : 9) * m.s * dt; i.alpha = .4 + .4 * Math.sin(V.t * (mt === 'braise' ? 5 : 2) + m.p); }
+    if (i.y > V.soup) { i.y = V.y - 8; i.x = V.x + rnd(V.w); } if (i.y < V.y - 9) i.y = V.soup - 5; if (i.x < V.x - 9) i.x = V.x + V.w;
+  }
   if (rnd() < dt * (L.hi ? 9 : 2)) { const x = V.x + rnd(V.w); if (rnd() < .5) fx('glow', x, V.soup - 4, { vy: rnd(-52, -20), vx: rnd(-9, 9), s: .8, e: L.hi ? 3.4 : 2, l: rnd(1.3, 2.8), a: .38, d: 39 }); else fx('ring', x, V.soup + rnd(6, 40), { s: .02, e: .13, l: .7, c: hex(G.B.soupHi), d: 41 }); }
   if (G.mode === 'over' && rnd() < dt * 40 * L.fx) fx('leaf', V.x + rnd(V.w), V.y, { vx: rnd(-40, 40), vy: rnd(90, 190), s: rnd(.6, 1.2), e: .8, l: 3.5, c: pick([0xffc12e, 0xff4f86, 0x39c46a, 0xa45cf0, 0xffffff]), vr: rnd(-7, 7), d: 45 });
 }
 
 // ---------- déroulement ----------
 let msgT = 0;
-function say(t, ms = 1000) { const m = $('msg'); m.textContent = t; m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); clearTimeout(msgT); msgT = setTimeout(() => m.textContent = '', ms); }
+function say(t, ms = 1000, sub = '') { const m = $('msg'); m.textContent = t; if (sub) { const e = document.createElement('small'); e.textContent = sub; m.append(e); } m.classList.remove('pop'); void m.offsetWidth; m.classList.add('pop'); clearTimeout(msgT); msgT = setTimeout(() => m.textContent = '', ms); }
 const show = (id, on) => $(id).hidden = !on;
 function hud() {
   const cs = G.sim.chars, el = $('hud');
@@ -359,32 +394,41 @@ function hud() {
   }
   el.querySelectorAll('.who').forEach((w, i) => { const c = cs[i]; w.style.setProperty('--hp', c.hp + '%'); w.querySelector('b').textContent = c.alive ? c.hp : 'K.O.'; w.classList.toggle('dead', !c.alive); w.classList.toggle('on', G.mode === 'plan' && G.cur === i); });
 }
-function clock() { const t = G.mode === 'plan' && G.left !== Infinity ? String(Math.max(0, Math.ceil(G.left))) : G.mode === 'plan' ? '∞' : String(G.sim.round); const e = $('clock'); if (!e || e.textContent === t) return; e.textContent = t; const hot = G.mode === 'plan' && G.left <= 3; e.classList.toggle('hot', hot); if (hot && G.left > 0) Snd.tick(); }
+function clock() {
+  const b = G.mode === 'plan' && G.left !== Infinity ? clamp(G.left / (G.full || +set.time || 1), 0, 1) : 1, z = Math.round(b * 200); if (z !== G.bz) { G.bz = z; $('bar').style.transform = `scaleX(${b})`; $('bar').style.background = b < .3 ? 'var(--red)' : ''; }
+  const t = G.mode === 'plan' && G.left !== Infinity ? String(Math.max(0, Math.ceil(G.left))) : G.mode === 'plan' ? '∞' : String(G.sim.round + (G.mode === 'resolve' || G.mode === 'over' ? 0 : 1)); const e = $('clock'); if (!e || e.textContent === t) return; e.textContent = t; const hot = G.mode === 'plan' && G.left <= 3; e.classList.toggle('hot', hot); if (hot && G.left > 0) Snd.tick(); }
 function toMenu() { G.mode = 'menu'; G.paused = false; for (const i of ['play-ui', 'end', 'opts', 'pass']) show(i, false); show('menu', true); $('msg').textContent = ''; newWorld(true, VEG.map(veg => ({ veg }))); }
-function start() {
-  Snd.on(); const who = set.slots.map((k, i) => ({ k, veg: VEG[i] })).filter(o => o.k !== 'off'); if (who.length < 2) return;
-  G.game = (G.game || 0) + 1; G.who = who.map(o => o.k); G.humans = who.filter(o => o.k === 'j').length; G.paused = false; G.lastW = {};
-  for (const i of ['menu', 'end', 'pass']) show(i, false); show('play-ui', true); $('hud').innerHTML = '<div class="who"></div>'; $('hud').dataset.k = ''; arms(who[0].veg && { ammo: {} }); $('panel').classList.add('down'); G.mode = 'intro';
-  newWorld(false, who); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); say(`Soupe du jour : ${G.B.soupName}`, 1300); G.wait = 1.1; G.mode = 'intro';
+function start() { Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length > 1) begin(who); }
+/** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
+function begin(who, spec, names) {
+  G.names = names || null; G.result = null;
+  G.game = (G.game || 0) + 1; G.who = who; G.humans = who.filter(k => k === 'j').length; G.paused = false; G.lastW = {}; G.plan = null;
+  for (const i of ['menu', 'end', 'pass']) show(i, false); show('play-ui', true); $('hud').innerHTML = '<div class="who"></div>'; $('hud').dataset.k = ''; arms({ ammo: {} }); $('panel').classList.add('down'); G.mode = 'intro';
+  newWorld(false, who.map((_, i) => ({ veg: VEG[i] })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); say(G.level, 2100, `${G.U.note} · soupe de ${G.B.soupName}`); G.wait = 1.9; G.mode = 'intro';
 }
 function newRound() {
-  const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.think = cs.filter(c => c.alive && G.who[c.id] === 'bot').map(c => c.id); G.queue = cs.filter(c => c.alive && G.who[c.id] === 'j').map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0;
-  G.speed = G.queue.length ? 1 : 1.5; next();
+  const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.think = cs.filter(c => c.alive && G.who[c.id] === 'bot' && (!G.net || Net.host)).map(c => c.id); if (G.net) { Net.round(); document.querySelectorAll('#hud .ok').forEach(e => e.classList.remove('ok')); } G.queue = cs.filter(c => c.alive && G.who[c.id] === 'j').map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0;
+  G.speed = G.queue.length || G.net ? 1 : 1.5; next();
 }
 function next() {
+  if (!G.queue.length && G.net) { G.mode = 'await'; $('panel').classList.add('down'); hud(); Net.mine(G.plans[Net.slot]); return; }
   if (!G.queue.length) { G.mode = 'ready'; G.wait = G.many ? .7 : G.speed > 1 ? .5 : .15; if (G.many) say('Tout le monde regarde !', 900); $('panel').classList.add('down'); hud(); return; }
   G.cur = G.queue.shift(); const v = G.sim.chars[G.cur].veg;
   if (G.many) { G.mode = 'pass'; $('panel').classList.add('down'); $('pass').style.setProperty('--c', v.col); $('passImg').src = thumb('veg', v.id, 'win'); $('passName').textContent = `${v.le} joue`; show('pass', true); } else plan();
 }
 function plan() {
   show('pass', false); const c = G.sim.chars[G.cur]; let w = G.lastW[G.cur] || 'tomate'; if (!(c.ammo[w] > 0)) w = 'tomate';
-  G.plan = { jump: null, shot: null, w }; G.mode = 'plan'; G.drag = null; G.left = G.sim.round === 0 || !+set.time ? Infinity : +set.time; $('panel').classList.remove('down'); arms(c); tool('jump'); hud(); say(G.sim.round ? `Manche ${G.sim.round + 1}` : 'Première manche : prends ton temps', 1100);
+  G.plan = { jump: null, shot: null, w }; G.mode = 'plan'; G.drag = G.knob = G.reach = null; G.rg = G.sim.reaching(c.x, c.y); G.left = G.full = G.net ? Net.limit() : G.sim.round === 0 || !+set.time ? Infinity : +set.time; $('panel').classList.remove('down'); arms(c); step(1); hud(); if (G.sim.round) say(`Manche ${G.sim.round + 1}`, 900);
 }
-function commit() { if (G.mode !== 'plan') return; const p = G.plan; G.plans[G.cur] = { jump: p.jump, shot: p.shot, w: p.w }; G.lastW[G.cur] = p.w; G.drag = null; G.mode = 'wait'; next(); }
+function commit() { if (G.mode !== 'plan') return; const p = G.plan; G.plans[G.cur] = { jump: p.jump, shot: p.shot, w: p.w }; G.lastW[G.cur] = p.w; G.drag = null; if (set.tut < 2 && p.shot) { set.tut++; save(); } G.mode = 'wait'; next(); }
+/** En ligne : tous les plans sont connus, on lance la manche. */
+function fireNow() { if (G.mode === 'plan') { G.drag = null; $('panel').classList.add('down'); } G.mode = 'ready'; G.gen = null; G.think = []; G.wait = .25; }
 function flow(dt) {
+  if (G.net && (G.mode === 'await' || G.mode === 'plan')) Net.tick();
   if (G.mode === 'plan') { G.left -= dt; if (G.left <= 0) { say('Temps écoulé !', 700); commit(); } }
-  if (G.think && (G.gen || G.think.length) && (G.mode === 'plan' || G.mode === 'pass' || G.mode === 'ready')) { // les bots réfléchissent par tranches de quelques ms, pour ne pas faire saccader l'image
-    const end = performance.now() + (G.mode === 'ready' ? 9 : L.hi ? 5 : 3);
+  if (G.rg && G.mode === 'plan') { const end = performance.now() + 4; let q; do q = G.rg.next(); while (!q.done && performance.now() < end); if (q.done) { G.reach = q.value; G.rg = null; } return; }
+  if (G.think && (G.gen || G.think.length) && (G.mode === 'plan' || G.mode === 'pass' || G.mode === 'ready' || G.mode === 'await')) { // les bots réfléchissent par tranches de quelques ms, pour ne pas faire saccader l'image
+    const end = performance.now() + (G.mode === 'ready' || G.mode === 'await' ? 9 : L.hi ? 5 : 3);
     do { if (!G.gen) { if (!G.think.length) break; G.genI = G.think.shift(); G.gen = G.sim.thinking(G.genI, +set.lvl); } const r = G.gen.next(); if (r.done) { G.plans[G.genI] = r.value; G.gen = null; } } while (performance.now() < end);
     if (G.mode === 'ready' && (G.gen || G.think.length)) return;
   }
@@ -396,54 +440,84 @@ function flow(dt) {
   if (G.mode !== 'menu') clock();
 }
 function endRound() {
+  if (G.net && G.result) { const st = G.result; G.result = null; if (!G.sim.same(st)) { const log = [...G.sim.log.slice(1, -1), st.cuts]; G.sim.load(st); redraw(log); } else G.sim.load(st); hud(); }
   if (G.sim.phase === 'over') { G.mode = 'over'; G.wait = 1.7; $('msg').textContent = ''; const w = G.sim.winner; if (w >= 0) { G.wins[G.sim.chars[w].veg.id] = (G.wins[G.sim.chars[w].veg.id] || 0) + 1; } w >= 0 && (G.who[w] === 'j' || !G.humans) ? Snd.win() : Snd.lose(); hud(); }
   else { G.mode = 'between'; newRound(); }
 }
+/** Remet le terrain et son dessin d'accord avec l'hôte. */
+function redraw(log) {
+  G.sim.replay(log); G.holes = []; const ev = G.sim.events; G.sim.events = []; buildTerrain();
+  for (const e of ev) if (e.t === 'carve') crater(e.x - e.r, e.y - e.r, e.x + e.r, e.y + e.r, Art.E(e.x, e.y, e.r, e.r), m => Art.E(e.x, e.y, e.r + m, e.r + m)); else if (e.t === 'carveRect') { const q = m => { const p = new Path2D(); p.roundRect(e.x0 - m, e.y0 - m, e.x1 - e.x0 + 2 * m, e.y1 - e.y0 + 2 * m, 4 + m); return p; }; crater(e.x0, e.y0, e.x1, e.y1, q(0), q); } else if (e.t === 'crumb') { G.holes.push([e.runs]); crumb(e.runs); }
+}
+/** Retour en cours de partie, après une coupure ou un rechargement. */
+function restore({ st, log }) { G.sim.load(st); redraw(log); G.sim.load(st); V.soup = st.s; hud(); G.wait = 0; if (st.p === 'over') { G.mode = 'over'; G.wait = .6; } else newRound(); }
 function ending() {
   const w = G.sim.winner, cs = [...G.sim.chars].sort((a, b) => (b.id === w) - (a.id === w) || (b.round || 99) - (a.round || 99) || b.dealt - a.dealt);
   $('endT').textContent = w >= 0 ? `${cs[0].veg.le} gagne !` : 'Tout le monde en purée !'; $('endImg').src = thumb('veg', cs[0].veg.id, w >= 0 ? 'win' : 'hurt');
-  $('endS').innerHTML = '<tr><th>Légume</th><th>Dégâts</th><th>K.O.</th><th>Victoires</th></tr>' + cs.map(c => `<tr${c.id === w ? ' class="win"' : ''}><td>${c.veg.name}</td><td>${c.dealt}</td><td>${c.kills}</td><td>${G.wins[c.veg.id] || 0}</td></tr>`).join(''); show('end', true);
+  $('endS').innerHTML = '<tr><th>Légume</th><th>Dégâts</th><th>K.O.</th><th>Victoires</th></tr>' + cs.map(c => `<tr${c.id === w ? ' class="win"' : ''}><td>${G.names ? G.names[c.id] : c.veg.name}</td><td>${c.dealt}</td><td>${c.kills}</td><td>${G.wins[c.veg.id] || 0}</td></tr>`).join(''); $('again').hidden = false; $('toMenu').textContent = 'Menu'; if (G.net) { Net.over(); Net.endButtons(); } show('end', true);
 }
 
 // ---------- commandes ----------
 const spot = () => G.plan.jump ? { x: G.plan.land.x, y: G.plan.land.y } : G.sim.chars[G.cur];
-const HELP = { jump: ['Glisse le doigt en arrière pour sauter', 'Glisse pour ajuster, touche pour annuler'] };
-function hint() {
-  const p = G.plan; let t; if (G.tool === 'jump') t = p.jump ? (p.land.soup ? 'Attention, tu finis dans la soupe !' : HELP.jump[1]) : HELP.jump[0]; else t = p.shot ? 'Glisse pour affiner, touche pour recommencer' : `${WEAPONS[p.w].name} : ${WEAPONS[p.w].info.toLowerCase()}`;
-  $('hint').textContent = t; $('ready').textContent = p.shot ? 'Prêt !' : 'Sans tirer';
+function hint(t) {
+  const p = G.plan; $('hint').textContent = t || (G.step === 1 ? 'Touche l’endroit où sauter' : p.shot ? 'Attrape la poignée pour affiner' : 'Glisse en arrière pour viser');
+  $('back').textContent = G.step === 1 ? 'Rester ici' : 'Saut'; $('back').classList.toggle('prev', G.step === 2);
+  $('ready').hidden = G.step === 1 && !p.jump; $('ready').textContent = G.step === 1 ? 'Viser' : p.shot ? 'Prêt !' : 'Ne pas tirer'; $('ready').classList.toggle('go', G.step === 1 || !!p.shot);
 }
-function tool(v) { G.tool = v; for (const b of $('tool').children) b.setAttribute('aria-pressed', b.dataset.v === v); hint(); }
+function step(n) { G.step = n; $('panel').dataset.step = n; hint(); }
 function arms(c) { $('arms').innerHTML = ARSENAL.map(w => `<button data-w="${w}" aria-label="${WEAPONS[w].name}" aria-pressed="${!!G.plan && G.plan.w === w}" ${c.ammo[w] > 0 ? '' : 'disabled'}><img alt="" src="${thumb('w', w, '')}"><span>${c.ammo[w] === Infinity ? '∞' : c.ammo[w] || 0}</span></button>`).join(''); }
-function aimPath() { const p = G.plan; if (!p.shot) { p.path = null; return; } const o = spot(), t = G.sim.trace(p.w, o.x, o.y, p.shot, G.cur, [], 1); p.path = t.pts; p.hit = t.end === 'boom' ? [t.x, t.y] : null; }
+function aimPath() { const p = G.plan; if (!p.shot) { p.path = null; return; } const o = spot(), t = G.sim.trace(p.w, o.x, o.y, p.shot, G.cur, [], 1 / G.sim.slow); p.path = t.pts; p.hit = t.end === 'boom' ? [t.x, t.y] : null; }
+const pullMax = () => clamp(Math.min(innerWidth, innerHeight) * .42, 130, 230);
 function drag(e) {
-  const d = G.drag; d.x1 = e.clientX; d.y1 = e.clientY; const dx = d.x0 - d.x1, dy = d.y0 - d.y1, l = Math.hypot(dx, dy), max = clamp(Math.min(innerWidth, innerHeight) * .36, 110, 210), p = G.plan;
-  if (d.base) { // réglage fin : on corrige la visée déjà posée, cinq fois plus doucement
-    if (l < 6 && !d.moved) return; d.moved = true;
-    const top = G.tool === 'jump' ? JUMP_MAX : SHOT_MAX, f = top / max / 5; let x = d.base.x + dx * f, y = d.base.y + dy * f; const q = Math.hypot(x, y) || 1; if (q > top) { x *= top / q; y *= top / q; }
-    d.k = Math.min(1, q / top); d.v = { x, y }; p[G.tool] = d.v; aimed(d); return;
+  const d = G.drag, p = G.plan, x = e.clientX, y = e.clientY;
+  if (d.kind === 'jump') { // le saut se cale sur l'endroit atteignable le plus proche du doigt
+    if (!G.reach) return; const wx = V.x + x / V.z, wy = V.y + y / V.z, c = G.sim.chars[G.cur], far = q => Math.hypot(q.x - wx, (q.y + R * .6 - wy) * .85); let best = null, bd = far(c) * .9;
+    for (const q of G.reach) { const z = far(q); if (z < bd) { bd = z; best = q; } }
+    d.on = true; p.jump = best && best.v; p.land = best && best.land; if (best) actors[G.cur].dir = best.x < c.x ? -1 : 1; aimPath(); return;
   }
-  if (l < 14) { d.v = null; if (d.moved) { p[G.tool] = null; aimPath(); } return; } d.moved = true;
-  d.k = Math.min(1, l / max); if (l > max) { d.x1 = d.x0 - dx / l * max; d.y1 = d.y0 - dy / l * max; }
-  const v = d.k * (G.tool === 'jump' ? JUMP_MAX : SHOT_MAX); d.v = { x: dx / l * v, y: dy / l * v }; p[G.tool] = d.v; aimed(d);
-}
-function aimed(d) {
-  const p = G.plan;
-  if (G.tool === 'jump') { const c = G.sim.chars[G.cur]; p.land = G.sim.landing(c.x, c.y, d.v); actors[G.cur].dir = d.v.x < 0 ? -1 : 1; } aimPath();
+  const max = pullMax(), top = G.sim.shotMax, k = G.knob;
+  if (d.kind === 'fine') { // poignée : même geste, trois fois plus précis
+    const f = top / max * .33; let vx = d.base.x - (x - d.x) * f, vy = d.base.y - (y - d.y) * f; const q = Math.hypot(vx, vy) || 1; if (q > top) { vx *= top / q; vy *= top / q; }
+    p.shot = { x: vx, y: vy }; k.x1 = x; k.y1 = y; k.k = Math.min(1, q / top); d.on = true; aimPath(); return;
+  }
+  const dx = d.x - x, dy = d.y - y, l = Math.hypot(dx, dy); if (l < 14) { if (d.on) { p.shot = null; aimPath(); } return; }
+  const q = Math.min(1, l / max); G.knob = { x0: d.x, y0: d.y, x1: d.x - dx / l * q * max, y1: d.y - dy / l * q * max, k: q }; p.shot = { x: dx / l * q * top, y: dy / l * q * top }; d.on = true; aimPath();
 }
 const st = $('stage');
-st.addEventListener('pointerdown', e => { Snd.on(); if (G.mode !== 'plan' || G.paused || G.drag) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà levé */ } G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, base: G.plan[G.tool] && !(G.tool === 'jump' && G.plan.land.soup) && { ...G.plan[G.tool] } }; });
+st.addEventListener('pointerdown', e => {
+  Snd.on(); if (G.mode !== 'plan' || G.paused || G.drag) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà levé */ }
+  const x = e.clientX, y = e.clientY, k = G.knob, fine = G.step === 2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
+  G.drag = { id: e.pointerId, kind: G.step === 1 ? 'jump' : fine ? 'fine' : 'aim', x, y, base: fine && { ...G.plan.shot } }; if (G.step === 1) drag(e);
+});
 let moved = null; // un seul calcul de trajectoire par image, même avec un écran à 240 Hz
-st.addEventListener('pointermove', e => { V.mt = e.clientX / innerWidth * 2 - 1; if (!G.drag || e.pointerId !== G.drag.id || G.mode !== 'plan') return; if (!moved) requestAnimationFrame(() => { const m = moved; moved = null; if (m && G.drag && G.mode === 'plan') { drag(m); } }); moved = { clientX: e.clientX, clientY: e.clientY }; });
-const up = e => { const d = G.drag; if (!d || e.pointerId !== d.id) return; if (G.mode === 'plan') { if (moved) { drag(moved); moved = null; } if (!d.moved) { if (G.plan[G.tool]) { G.plan[G.tool] = null; aimPath(); } hint(); } else if (d.v) { Snd.tap(); if (G.tool === 'jump') { if (G.plan.land.soup || d.base) hint(); else tool('shot'); } else hint(); } else hint(); } G.drag = null; };
+st.addEventListener('pointermove', e => { V.mt = e.clientX / innerWidth * 2 - 1; if (!G.drag || e.pointerId !== G.drag.id || G.mode !== 'plan') return; if (!moved) requestAnimationFrame(() => { const m = moved; moved = null; if (m && G.drag && G.mode === 'plan') drag(m); }); moved = { clientX: e.clientX, clientY: e.clientY }; });
+const up = e => {
+  const d = G.drag; if (!d || e.pointerId !== d.id) return; if (G.mode === 'plan') {
+    if (moved) { drag(moved); moved = null; }
+    if (d.kind === 'jump') { if (d.on) { Snd.tap(); step(2); } } else { if (d.on) Snd.tap(); const p = G.plan, k = G.knob; if (p.shot && k) { const q = Math.hypot(p.shot.x, p.shot.y) || 1, m = pullMax() * q / G.sim.shotMax; k.x1 = clamp(k.x0 - p.shot.x / q * m, 26, innerWidth - 26); k.y1 = clamp(k.y0 - p.shot.y / q * m, 26, innerHeight - $('panel').offsetHeight - 26); } hint(); }
+  } G.drag = null;
+};
 st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-$('tool').onclick = e => { const b = e.target.closest('button'); if (b) { Snd.tap(); tool(b.dataset.v); } };
-$('arms').onclick = e => { const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); G.plan.w = b.dataset.w; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b); aimPath(); tool('shot'); };
-$('ready').onclick = () => { Snd.tap(); commit(); }; $('passOk').onclick = () => { Snd.on(); Snd.tap(); plan(); };
+$('arms').onclick = e => { const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); G.plan.w = b.dataset.w; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b); aimPath(); step(2); hint(`${WEAPONS[b.dataset.w].name} : ${WEAPONS[b.dataset.w].info.toLowerCase()}`); };
+$('back').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); if (G.step === 2) return step(1); G.plan.jump = null; aimPath(); step(2); };
+$('ready').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); G.step === 1 ? step(2) : commit(); }; $('passOk').onclick = () => { Snd.on(); Snd.tap(); plan(); };
 
 // ---------- menus ----------
-const KIND = { j: 'Joueur', bot: 'Bot', off: 'Vide' };
-function slots() { $('slots').innerHTML = VEG.map((v, i) => `<button data-i="${i}" class="${set.slots[i] === 'off' ? 'off' : ''}" style="--c:${v.col}" aria-label="${v.name} : ${KIND[set.slots[i]]}"><img alt="" src="${thumb('veg', v.id, set.slots[i] === 'j' ? 'win' : 'idle')}"><b>${KIND[set.slots[i]]}</b></button>`).join(''); const n = set.slots.filter(k => k !== 'off').length; $('play').textContent = n < 2 ? 'Il faut être 2' : 'Jouer'; $('play').disabled = n < 2; }
-$('slots').onclick = e => { const b = e.target.closest('button'); if (!b) return; Snd.on(); Snd.tap(); const i = +b.dataset.i; set.slots[i] = { j: 'bot', bot: 'off', off: 'j' }[set.slots[i]]; save(); slots(); };
+function counts() {
+  $('nLocal').textContent = set.local; $('nBots').textContent = set.bots; $('tLocal').textContent = set.local > 1 ? 'joueurs' : 'joueur'; $('tBots').textContent = set.bots > 1 ? 'bots' : 'bot';
+  const n = set.local + set.bots; for (const b of document.querySelectorAll('[data-n]')) { const [k, d] = b.dataset.n.split(','), v = set[k] + +d; b.disabled = v < (k === 'local' ? 1 : 0) || v > (k === 'local' ? 4 : 3); }
+  $('play').disabled = n < 2; $('play').textContent = n < 2 ? 'Ajoute un bot' : 'Jouer'; $('lvlRow').hidden = !set.bots;
+}
+for (const b of document.querySelectorAll('[data-n]')) b.onclick = () => { const [k, d] = b.dataset.n.split(','), o = k === 'local' ? 'bots' : 'local'; set[k] += +d; if (set.local + set.bots > 4) set[o]--; if (set.local < 1) { set.local = 1; set.bots = 3; } save(); counts(); Snd.on(); Snd.tap(); };
+function worlds() {
+  $('worlds').innerHTML = [{ id: 'hasard', name: 'Surprise' }, ...UNI].map(u => `<button data-u="${u.id}" aria-pressed="${set.uni === u.id}">${u.pal ? `<img alt="" src="${postcard(u)}">` : '<b class="fat">?</b>'}<span>${u.name}</span></button>`).join('');
+  $('uNote').textContent = set.uni === 'hasard' ? 'Un univers surprise à chaque partie' : UNI.find(u => u.id === set.uni).note;
+}
+function postcard(u) { // petite vue de l'univers, avec un bout de vrai terrain
+  if (urls['u' + u.id]) return urls['u' + u.id]; const B = { ...u.pal[0], world: u.id, seed: 5, sx: .76, sy: .24 }, w = 220, h = 132, c = Art.cv(w, h); c.x.drawImage(Art.sky(w, h, B), 0, 0); for (const n of [0, 1]) c.x.drawImage(Art.hills(w, h, B, n, false), 0, -h * .06 * (n + 1));
+  const s = new Sim({ seed: 9, W: 440, H: 264, uni: u.phys, menu: true, players: [{ veg: VEG[0] }] }); c.x.drawImage(Art.terrain(s, B, 1, false), 0, -16, w, h); c.x.fillStyle = B.soup; c.x.fillRect(0, h * .84, w, h); c.x.fillStyle = B.soupHi; c.x.fillRect(0, h * .84, w, 3); return urls['u' + u.id] = c.toDataURL();
+}
+$('worlds').onclick = e => { const b = e.target.closest('button'); if (!b) return; Snd.on(); Snd.tap(); set.uni = b.dataset.u; save(); worlds(); newWorld(true, VEG.map(veg => ({ veg }))); };
 function seg(id, key, fn) { const el = $(id), draw = () => { for (const b of el.children) b.setAttribute('aria-pressed', b.dataset.v === String(set[key])); }; el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set[key] = b.dataset.v; save(); draw(); Snd.on(); Snd.tap(); fn && fn(); }; draw(); }
 seg('oLvl', 'lvl'); seg('oTime', 'time'); seg('oSnd', 'snd'); seg('oFps', 'fps', () => { show('fps', !!+set.fps); $('fps').textContent = '…'; });
 seg('oQ', 'q', () => { Q.cut = 0; L = look(); requality(); });
@@ -453,12 +527,12 @@ function requality() { // change de rendu en gardant la partie en cours
   tufts = tufts.filter(u => { if (done.solid(u.x, u.y + 3)) return true; u.im.destroy(); return false; }); buildActors(); applyPost();
 }
 show('fps', !!+set.fps); $('fps').textContent = '…';
-$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Glisse le doigt en arrière pour sauter, puis pour tirer. Glisse encore pour affiner.'], ['w', 'tomate', '', 'Quand tout le monde est prêt, tous sautent, puis tous tirent en même temps.'], ['w', 'citrouille', '', 'Chaque arme a son caractère. La tomate est illimitée, les autres sont comptées.'], ['w', 'soin', '', 'Un colis est annoncé à chaque manche : soin ou munitions pour qui saute dessus.'], ['veg', 'patate', 'hurt', 'La soupe brûle, et elle monte dès la manche 5. Le dernier légume debout gagne.']].map(([k, i, e, t]) => `<dt><img alt="" src="${thumb(k, i, e)}"></dt><dd>${t}</dd>`).join('');
-$('help').onclick = () => { Snd.on(); Snd.tap(); show('rules', true); }; $('rulesOk').onclick = () => { show('rules', false); if (!set.seen) { set.seen = 1; save(); if (G.want) { G.want = 0; start(); } } };
-$('play').onclick = () => { Snd.on(); Snd.tap(); if (!set.seen) { G.want = 1; show('rules', true); } else start(); };
-const options = game => { G.paused = true; $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; show('quit', game); show('opts', true); };
-$('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = toMenu; $('toMenu').onclick = toMenu; $('again').onclick = start;
-slots();
+$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Touche l’endroit où sauter, parmi ceux qui brillent.'], ['w', 'tomate', '', 'Choisis une arme, puis glisse en arrière pour viser, comme avec un lance-pierre.'], ['veg', 'brocoli', 'idle', 'Quand tout le monde est prêt, tous sautent, puis tous tirent en même temps.'], ['w', 'soin', '', 'Le colis annoncé tombe pendant les sauts : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe brûle, et elle finit par monter. Le dernier légume debout gagne.']].map(([k, i, e, t]) => `<dt><img alt="" src="${thumb(k, i, e)}"></dt><dd>${t}</dd>`).join('');
+$('help').onclick = () => { Snd.on(); Snd.tap(); show('rules', true); }; $('rulesOk').onclick = () => show('rules', false);
+$('play').onclick = () => { Snd.tap(); start(); };
+const options = game => { G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; show('quit', game); show('opts', true); };
+$('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();
+counts(); worlds();
 
 // ---------- démarrage ----------
 let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (S && G.sim) G.mode === 'menu' ? newWorld(true, VEG.map(veg => ({ veg }))) : layout(true); }, 160); });
@@ -466,7 +540,8 @@ if (!window.Phaser) say('Le jeu n’a pas pu se charger. Vérifie ta connexion.'
 else Promise.race([document.fonts ? document.fonts.load('40px "Lilita One"') : 0, new Promise(r => setTimeout(r, 1800))]).catch(() => 0).then(() => new Phaser.Game({
   type: Phaser.AUTO, parent: 'stage', backgroundColor: '#7fd0ee', banner: false, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false, gamepad: false }, disableContextMenu: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * L.dpr), height: Math.round(innerHeight * L.dpr), zoom: 1 / L.dpr }, render: { antialias: true, powerPreference: 'high-performance', desynchronized: false }, fps: { smoothStep: false },
-  scene: { create() { S = this; if (S.game.renderer.type === Phaser.WEBGL) S.game.renderer.pipelines.addPostPipeline('Patatrac', Post); gSoup = S.add.graphics().setDepth(40); gBar = S.add.graphics().setDepth(24); gAim = S.add.graphics().setDepth(44); mark = null; lens = S.cameras.add(0, 0, 8, 8).setVisible(false); toMenu(); mark = { box: spr('box', 0, 0, 17).setVisible(false), ic: spr('soin', 0, 0, 45).setVisible(false) }; ghost = spr('patateidle', 0, 0, 43).setOrigin(.5, 82 / 146).setVisible(false); applyPost(); }, update: (t, d) => ghost && frame(t, d) }
+  scene: { create() { S = this; if (S.game.renderer.type === Phaser.WEBGL) S.game.renderer.pipelines.addPostPipeline('Patatrac', Post); gSoup = S.add.graphics().setDepth(40); gBar = S.add.graphics().setDepth(24); gAim = S.add.graphics().setDepth(44); mark = null; lens = S.cameras.add(0, 0, 8, 8).setVisible(false); toMenu(); mark = { box: spr('box', 0, 0, 17).setVisible(false), ic: spr('soin', 0, 0, 45).setVisible(false) }; hand = spr('main', 0, 0, 48).setOrigin(.4, .1).setVisible(false); ghost = spr('patateidle', 0, 0, 43).setOrigin(.5, 82 / 146).setVisible(false); applyPost(); }, update: (t, d) => ghost && frame(t, d) }
 }));
-window.PatatracDebug = { start, get S() { return S; }, G, V, Q, set, fpsM, look: () => L };
+window.Jeu = { G, V, set, save, say, begin, toMenu, newSpec, restore, counts, thumb, Snd, VEG, UNI, fire: fireNow };
+window.PatatracDebug = { start, begin, newWorld, get S() { return S; }, G, V, Q, set, fpsM, look: () => L };
 }

@@ -20,27 +20,67 @@ const ARM = 24; // demi-largeur des bras de l'artichaut
 
 function rng(seed) {
   let a = seed >>> 0;
-  return () => {
+  const f = () => {
     a = (a + 0x6D2B79F5) | 0;
     let t = Math.imul(a ^ (a >>> 15), 1 | a);
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
+  f.state = () => a; f.load = v => { a = v | 0; }; return f;
 }
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const CIRC = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), Math.sin(i * Math.PI / 12)]);
 
+// ---------- huit façons de bâtir un niveau ; tout le reste est tiré au hasard ----------
+const LAYOUTS = {
+  collines(s, tall) { s.land(s.W * .02, s.W * .98, s.H * s.between(.76, .83), tall ? 34 : 46, null); s.scatter(tall ? 4 : 5, .2, .6, tall ? 52 : 80, tall ? 95 : 150); },
+  archipel(s, tall) {
+    const k = tall ? 2 : 3; for (let i = 0; i < k; i++) { const a = s.W * (i + s.between(.04, .16)) / k, b = s.W * (i + s.between(.7, .94)) / k; s.land(a, b, s.H * s.between(.78, .86), 14, null); }
+    s.scatter(tall ? 8 : 9, .16, .66, tall ? 40 : 55, tall ? 84 : 125);
+  },
+  canyon(s, tall) {
+    const a = s.between(.24, .34), b = s.between(.66, .76); s.land(s.W * .01, s.W * a, s.H * s.between(.42, .62), 16, null); s.land(s.W * b, s.W * .99, s.H * s.between(.42, .62), 16, null);
+    s.land(s.W * (a - .02), s.W * (b + .02), s.H * s.between(.8, .86), 14, null); s.scatter(tall ? 4 : 5, .17, .62, tall ? 44 : 60, tall ? 76 : 120);
+  },
+  colonnes(s, tall) {
+    const k = tall ? 3 : s.rand() < .5 ? 5 : 6; let last = .6; for (let i = 0; i < k; i++) { const c = (i + .5) / k, w = s.between(.3, .4) / k; let y; do y = s.between(.42, .82); while (Math.abs(y - last) < .09); last = y; s.land(s.W * (c - w), s.W * (c + w), s.H * y, 9, null); }
+    s.scatter(tall ? 4 : 4, .16, .6, tall ? 42 : 60, tall ? 74 : 110);
+  },
+  montagne(s, tall) {
+    const c = s.between(.3, .7), h = s.H * s.between(.3, .42), w = s.between(.2, .3), step = s.between(40, 56);
+    s.land(s.W * .02, s.W * .98, s.H * .84, 10, null, u => { const v = h * Math.exp(-(((u - c) / w) ** 2)) / step, q = Math.floor(v), t = v - q; return -(q + (t > .8 ? (t - .8) * 5 : 0)) * step; });
+    s.scatter(tall ? 4 : 5, .16, .56, tall ? 44 : 60, tall ? 76 : 115);
+  },
+  escalier(s, tall) {
+    const k = tall ? 4 : 6, up = s.rand() < .5, d = s.H * s.between(.085, .11) * (tall ? 1 : .75);
+    for (let i = 0; i < k; i++) { const j = up ? i : k - 1 - i; s.land(s.W * (i / k + .005) - (i ? 6 : 0), s.W * ((i + 1) / k - .005) + 6, s.H * .85 - j * d, 6, null); }
+    s.scatter(tall ? 4 : 5, .15, .6, tall ? 42 : 60, tall ? 74 : 110);
+  },
+  gruyere(s, tall) {
+    s.land(s.W * .04, s.W * .96, s.H * s.between(.36, .44), tall ? 18 : 24, null); const done = [], n = tall ? 7 : 9;
+    for (let t = 0; t < 120 && done.length < n; t++) { const rx = s.between(tall ? 58 : 70, tall ? 100 : 130), ry = s.between(46, 66), x = s.between(.05, .95) * s.W, y = s.between(.56, .84) * s.H; if (done.every(o => ((o.x - x) / (o.rx + rx + 4)) ** 2 + ((o.y - y) / (o.ry + ry + 14)) ** 2 > 1)) { done.push({ x, y, rx, ry }); s.hole(x, y, rx, ry); } }
+    s.scatter(2, .14, .26, tall ? 46 : 60, tall ? 80 : 120);
+  },
+  arche(s, tall) {
+    s.land(s.W * .03, s.W * .97, s.H * s.between(.5, .58), tall ? 16 : 22, null);
+    const k = tall ? 1 : 2; for (let i = 0; i < k; i++) s.hole(s.W * ((i + .5) / k + s.between(-.05, .05)), s.H * s.between(.93, 1), s.W * s.between(.28, .36) / k, s.H * s.between(.26, .32));
+    s.scatter(tall ? 4 : 6, .14, .38, tall ? 44 : 60, tall ? 80 : 120);
+  }
+};
+
 class Sim {
-  constructor({ seed, W, H, players, menu }) {
-    Object.assign(this, { W, H, menu: !!menu, seed });
+  /** uni : { g, slide, bounce, soupRound, style }, voir univers.js. avoid : reliefs récents, à ne pas refaire tout de suite. */
+  constructor({ seed, W, H, players, menu, uni = {}, avoid = [] }) {
+    Object.assign(this, { W, H, menu: !!menu, seed, avoid });
+    this.style = uni.style || 'doux'; this.G = uni.g || G; this.slide = uni.slide || .8; this.bounce = uni.bounce || .26; this.soupRound = uni.soupRound || SOUP_ROUND;
+    const k = this.slow = Math.sqrt(this.G / G); this.jumpMax = JUMP_MAX * (k < 1 ? k * 1.12 : 1); this.shotMax = SHOT_MAX * (k < 1 ? k * 1.05 : 1);
     this.rand = rng(seed);
     this.mask = new Uint8Array(W * H);
     this.lands = [];
     this.soup = H - (menu ? 34 : 70);
     this.nextCrate = null; this.round = 0; this.phase = 'plan'; this.t = 0;
-    this.projs = []; this.crates = []; this.events = [];
-    this.makeLand();
-    const spots = this.spawns(players.length);
+    this.projs = []; this.crates = []; this.events = []; this.log = [[]];
+    const spots = this.makeLevel(players.length);
     this.chars = players.map((p, i) => ({
       id: i, veg: p.veg, x: spots[i].x, y: spots[i].y, vx: 0, vy: 0, ground: true, rub: 0,
       hp: 100, alive: true, dying: 0, dealt: 0, kills: 0, lastHit: -1,
@@ -50,49 +90,57 @@ class Sim {
   }
 
   // ---------- terrain ----------
-  makeLand() {
-    const { W, H, rand } = this;
-    const wave = amp => {
-      const s = [1, 2.3, 4.1].map((f, k) => [f * (0.8 + rand() * .5), rand() * 6.3, amp / (k + 1.2)]);
-      return u => s.reduce((v, [f, p, a]) => v + Math.sin(u * f * 6.283 + p) * a, 0);
-    };
-    const add = (x0, x1, topF, botF) => {
-      x0 = Math.max(2, Math.round(x0)); x1 = Math.min(W - 3, Math.round(x1));
-      const top = [], bot = [];
-      for (let x = x0; x <= x1; x++) {
-        const u = (x - x0) / (x1 - x0), t = clamp(Math.round(topF(u)), 4, H), b = clamp(Math.round(botF(u)), t + 1, H);
-        top.push(t); bot.push(b);
-        for (let y = t; y < b; y++) this.mask[y * W + x] = 1;
-      }
-      this.lands.push({ x0, x1, top, bot });
-    };
-    const round = (u, k) => 1 - Math.pow(Math.abs(2 * u - 1), k); // 0 aux bords, 1 au centre
-    const ground = (x0, x1, base, amp) => {
-      const n = wave(amp);
-      add(x0, x1, u => base + n(u) + Math.pow(1 - round(u, 6), 2) * 90, () => H);
-    };
-    const island = (cx, cy, hw) => {
-      const n = wave(9), m = wave(7), th = 44 + rand() * 26;
-      add(cx - hw, cx + hw, u => cy + n(u) + Math.pow(1 - round(u, 5), 2) * 26,
-        u => cy + 30 + Math.sqrt(Math.max(0, round(u, 2))) * th + m(u));
-    };
-    if (this.menu) { ground(W * .03, W * .97, H * .66, 9); return; }
-    const tall = H > W, base = H * (tall ? .8 : .77);
-    if (rand() < (tall ? .35 : .5)) {
-      const c = .38 + rand() * .24, g = (tall ? 34 : 60) + rand() * 20;
-      ground(W * .02, W * c - g, base + rand() * 20, tall ? 16 : 30);
-      ground(W * c + g, W * .98, base + rand() * 20, tall ? 16 : 30);
-    } else ground(W * .03, W * .97, base, tall ? 34 : 44);
-    const j = k => (rand() - .5) * k;
-    if (tall) {
-      const flip = rand() < .5 ? 1 : 0, rows = flip ? [[.5], [.2, .8], [.5]] : [[.24, .76], [.5], [.18, .82]];
-      const ys = [.27, .445, .615];
-      rows.forEach((r, k) => r.forEach(cx => island(W * (cx + j(.07)), H * (ys[k] + j(.035)), W * (r.length > 1 ? .145 : .2) * (1 + j(.3)))));
-    } else {
-      [[.16, .3], [.5, .26], [.84, .3], [.33, .52], [.67, .52]].forEach(([cx, cy]) => {
-        if (rand() < .9) island(W * (cx + j(.06)), H * (cy + j(.08)), W * .085 * (1 + j(.35)));
-      });
+  /** Tire des niveaux jusqu'à en trouver un où tout le monde a de la place. */
+  makeLevel(n) {
+    if (this.menu) { this.land(this.W * .03, this.W * .97, this.H * .66, 9, null); return this.spawns(n); }
+    const names = Object.keys(LAYOUTS).filter(k => !this.avoid.includes(k)); let best = null;
+    for (let t = 0; t < 24; t++) {
+      this.mask.fill(0); this.lands = []; this.cuts = []; this.layout = names[Math.floor(this.rand() * names.length)];
+      LAYOUTS[this.layout](this, this.H > this.W);
+      const sf = this.surfaces().filter(q => q.y < this.soup - 46); if (sf.length < (this.H > this.W ? 20 : 34)) continue;
+      const spots = this.spawns(n); if (!spots) continue;
+      let d = 1e9; spots.forEach((a, i) => spots.slice(i + 1).forEach(b => d = Math.min(d, Math.hypot(a.x - b.x, a.y - b.y))));
+      const span = (Math.max(...sf.map(q => q.x)) - Math.min(...sf.map(q => q.x))) / this.W, free = Math.min(...spots.map(q => this.reachable(q.x, q.y, 3).length)), score = Math.min(d, 230) + span * 100 + Math.min(free, 8) * 25;
+      if (!best || score > best.score) best = { score, spots, mask: this.mask.slice(), lands: this.lands, cuts: this.cuts, layout: this.layout };
+      if (d > (this.H > this.W ? 150 : 210) && span > .7 && free >= 6) break;
     }
+    Object.assign(this, { mask: best.mask, lands: best.lands, cuts: best.cuts, layout: best.layout }); return best.spots;
+  }
+  between(a, b) { return a + this.rand() * (b - a); }
+  /** Relief d'un sol, selon l'univers. Renvoie une fonction de x (en unités). */
+  relief(len, amp) {
+    const rd = () => this.rand(), st = this.style;
+    const nodes = (gap, a) => { const v = Array.from({ length: Math.ceil(len / gap) + 2 }, () => (rd() - .5) * 2 * a); return x => { const i = Math.floor(x / gap), u = x / gap - i; return v[i] + (v[i + 1] - v[i]) * u; }; };
+    const w = [1, 2.3, 4.1].map((f, k) => [f * (.8 + rd() * .5) * 6.283 / 520, rd() * 6.3, amp / (k + 1.2)]), soft = x => w.reduce((t, [f, p, a]) => t + Math.sin(x * f + p) * a, 0);
+    if (st === 'anguleux') { const f = nodes(46 + rd() * 30, amp * .8); return x => f(x); }
+    if (st === 'roche') { const f = nodes(24, amp * .28), g = nodes(70, amp * .7); return x => f(x) + g(x); }
+    if (st === 'plat') return x => soft(x) * .3;
+    if (st === 'crateres') { const c = Array.from({ length: Math.ceil(len / 130) }, () => [rd() * len, 26 + rd() * 22]); return x => soft(x) * .6 + c.reduce((t, [a, q]) => { const d = Math.abs(x - a) / q; return t + (d < 1 ? (1 - d * d) * q * .42 : d < 1.35 ? -(1.35 - d) * 12 : 0); }, 0); }
+    return soft;
+  }
+  /** Bloc de terrain. under = null (plonge dans la soupe) ou épaisseur (île flottante). form(u) décale le dessus. */
+  land(x0, x1, y, amp, under, form) {
+    const { W, H } = this; x0 = Math.max(2, Math.round(x0)); x1 = Math.min(W - 3, Math.round(x1)); if (x1 - x0 < 50) return;
+    const f = this.relief(x1 - x0, amp), g = this.relief(x1 - x0, 8), top = [], bot = [], sharp = this.style === 'anguleux' || this.style === 'roche', k = under ? (this.style === 'plat' ? 9 : 5) : Math.max(6, (x1 - x0) / 60);
+    for (let x = x0; x <= x1; x++) {
+      const u = (x - x0) / (x1 - x0), e = Math.pow(Math.abs(2 * u - 1), k), t = clamp(Math.round(y + f(x - x0) + e * e * (under ? 24 : 80) + (form ? form(u) : 0)), 4, H);
+      const m = 1 - Math.abs(2 * u - 1), b = !under ? H : y + 28 + g(x - x0) + under * (this.style === 'plat' ? Math.min(1, m * 7) * .7 : sharp ? Math.pow(m, .8) * 1.25 : Math.sqrt(1 - (2 * u - 1) ** 2));
+      const q = clamp(Math.round(b), t + 1, H); top.push(t); bot.push(q); for (let j = t; j < q; j++) this.mask[j * W + x] = 1;
+    }
+    this.lands.push({ x0, x1, top, bot, y, isle: !!under });
+  }
+  /** Îles flottantes placées au hasard, sans se gêner ni coller au sol. */
+  scatter(n, y0, y1, w0, w1) {
+    const { W, H } = this, gap = 112;
+    for (let t = 0, k = 0; t < 90 && k < n; t++) {
+      const hw = this.between(w0, w1), cx = this.between(hw + W * .02, W * .98 - hw), cy = this.between(y0, y1) * H;
+      const bad = this.lands.some(l => l.isle ? cx + hw + 26 > l.x0 && cx - hw - 26 < l.x1 && Math.abs(l.y - cy) < gap : (() => { for (let x = Math.max(l.x0, cx - hw - 12) | 0; x < Math.min(l.x1, cx + hw + 12); x += 8) if (l.top[x - l.x0] < cy + gap + 14) return true; return false; })());
+      if (!bad) { this.land(cx - hw, cx + hw, cy, 9, this.between(36, 66)); k++; }
+    }
+  }
+  hole(x, y, rx, ry) {
+    const { W, H, mask } = this; this.cuts.push({ x, y, rx, ry });
+    for (let j = Math.max(0, Math.ceil(y - ry)); j < Math.min(H, y + ry); j++) { const w = rx * Math.sqrt(Math.max(0, 1 - ((j - y) / ry) ** 2)), a = Math.max(0, Math.ceil(x - w)), b = Math.min(W - 1, Math.floor(x + w)); if (b >= a) mask.fill(0, j * W + a, j * W + b + 1); }
   }
   solid(x, y) {
     x |= 0; y |= 0;
@@ -105,39 +153,45 @@ class Sim {
       const a = Math.max(0, Math.ceil(x - w)), b = Math.min(W - 1, Math.floor(x + w));
       if (b >= a) mask.fill(0, j * W + a, j * W + b + 1);
     }
-    this.events.push({ t: 'carve', x, y, r });
+    this.events.push({ t: 'carve', x, y, r }); this.log[this.round].push([x, y, r]);
   }
   carveRect(x0, y0, x1, y1) {
     const { W, H, mask } = this;
     x0 = clamp(Math.round(x0), 0, W); x1 = clamp(Math.round(x1), 0, W);
     for (let j = clamp(Math.round(y0), 0, H); j < clamp(Math.round(y1), 0, H); j++) if (x1 > x0) mask.fill(0, j * W + x0, j * W + x1);
-    this.events.push({ t: 'carveRect', x0, y0, x1, y1 });
+    this.events.push({ t: 'carveRect', x0, y0, x1, y1 }); this.log[this.round].push([x0, y0, x1, y1]);
   }
   spawns(n) {
-    const c = [];
-    for (const l of this.lands) for (let x = l.x0 + 34; x < l.x1 - 34; x += 9) {
-      const k = x - l.x0, t = l.top[k];
-      if (Math.abs(l.top[k - 14] - l.top[k + 14]) > 26 || t > this.soup - 46 || t < 90) continue;
-      let y = t - R; while (this.touch(x, y, R) && y > t - R - 30) y--;
-      let free = true;
-      for (let h = 0; h < 64 && free; h += 8) if (this.solid(x, y - R - h) || this.solid(x - 18, y - h) || this.solid(x + 18, y - h)) free = false;
-      if (free) c.push({ x, y });
-    }
     if (this.menu) return Array.from({ length: n }, (_, i) => {
       const x = Math.round(this.W * (.5 + (i - (n - 1) / 2) * Math.min(.21, 96 / this.W)));
       let y = 40; while (!this.touch(x, y, R) && y < this.H) y++;
       return { x, y: y - 1 };
     });
+    const c = this.surfaces().filter(q => { const t = this.touch(q.x, q.y + 2, R); return q.y < this.soup - 52 && q.y > 70 && t && t[1] < -.93; }); if (c.length < n) return null;
     const out = [c[Math.floor(this.rand() * c.length)]];
     while (out.length < n) {
       let best = null, bs = -1;
-      for (const p of c) {
-        const s = Math.min(...out.map(o => Math.hypot(o.x - p.x, o.y - p.y))) * (.75 + this.rand() * .25);
-        if (s > bs) { bs = s; best = p; }
-      }
+      for (const p of c) { const s = Math.min(...out.map(o => Math.hypot(o.x - p.x, o.y - p.y))) * (.75 + this.rand() * .25); if (s > bs) { bs = s; best = p; } }
       out.push(best);
     }
     for (let i = n - 1; i > 0; i--) { const k = Math.floor(this.rand() * (i + 1)); [out[i], out[k]] = [out[k], out[i]]; }
+    return out.map(q => ({ x: q.x, y: q.y }));
+  }
+
+  /** Endroits qu'un saut permet d'atteindre depuis (x, y), avec l'élan à donner. skip = une surface sur n. */
+  reachable(x, y, skip = 1) { const g = this.reaching(x, y, skip); let r; do r = g.next(); while (!r.done); return r.value; }
+  * reaching(x, y, skip = 1) {
+    const out = [], seen = new Set(), far = this.jumpMax ** 2 / this.G * 1.15; let n = 0;
+    for (const [i, q] of this.surfaces().entries()) {
+      if (i % skip || Math.abs(q.x - x) > far) continue;
+      for (const up of [1.15, .9, 1.36, .62]) {
+        const v = this.lob({ x, y }, q, up, this.jumpMax); if (!v) continue;
+        const l = this.landing(x, y, v); if (++n % 4 === 0) yield;
+        if (!l.ok || l.soup) continue;
+        const k = Math.round(l.x / 9) + ':' + Math.round(l.y / 16); if (!seen.has(k)) { seen.add(k); out.push({ x: l.x, y: l.y, v, land: l }); }
+        if (Math.abs(l.x - q.x) < 16 && Math.abs(l.y - q.y) < 20) break;
+      }
+    }
     return out;
   }
 
@@ -155,7 +209,7 @@ class Sim {
       if (n && n[1] < -.05) return;
       b.ground = false; b.rub = 0;
     }
-    b.vy = Math.min(b.vy + G * DT, 1100);
+    b.vy = Math.min(b.vy + this.G * DT, 1100);
     const k = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * DT / 4));
     for (let i = 0; i < k; i++) {
       b.x += b.vx * DT / k; b.y += b.vy * DT / k;
@@ -167,7 +221,7 @@ class Sim {
       b.hit = -vn; b.rub++;
       if (vn < 0) {
         const tx = b.vx - vn * nx, ty = b.vy - vn * ny;
-        b.vx = tx * .8 - vn * .26 * nx; b.vy = ty * .8 - vn * .26 * ny;
+        const e = -vn < 120 ? .2 : this.bounce; b.vx = tx * this.slide - vn * e * nx; b.vy = ty * this.slide - vn * e * ny;
       }
       const sp = Math.hypot(b.vx, b.vy);
       if ((ny < -.5 && sp < 80) || (b.rub > 70 && sp < 140 && ny < -.05)) { b.ground = true; b.vx = b.vy = 0; b.rub = 0; }
@@ -177,7 +231,7 @@ class Sim {
   /** Où un saut atterrit, si personne ne gêne. pts = trajectoire. */
   landing(x, y, v) {
     const b = { x, y: y - 1, vx: v.x, vy: v.y, ground: false, rub: 0 }, pts = [];
-    for (let i = 0; i < 260; i++) {
+    for (let i = 0; i < 340; i++) {
       this.stepBody(b);
       if (i % 4 === 0) pts.push([b.x, b.y]);
       if (b.y > this.soup - 6) return { x: b.x, y: b.y, pts, soup: true };
@@ -186,21 +240,22 @@ class Sim {
     return { x: b.x, y: b.y, pts, soup: false, ok: b.ground };
   }
 
-  /** Endroits où un légume tient debout en ce moment. */
+  /** Endroits où un légume tient debout en ce moment, grottes comprises. sky = à ciel ouvert. */
   surfaces() {
-    const out = [];
-    for (const l of this.lands) for (let k = 22; k < l.top.length - 22; k += 11) {
-      const x = l.x0 + k; let y = l.top[k];
-      while (y < l.bot[k] && !this.solid(x, y)) y += 2;
-      if (y >= l.bot[k] || y > this.soup - 34) continue;
-      let by = y - R, up = 0; while (up < 26 && this.touch(x, by, R)) { by--; up++; }
-      if (up < 26 && !this.solid(x, by - R - 18)) out.push({ x, y: by });
+    const out = [], { W, mask } = this, end = Math.min(this.H - 1, Math.floor(this.soup - 30));
+    for (let x = 14; x < W - 14; x += 10) {
+      let air = 0, sky = true;
+      for (let y = 0; y < end; y++) {
+        if (!mask[y * W + x]) { air++; continue; }
+        if (air >= 60 && y > 50) { let by = y - R, up = 0; while (up < 24 && this.touch(x, by, R)) { by--; up++; } if (up < 24 && !this.solid(x, by - R - 12)) { const t = this.touch(x, by + 2, R); if (t && t[1] < -.55) out.push({ x, y: by, sky }); } }
+        air = 0; sky = false;
+      }
     }
     return out;
   }
   /** Niveau de la soupe à la manche suivante. */
   get rise() { return this.H > this.W ? 46 : 36; }
-  get nextSoup() { return this.round + 1 >= SOUP_ROUND - 1 ? this.soup - this.rise : this.soup; }
+  get nextSoup() { return this.round + 1 >= this.soupRound - 1 ? this.soup - this.rise : this.soup; }
 
   // ---------- projectiles ----------
   launch(w, x, y, v, owner) {
@@ -213,7 +268,7 @@ class Sim {
     p.age += DT;
     if (W.fuse && p.age >= W.fuse) return 'boom';
     if (p.stuck) { if (this.touch(p.x, p.y + 2, p.r)) return null; p.stuck = false; }
-    if (!p.digging) p.vy += G * DT;
+    if (!p.digging) p.vy += this.G * DT;
     const k = Math.max(1, Math.ceil(Math.hypot(p.vx, p.vy) * DT / 6));
     for (let i = 0; i < k; i++) {
       p.x += p.vx * DT / k; p.y += p.vy * DT / k;
@@ -276,7 +331,7 @@ class Sim {
       const f = this.reach(w, x, y, c);
       if (!f) continue;
       const d = Math.hypot(c.x - x, c.y - y) || 1, dx = d < 3 ? 0 : (c.x - x) / d, dy = d < 3 ? -1 : (c.y - y) / d;
-      const kick = (w === 'pois' || w === 'pepin' ? 150 : 380) * f;
+      const kick = (w === 'pois' || w === 'pepin' ? 150 : 380) * f * this.slow;
       c.vx += dx * kick; c.vy += dy * kick * .8 - kick * .5; c.ground = false; c.rub = 0;
       this.hurt(c, Math.round(K.dmg * f * scale), owner);
     }
@@ -301,8 +356,8 @@ class Sim {
     const land = this.surfaces().map(q => ({ ...q, d: Math.abs(q.x - c.x) + Math.max(0, c.y - q.y - 230) })).sort((a, b) => a.d - b.d);
     if (c.dying || (first && c.hp <= SCALD) || !land.length || c.burns > 6) { c.hp = 0; c.dying = 0; this.die(c, 'soup'); return; }
     if (first) this.hurt(c, SCALD, c.lastHit);
-    for (let i = 0; i < land.length && i < 40; i += i < 8 ? 1 : 3) for (const T of [1, 1.25, 1.55, 1.85]) {
-      const v = { x: (land[i].x - c.x) / T, y: (land[i].y - c.y) / T - G * T / 2 };
+    for (let i = 0; i < land.length && i < 40; i += i < 8 ? 1 : 3) for (const T of [1, 1.25, 1.55, 1.85].map(t => t / this.slow)) {
+      const v = { x: (land[i].x - c.x) / T, y: (land[i].y - c.y) / T - this.G * T / 2 };
       if (Math.abs(v.x) > 560 || v.y < -1050) continue;
       const l = this.landing(c.x, c.y, v);
       if (l.ok && !l.soup) { c.vx = v.x; c.vy = v.y; return; }
@@ -321,7 +376,7 @@ class Sim {
   // ---------- déroulement d'une manche ----------
   /** plans[i] = { jump:{x,y}|null, w, shot:{x,y}|null } */
   play(plans) {
-    this.round++; this.plans = plans; this.phase = 'jump'; this.t = 0;
+    this.round++; this.log[this.round] = []; this.plans = plans; this.phase = 'jump'; this.t = 0;
     if (this.nextCrate) { const k = this.nextCrate; this.nextCrate = null; this.crates.push({ x: k.x, y: Math.max(-30, k.y - 430), ground: false, kind: k.kind }); }
     for (const c of this.chars) {
       const j = c.alive && plans[c.id] && plans[c.id].jump;
@@ -344,7 +399,7 @@ class Sim {
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) this.bump(live[i], live[j]);
     this.stepCrates();
     if (this.phase === 'jump') {
-      if ((this.t > .3 && this.calm() && this.crates.every(k => k.ground)) || this.t > 4.5) { this.phase = 'aim'; this.t = 0; }
+      if ((this.t > .3 && this.calm() && this.crates.every(k => k.ground)) || this.t > 6) { this.phase = 'aim'; this.t = 0; }
     } else if (this.phase === 'aim') {
       if (this.t > .45) { this.phase = 'fire'; this.t = 0; this.fire(); }
     } else if (this.phase === 'fire') {
@@ -424,15 +479,15 @@ class Sim {
   after() {
     this.sweep();
     if (this.chars.filter(c => c.alive).length < 2) return;
-    if (this.round >= SOUP_ROUND - 1) { this.soup -= this.rise; this.events.push({ t: 'rise' }); }
-    else if (this.round === SOUP_ROUND - 2) this.events.push({ t: 'warn' });
+    if (this.round >= this.soupRound - 1) { this.soup -= this.rise; this.events.push({ t: 'rise' }); }
+    else if (this.round === this.soupRound - 2) this.events.push({ t: 'warn' });
     if (this.crates.length < 3) this.planCrate();
   }
   /** Choisit le prochain colis : visible dès maintenant, il tombe au début de la manche suivante. */
   planCrate() {
     const live = this.chars.filter(c => c.alive), soup = this.nextSoup;
     const near = q => live.map(c => Math.hypot(c.x - q.x, c.y - q.y)).sort((a, b) => a - b);
-    const free = this.surfaces().filter(q => q.y < soup - 40 && near(q)[0] > 75 && this.crates.every(k => Math.abs(k.x - q.x) > 60));
+    const free = this.surfaces().filter(q => q.sky && q.y < soup - 40 && near(q)[0] > 75 && this.crates.every(k => Math.abs(k.x - q.x) > 60));
     if (!free.length) return;
     let best = null, bs = 1e9; // de préférence entre deux joueurs, pour qu'il se dispute
     for (let i = 0; i < 7; i++) { const q = free[Math.floor(this.rand() * free.length)], s = near(q)[1] || 0; if (s < bs) { bs = s; best = q; } }
@@ -458,12 +513,31 @@ class Sim {
     else this.phase = 'plan';
   }
 
+  // ---------- jeu en ligne ----------
+  /** Joue la manche d'avance sur une copie et renvoie l'état final. */
+  forecast(plans) {
+    const o = Object.assign(Object.create(Sim.prototype), this, { mask: this.mask.slice(), chars: this.chars.map(c => ({ ...c, ammo: { ...c.ammo } })), crates: this.crates.map(k => ({ ...k })), projs: [], events: [], log: [...this.log], rand: rng(0) });
+    o.rand.load(this.rand.state()); o.play(plans); for (let i = 0; i < 4000 && o.phase !== 'plan' && o.phase !== 'over'; i++) { o.step(); o.events.length = 0; } return o.state();
+  }
+  state() {
+    return { r: this.round, p: this.phase, w: this.winner ?? -1, s: this.soup, n: this.nextCrate, q: this.rand.state(), cuts: this.log[this.round], k: this.crates.map(k => ({ ...k })),
+      c: this.chars.map(c => ({ x: c.x, y: c.y, hp: c.hp, alive: c.alive, ground: c.ground, dealt: c.dealt, kills: c.kills, round: c.round, ammo: ARSENAL.map(w => c.ammo[w] === Infinity ? -1 : c.ammo[w]) })) };
+  }
+  /** Deux navigateurs peuvent différer d'un cheveu : le terrain n'est refait que si l'écart se voit. */
+  same(st) { const a = this.log[this.round], b = st.cuts; return this.round === st.r && a.length === b.length && a.every((u, i) => u.length === b[i].length && u.every((v, j) => Math.abs(v - b[i][j]) < .6)); }
+  load(st) {
+    Object.assign(this, { round: st.r, phase: st.p, winner: st.w, soup: st.s, nextCrate: st.n, crates: st.k.map(k => ({ ...k })), projs: [] }); this.rand.load(st.q);
+    st.c.forEach((q, i) => { const c = this.chars[i], { ammo, ...rest } = q; Object.assign(c, rest, { vx: 0, vy: 0, dying: 0 }); ARSENAL.forEach((w, k) => { c.ammo[w] = ammo[k] < 0 ? Infinity : ammo[k]; }); });
+  }
+  /** Refait le terrain depuis le début, à partir des trous de chaque manche. */
+  replay(log) { this.mask = this.base.slice(); this.log = [[]]; this.events = []; const r = this.round; log.forEach((cuts, i) => { this.round = i + 1; this.log[i + 1] = []; for (const q of cuts) q.length === 3 ? this.carve(...q) : this.carveRect(...q); this.sweep(); }); this.round = r; }
+
   // ---------- bots ----------
   /** Vitesse pour aller de a à b avec l'angle donné (radians au-dessus de l'horizontale), ou null. */
-  static lob(a, b, up, max) {
+  lob(a, b, up, max) {
     const dx = Math.abs(b.x - a.x) || 1, den = 2 * Math.cos(up) ** 2 * (dx * Math.tan(up) - (a.y - b.y));
     if (den <= 0) return null;
-    const v = Math.sqrt(G * dx * dx / den);
+    const v = Math.sqrt(this.G * dx * dx / den);
     return v > max || v < 90 ? null : { x: Math.cos(up) * v * (b.x < a.x ? -1 : 1), y: -Math.sin(up) * v };
   }
   think(i, lvl, rand = Math.random) { const g = this.thinking(i, lvl, rand); let r; do r = g.next(); while (!r.done); return r.value; }
@@ -475,7 +549,7 @@ class Sim {
     const S = [{ err: .34, pow: .25, spots: 2, ang: 3 }, { err: .13, pow: .1, spots: 4, ang: 6 }, { err: .012, pow: .01, spots: 20, ang: 16 }][lvl];
     const leap = (c, tries) => { // un saut plausible, qui ne finit pas dans la soupe
       for (let k = 0; k < tries; k++) {
-        const a = -Math.PI / 2 + (rand() - .5) * 2, v = JUMP_MAX * (.5 + .5 * rand()), j = { x: Math.cos(a) * v, y: Math.sin(a) * v }, l = this.landing(c.x, c.y, j);
+        const a = -Math.PI / 2 + (rand() - .5) * 2, v = this.jumpMax * (.5 + .5 * rand()), j = { x: Math.cos(a) * v, y: Math.sin(a) * v }, l = this.landing(c.x, c.y, j);
         if (l.ok && !l.soup) return { jump: j, x: l.x, y: l.y };
       }
       return null;
@@ -491,7 +565,7 @@ class Sim {
     };
     const spots = [{ jump: null, x: me.x, y: me.y }]; spots[0].s = worth(spots[0]); yield;
     for (const k of lvl ? [this.nextCrate, ...this.crates] : []) if (k) for (const up of [.8, 1.05, 1.3]) {
-      const j = Sim.lob(me, k, up, JUMP_MAX); if (!j) continue;
+      const j = this.lob(me, k, up, this.jumpMax); if (!j) continue;
       const l = this.landing(me.x, me.y, j); if (l.ok && !l.soup && Math.hypot(l.x - k.x, l.y - k.y) < R + 16) { const q = { jump: j, x: l.x, y: l.y }; q.s = worth(q) + (k === this.nextCrate ? 0 : 12); spots.push(q); break; }
     }
     yield;
@@ -502,7 +576,7 @@ class Sim {
     for (const f of foes) {
       const g = [{ x: f.x, y: f.y, p: 1 }];
       if (lvl === 2) { for (let k = 0; k < 22; k++) { const q = leap(f, 1); if (q) g.push({ x: q.x, y: q.y, p: q.y > soup - R - 12 ? .2 : 1 }); if (k % 6 === 5) yield; }
-        for (const c of [this.nextCrate, ...this.crates]) if (c) for (const up of [.8, 1.05, 1.3]) { const j = Sim.lob(f, c, up, JUMP_MAX), l = j && this.landing(f.x, f.y, j); if (l && l.ok && !l.soup) { g.push({ x: l.x, y: l.y, p: 7 }); break; } } // un colis attire
+        for (const c of [this.nextCrate, ...this.crates]) if (c) for (const up of [.8, 1.05, 1.3]) { const j = this.lob(f, c, up, this.jumpMax), l = j && this.landing(f.x, f.y, j); if (l && l.ok && !l.soup) { g.push({ x: l.x, y: l.y, p: 7 }); break; } } // un colis attire
         g[0].p = 1.5; const t = g.reduce((a, q) => a + q.p, 0); g.forEach(q => q.p /= t); yield; }
       guess.set(f, g);
     }
@@ -516,7 +590,7 @@ class Sim {
       for (const f of foes) {
         const g = guess.get(f);
         for (let k = 0; k < S.ang; k++) {
-          const w = k % 2 || !lvl && rand() < .5 ? 'tomate' : bag[Math.floor(rand() * bag.length)], shot = Sim.lob(sp, g[k % g.length], -.35 + 1.75 * rand(), SHOT_MAX);
+          const w = k % 2 || !lvl && rand() < .5 ? 'tomate' : bag[Math.floor(rand() * bag.length)], shot = this.lob(sp, g[k % g.length], -.35 + 1.75 * rand(), this.shotMax);
           if (!shot) continue;
           const t = this.trace(w, sp.x, sp.y, shot, i, bodies, 4); if (t.end !== 'boom') continue;
           const K = w === 'pois' ? 50 : w === 'pasteque' ? 52 : WEAPONS[w].dmg;
@@ -530,7 +604,7 @@ class Sim {
             if (!h) continue;
             const d = K * h; s += q.p * (Math.min(d, e.hp + 10) + (d >= e.hp ? 25 : 0));
             if (lvl === 2 && s > best.score - 30) { // ce souffle l'enverrait-il dans la soupe ?
-              const z = Math.hypot(q.x - t.x, q.y - t.y) || 1, v = 380 * h, l = this.landing(q.x, q.y, { x: (q.x - t.x) / z * v, y: (q.y - t.y) / z * v * .8 - v * .5 });
+              const z = Math.hypot(q.x - t.x, q.y - t.y) || 1, v = 380 * h * this.slow, l = this.landing(q.x, q.y, { x: (q.x - t.x) / z * v, y: (q.y - t.y) / z * v * .8 - v * .5 });
               if (l.soup) s += q.p * (e.hp <= d + SCALD ? 45 : 30);
             }
           }
@@ -549,5 +623,5 @@ class Sim {
   }
 }
 
-root.Patatrac = { Sim, WEAPONS, ARSENAL, R, DT, JUMP_MAX, SHOT_MAX, SOUP_ROUND, ARM, rng, clamp };
+root.Patatrac = { Sim, WEAPONS, ARSENAL, LAYOUTS, R, DT, JUMP_MAX, SHOT_MAX, SOUP_ROUND, ARM, rng, clamp };
 })(typeof window === 'undefined' ? module.exports : window);

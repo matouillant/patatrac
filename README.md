@@ -4,15 +4,29 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 
 ## Jouer
 
-- Seul contre des bots, ou à plusieurs en se passant le téléphone.
-- Glisse le doigt (ou la souris) en arrière pour sauter, puis pour viser.
-- Glisse encore pour affiner la visée, ou touche l'écran pour recommencer.
-- La soupe fait perdre 35 points, une fois par manche au plus, et monte dès la manche 5.
+- Seul contre des bots, à plusieurs en se passant le téléphone, ou en ligne avec un code de partie.
+- Touche l'endroit où sauter, choisis une arme, puis glisse en arrière pour viser. Attrape la poignée pour affiner.
+- La soupe fait perdre 35 points, une fois par manche au plus, et finit par monter.
 - Un colis est annoncé à l'avance : soin ou munitions pour qui saute dessus.
-- Trois niveaux de bots : mous, normaux et durs.
 - Le dernier légume debout gagne.
 
-Le jeu en ligne n'existe pas encore.
+## Univers
+
+Chaque partie tire un nouveau niveau : huit façons de bâtir le relief, cinq univers et deux ambiances par univers.
+
+| Univers | Particularité |
+| --- | --- |
+| Potager | Le grand classique |
+| Banquise | Ça glisse |
+| Volcan | La soupe monte dès la manche 3 |
+| Lune | Faible gravité |
+| Bonbons | Ça rebondit |
+
+## Jeu en ligne
+
+L'hôte crée une partie et partage un code de cinq lettres. Il reçoit les plans, calcule la manche et envoie le résultat : tout le monde voit la même chose. Si un joueur se déconnecte, un bot joue à sa place, et il peut revenir en cours de partie avec le même code.
+
+Les messages passent par des relais MQTT publics et gratuits (EMQX, HiveMQ, Mosquitto), sans garantie de disponibilité. Ils sont chiffrés avec le code de la partie, et rien n'est enregistré. Pour utiliser un autre relais, change la liste `RELAIS` dans `net.js`.
 
 ## Lancer en local
 
@@ -29,9 +43,11 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 | Fichier | Rôle |
 | --- | --- |
 | `index.html` | Structure de la page, menus et styles |
+| `univers.js` | Les cinq univers : couleurs, noms et physique |
 | `sim.js` | Règles, physique, terrain destructible et bots, sans affichage |
 | `art.js` | Dessin des personnages, des armes et des décors (Canvas 2D) |
 | `game.js` | Rendu Phaser, commandes tactiles, sons et déroulement des parties |
+| `net.js` | Jeu en ligne : salon, relais et synchronisation |
 
 `sim.js` ne dépend ni de Phaser ni du navigateur : il se charge aussi dans Node, ce qui permet de simuler des parties entre bots.
 
