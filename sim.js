@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 
-const R = 22, G = 900, DT = 1 / 60, JUMP_MAX = 610, SHOT_MAX = 1080, SOUP_ROUND = 8, SCALD = 35;
+const R = 22, G = 900, DT = 1 / 60, JUMP_MAX = 610, SHOT_MAX = 1080, SOUP_ROUND = 5, SCALD = 35;
 
 const WEAPONS = {
   tomate:    { name: 'Tomate',     ammo: Infinity, r: 56, dmg: 40, info: 'Explose au contact' },
@@ -37,7 +37,7 @@ class Sim {
     this.mask = new Uint8Array(W * H);
     this.lands = [];
     this.soup = H - (menu ? 34 : 70);
-    this.round = 0; this.phase = 'plan'; this.t = 0;
+    this.nextCrate = null; this.round = 0; this.phase = 'plan'; this.t = 0;
     this.projs = []; this.crates = []; this.events = [];
     this.makeLand();
     const spots = this.spawns(players.length);
@@ -46,6 +46,7 @@ class Sim {
       hp: 100, alive: true, dying: 0, dealt: 0, kills: 0, lastHit: -1,
       ammo: Object.fromEntries(ARSENAL.map(w => [w, WEAPONS[w].ammo]))
     }));
+    if (!menu) this.planCrate();
   }
 
   // ---------- terrain ----------
@@ -182,8 +183,24 @@ class Sim {
       if (b.y > this.soup - 6) return { x: b.x, y: b.y, pts, soup: true };
       if (b.ground) break;
     }
-    return { x: b.x, y: b.y, pts, soup: false };
+    return { x: b.x, y: b.y, pts, soup: false, ok: b.ground };
   }
+
+  /** Endroits où un légume tient debout en ce moment. */
+  surfaces() {
+    const out = [];
+    for (const l of this.lands) for (let k = 22; k < l.top.length - 22; k += 11) {
+      const x = l.x0 + k; let y = l.top[k];
+      while (y < l.bot[k] && !this.solid(x, y)) y += 2;
+      if (y >= l.bot[k] || y > this.soup - 34) continue;
+      let by = y - R, up = 0; while (up < 26 && this.touch(x, by, R)) { by--; up++; }
+      if (up < 26 && !this.solid(x, by - R - 18)) out.push({ x, y: by });
+    }
+    return out;
+  }
+  /** Niveau de la soupe à la manche suivante. */
+  get rise() { return this.H > this.W ? 46 : 36; }
+  get nextSoup() { return this.round + 1 >= SOUP_ROUND - 1 ? this.soup - this.rise : this.soup; }
 
   // ---------- projectiles ----------
   launch(w, x, y, v, owner) {
@@ -276,20 +293,21 @@ class Sim {
     this.events.push({ t: 'hurt', id: c.id, n, x: c.x, y: c.y });
     if (c.hp <= 0) c.dying = .7;
   }
-  /** La soupe brûle : on perd 35 points et on rebondit vers la terre la plus proche. */
+  /** La soupe brûle une seule fois par manche, puis renvoie sur la terre ferme la plus proche. */
   scald(c) {
-    this.events.push({ t: 'splash', x: c.x, y: this.soup, big: true, id: c.id });
-    c.y = this.soup - 3; c.ground = false; c.rub = 0;
-    if (c.hp <= SCALD || c.dying) { c.hp = 0; c.dying = 0; this.die(c, 'soup'); return; }
-    this.hurt(c, SCALD, c.lastHit);
-    let best = null, bd = 1e9;
-    for (const l of this.lands) for (let k = 24; k < l.top.length - 24; k += 12) {
-      let y = Math.max(0, l.top[k]); while (y < l.bot[k] && !this.solid(l.x0 + k, y)) y += 6;
-      if (y >= this.soup - 30 || y >= l.bot[k]) continue;
-      const d = Math.abs(l.x0 + k - c.x) + Math.max(0, this.soup - y - 200) * 2;
-      if (d < bd) { bd = d; best = l.x0 + k; }
+    const first = !c.burns; c.burns = (c.burns || 0) + 1;
+    this.events.push({ t: 'splash', x: c.x, y: this.soup, big: true, id: first ? c.id : undefined });
+    c.y = this.soup - 12; c.ground = false; c.rub = 0;
+    const land = this.surfaces().map(q => ({ ...q, d: Math.abs(q.x - c.x) + Math.max(0, c.y - q.y - 230) })).sort((a, b) => a.d - b.d);
+    if (c.dying || (first && c.hp <= SCALD) || !land.length || c.burns > 6) { c.hp = 0; c.dying = 0; this.die(c, 'soup'); return; }
+    if (first) this.hurt(c, SCALD, c.lastHit);
+    for (let i = 0; i < land.length && i < 40; i += i < 8 ? 1 : 3) for (const T of [1, 1.25, 1.55, 1.85]) {
+      const v = { x: (land[i].x - c.x) / T, y: (land[i].y - c.y) / T - G * T / 2 };
+      if (Math.abs(v.x) > 560 || v.y < -1050) continue;
+      const l = this.landing(c.x, c.y, v);
+      if (l.ok && !l.soup) { c.vx = v.x; c.vy = v.y; return; }
     }
-    c.vy = -690; c.vx = best === null ? 0 : clamp((best - c.x) / 1.15, -430, 430);
+    c.vy = -760; c.vx = clamp((land[0].x - c.x) / 1.4, -430, 430);
   }
   die(c, how) {
     if (!c.alive) return;
@@ -304,9 +322,10 @@ class Sim {
   /** plans[i] = { jump:{x,y}|null, w, shot:{x,y}|null } */
   play(plans) {
     this.round++; this.plans = plans; this.phase = 'jump'; this.t = 0;
+    if (this.nextCrate) { const k = this.nextCrate; this.nextCrate = null; this.crates.push({ x: k.x, y: Math.max(-30, k.y - 430), ground: false, kind: k.kind }); }
     for (const c of this.chars) {
       const j = c.alive && plans[c.id] && plans[c.id].jump;
-      c.lastHit = -1;
+      c.lastHit = -1; c.burns = 0;
       if (j) { c.vx = j.x; c.vy = j.y; c.y -= 1; c.ground = false; c.rub = 0; this.events.push({ t: 'jump', id: c.id, x: c.x, y: c.y }); }
     }
   }
@@ -325,7 +344,7 @@ class Sim {
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) this.bump(live[i], live[j]);
     this.stepCrates();
     if (this.phase === 'jump') {
-      if ((this.t > .3 && this.calm()) || this.t > 4) { this.phase = 'aim'; this.t = 0; }
+      if ((this.t > .3 && this.calm() && this.crates.every(k => k.ground)) || this.t > 4.5) { this.phase = 'aim'; this.t = 0; }
     } else if (this.phase === 'aim') {
       if (this.t > .45) { this.phase = 'fire'; this.t = 0; this.fire(); }
     } else if (this.phase === 'fire') {
@@ -405,24 +424,27 @@ class Sim {
   after() {
     this.sweep();
     if (this.chars.filter(c => c.alive).length < 2) return;
-    if (this.round >= SOUP_ROUND - 1) { this.soup -= this.H > this.W ? 62 : 42; this.events.push({ t: 'rise' }); }
-    if (this.round % 2 === 0 && this.crates.length < 3) {
-      for (let i = 0; i < 20; i++) {
-        const x = Math.round(this.W * (.1 + this.rand() * .8)); let y = 0;
-        while (y < this.soup && !this.solid(x, y)) y++;
-        if (y >= this.soup - 20) continue;
-        const pool = ['soin', 'soin', 'citrouille', 'carotte', 'pasteque', 'artichaut'];
-        this.crates.push({ x, y: -30, vy: 0, ground: false, kind: pool[Math.floor(this.rand() * pool.length)] });
-        this.events.push({ t: 'crate' }); break;
-      }
-    }
+    if (this.round >= SOUP_ROUND - 1) { this.soup -= this.rise; this.events.push({ t: 'rise' }); }
+    else if (this.round === SOUP_ROUND - 2) this.events.push({ t: 'warn' });
+    if (this.crates.length < 3) this.planCrate();
+  }
+  /** Choisit le prochain colis : visible dès maintenant, il tombe au début de la manche suivante. */
+  planCrate() {
+    const live = this.chars.filter(c => c.alive), soup = this.nextSoup;
+    const near = q => live.map(c => Math.hypot(c.x - q.x, c.y - q.y)).sort((a, b) => a - b);
+    const free = this.surfaces().filter(q => q.y < soup - 40 && near(q)[0] > 75 && this.crates.every(k => Math.abs(k.x - q.x) > 60));
+    if (!free.length) return;
+    let best = null, bs = 1e9; // de préférence entre deux joueurs, pour qu'il se dispute
+    for (let i = 0; i < 7; i++) { const q = free[Math.floor(this.rand() * free.length)], s = near(q)[1] || 0; if (s < bs) { bs = s; best = q; } }
+    const pool = ['soin', 'soin', 'soin', 'citrouille', 'carotte', 'pasteque', 'artichaut'];
+    this.nextCrate = { x: best.x, y: best.y, kind: pool[Math.floor(this.rand() * pool.length)] };
   }
   stepCrates() {
     for (const k of this.crates) {
       if (k.ground && !this.touch(k.x, k.y + 2, 15)) k.ground = false;
-      if (!k.ground) for (let i = 0; i < 5; i++) { k.y += 1; if (this.touch(k.x, k.y + 1, 15)) { k.ground = true; break; } }
+      if (!k.ground) for (let i = 0; i < 6; i++) { k.y += 1; if (this.touch(k.x, k.y + 1, 15)) { k.ground = true; break; } }
       if (k.y > this.soup) { k.gone = true; this.events.push({ t: 'splash', x: k.x, y: this.soup }); continue; }
-      for (const c of this.chars) if (!k.gone && c.alive && !c.dying && Math.hypot(c.x - k.x, c.y - k.y) < R + 19) {
+      for (const c of [...this.chars].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))) if (!k.gone && c.alive && !c.dying && Math.hypot(c.x - k.x, c.y - k.y) < R + 19) {
         k.gone = true;
         if (k.kind === 'soin') c.hp = Math.min(100, c.hp + 35); else c.ammo[k.kind]++;
         this.events.push({ t: 'pick', id: c.id, kind: k.kind, x: k.x, y: k.y });
@@ -437,42 +459,88 @@ class Sim {
   }
 
   // ---------- bots ----------
-  /** Plan d'un bot. lvl : 0 facile, 1 normal, 2 costaud. */
-  think(i, lvl, rand = Math.random) {
-    const me = this.chars[i], foes = this.chars.filter(c => c.alive && c.id !== i);
-    const S = [{ err: .17, pow: .13, spots: 3, ang: 5 }, { err: .075, pow: .06, spots: 5, ang: 8 }, { err: .02, pow: .018, spots: 7, ang: 11 }][lvl];
-    const danger = this.round + 1 >= SOUP_ROUND - 1 ? 95 : 40;
-    const risk = y => y > this.soup - R - danger ? 70 : 0;
-    const spots = [{ jump: null, x: me.x, y: me.y, s: -12 - risk(me.y) }];
-    for (let k = 0; k < S.spots * 3 && spots.length < S.spots; k++) {
-      const a = -Math.PI / 2 + (rand() - .5) * 2, v = JUMP_MAX * (.5 + .5 * rand()), j = { x: Math.cos(a) * v, y: Math.sin(a) * v };
-      const l = this.landing(me.x, me.y, j);
-      if (l.soup || l.x < 16 || l.x > this.W - 16) continue;
-      const crate = this.crates.some(c => Math.hypot(c.x - l.x, c.y - l.y) < 40) ? 16 : 0;
-      const near = foes.some(f => Math.hypot(f.x - l.x, f.y - l.y) < 80) ? -14 : 0;
-      spots.push({ jump: j, x: l.x, y: l.y, s: crate + near - risk(l.y) + rand() * 6 });
+  /** Vitesse pour aller de a à b avec l'angle donné (radians au-dessus de l'horizontale), ou null. */
+  static lob(a, b, up, max) {
+    const dx = Math.abs(b.x - a.x) || 1, den = 2 * Math.cos(up) ** 2 * (dx * Math.tan(up) - (a.y - b.y));
+    if (den <= 0) return null;
+    const v = Math.sqrt(G * dx * dx / den);
+    return v > max || v < 90 ? null : { x: Math.cos(up) * v * (b.x < a.x ? -1 : 1), y: -Math.sin(up) * v };
+  }
+  think(i, lvl, rand = Math.random) { const g = this.thinking(i, lvl, rand); let r; do r = g.next(); while (!r.done); return r.value; }
+  /** Plan d'un bot, calculé par petits morceaux pour ne pas faire saccader l'affichage.
+      0 mou : vise au jugé. 1 normal : vise bien, là où sont les autres.
+      2 dur : prévoit où les autres vont sauter, reste loin des bords et pousse vers la soupe. */
+  * thinking(i, lvl, rand = Math.random) {
+    const me = this.chars[i], foes = this.chars.filter(c => c.alive && c.id !== i), soup = this.nextSoup;
+    const S = [{ err: .34, pow: .25, spots: 2, ang: 3 }, { err: .13, pow: .1, spots: 4, ang: 6 }, { err: .012, pow: .01, spots: 20, ang: 16 }][lvl];
+    const leap = (c, tries) => { // un saut plausible, qui ne finit pas dans la soupe
+      for (let k = 0; k < tries; k++) {
+        const a = -Math.PI / 2 + (rand() - .5) * 2, v = JUMP_MAX * (.5 + .5 * rand()), j = { x: Math.cos(a) * v, y: Math.sin(a) * v }, l = this.landing(c.x, c.y, j);
+        if (l.ok && !l.soup) return { jump: j, x: l.x, y: l.y };
+      }
+      return null;
+    };
+    const worth = q => {
+      let s = q.jump ? rand() * 5 : -12;
+      if (q.y > soup - R - 12) s -= 75; else if (q.y > soup - R - 70) s -= 12;
+      if (foes.some(f => Math.hypot(f.x - q.x, f.y - q.y) < 80)) s -= 14;
+      const k = lvl && this.nextCrate; if (k && Math.hypot(k.x - q.x, k.y - q.y) < R + 16) s += k.kind === 'soin' ? (100 - me.hp) * .4 + 4 : 18;
+      if (lvl === 2) for (const o of [me, ...foes]) s -= Math.max(0, 150 - Math.hypot(q.x - o.x, q.y - o.y)) * (o === me ? .2 : .13); // les tirs tombent surtout là où chacun se trouve maintenant
+      if (lvl === 2) for (const d of [-1, 1]) if (this.landing(q.x, q.y, { x: d * 300, y: -240 }).soup) s -= 9; // trop près du bord
+      return s;
+    };
+    const spots = [{ jump: null, x: me.x, y: me.y }]; spots[0].s = worth(spots[0]); yield;
+    for (const k of lvl ? [this.nextCrate, ...this.crates] : []) if (k) for (const up of [.8, 1.05, 1.3]) {
+      const j = Sim.lob(me, k, up, JUMP_MAX); if (!j) continue;
+      const l = this.landing(me.x, me.y, j); if (l.ok && !l.soup && Math.hypot(l.x - k.x, l.y - k.y) < R + 16) { const q = { jump: j, x: l.x, y: l.y }; q.s = worth(q) + (k === this.nextCrate ? 0 : 12); spots.push(q); break; }
+    }
+    yield;
+    for (let k = 0; k < S.spots; k++) { const q = leap(me, 4); if (q) { q.s = worth(q); spots.push(q); } yield; }
+    if (lvl === 2) { spots.sort((a, b) => b.s - a.s); spots.length = Math.min(spots.length, 6); }
+    // où seront les autres au moment du tir ?
+    const guess = new Map();
+    for (const f of foes) {
+      const g = [{ x: f.x, y: f.y, p: 1 }];
+      if (lvl === 2) { for (let k = 0; k < 22; k++) { const q = leap(f, 1); if (q) g.push({ x: q.x, y: q.y, p: q.y > soup - R - 12 ? .2 : 1 }); if (k % 6 === 5) yield; }
+        for (const c of [this.nextCrate, ...this.crates]) if (c) for (const up of [.8, 1.05, 1.3]) { const j = Sim.lob(f, c, up, JUMP_MAX), l = j && this.landing(f.x, f.y, j); if (l && l.ok && !l.soup) { g.push({ x: l.x, y: l.y, p: 7 }); break; } } // un colis attire
+        g[0].p = 1.5; const t = g.reduce((a, q) => a + q.p, 0); g.forEach(q => q.p /= t); yield; }
+      guess.set(f, g);
     }
     const bag = ARSENAL.filter(w => me.ammo[w] > 0);
     let best = { score: -1e9, jump: null, w: 'tomate', shot: null };
     for (const sp of spots) {
-      const self = { id: i, x: sp.x, y: sp.y }, all = [...foes, self];
+      const danger = (w, t) => lvl < 2 ? this.reach(w, t.x, t.y, sp) // le bot dur garde une marge, au cas où il serait bousculé
+        : Math.max(...[[0, 0], [38, 0], [-38, 0], [0, 38], [0, -38]].map(([a, b]) => this.reach(w, t.x + a, t.y + b, sp)));
+      const self = { id: i, x: sp.x, y: sp.y }, bodies = lvl === 2 ? [self] : [...foes, self];
       if (sp.s > best.score) best = { score: sp.s, jump: sp.jump, w: 'tomate', shot: null };
-      for (const f of foes) for (let k = 0; k < S.ang; k++) {
-        const w = k % 2 ? 'tomate' : bag[Math.floor(rand() * bag.length)];
-        const up = (-.35 + 1.75 * rand()), dx = Math.abs(f.x - sp.x) || 1, h = sp.y - f.y;
-        const den = 2 * Math.cos(up) ** 2 * (dx * Math.tan(up) - h);
-        if (den <= 0) continue;
-        const v = Math.sqrt(G * dx * dx / den);
-        if (v > SHOT_MAX || v < 120) continue;
-        const shot = { x: Math.cos(up) * v * (f.x < sp.x ? -1 : 1), y: -Math.sin(up) * v };
-        const t = this.trace(w, sp.x, sp.y, shot, i, all, 4);
-        if (t.end !== 'boom') continue;
-        const K = w === 'pois' ? 50 : w === 'pasteque' ? 52 : WEAPONS[w].dmg;
-        let s = sp.s - (w === 'tomate' ? 0 : 5) - 1.7 * K * this.reach(w, t.x, t.y, self);
-        for (const e of foes) { const d = K * this.reach(w, t.x, t.y, e); s += d + (d >= e.hp ? 25 : 0); }
-        if (s > best.score || !best.shot && s > best.score - 10) best = { score: s, jump: sp.jump, w, shot };
+      for (const f of foes) {
+        const g = guess.get(f);
+        for (let k = 0; k < S.ang; k++) {
+          const w = k % 2 || !lvl && rand() < .5 ? 'tomate' : bag[Math.floor(rand() * bag.length)], shot = Sim.lob(sp, g[k % g.length], -.35 + 1.75 * rand(), SHOT_MAX);
+          if (!shot) continue;
+          const t = this.trace(w, sp.x, sp.y, shot, i, bodies, 4); if (t.end !== 'boom') continue;
+          const K = w === 'pois' ? 50 : w === 'pasteque' ? 52 : WEAPONS[w].dmg;
+          let s = sp.s - (w === 'tomate' ? 0 : 4) - (lvl === 2 ? 2.4 : 1.5) * K * danger(w, t);
+          for (const e of foes) for (const q of guess.get(e)) {
+            let h = this.reach(w, t.x, t.y, q);
+            if (lvl === 2 && !WEAPONS[w].fuse) { // s'il se trouve sur la trajectoire, le tir éclate sur lui
+              const hit = t.pts.find(([x, y], n) => n > 0 && (x - q.x) ** 2 + (y - q.y + 5) ** 2 < 30 ** 2);
+              if (hit) { h = 1; s -= q.p * 2.4 * K * this.reach(w, hit[0], hit[1], sp); }
+            }
+            if (!h) continue;
+            const d = K * h; s += q.p * (Math.min(d, e.hp + 10) + (d >= e.hp ? 25 : 0));
+            if (lvl === 2 && s > best.score - 30) { // ce souffle l'enverrait-il dans la soupe ?
+              const z = Math.hypot(q.x - t.x, q.y - t.y) || 1, v = 380 * h, l = this.landing(q.x, q.y, { x: (q.x - t.x) / z * v, y: (q.y - t.y) / z * v * .8 - v * .5 });
+              if (l.soup) s += q.p * (e.hp <= d + SCALD ? 45 : 30);
+            }
+          }
+          if (s > best.score || !best.shot && s > best.score - 10) best = { score: s, jump: sp.jump, w, shot };
+          if (lvl === 2 && k % 3 === 2) yield;
+        }
+        yield;
       }
     }
+    if (!lvl && rand() < .3) best.shot = null; // le bot mou oublie parfois de tirer
     if (best.shot) {
       const g = () => rand() + rand() - 1, a = g() * S.err, m = 1 + g() * S.pow, { x, y } = best.shot;
       best.shot = { x: (x * Math.cos(a) - y * Math.sin(a)) * m, y: (x * Math.sin(a) + y * Math.cos(a)) * m };

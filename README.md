@@ -6,7 +6,10 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 
 - Seul contre des bots, ou à plusieurs en se passant le téléphone.
 - Glisse le doigt (ou la souris) en arrière pour sauter, puis pour viser.
-- La soupe fait perdre 35 points et monte en fin de partie.
+- Glisse encore pour affiner la visée, ou touche l'écran pour recommencer.
+- La soupe fait perdre 35 points, une fois par manche au plus, et monte dès la manche 5.
+- Un colis est annoncé à l'avance : soin ou munitions pour qui saute dessus.
+- Trois niveaux de bots : mous, normaux et durs.
 - Le dernier légume debout gagne.
 
 Le jeu en ligne n'existe pas encore.

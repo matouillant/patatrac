@@ -72,7 +72,7 @@ if (window.Phaser) Post = class extends Phaser.Renderer.WebGL.Pipelines.PostFXPi
 // ---------- état ----------
 const V = { t: 0, z: 1, x: 0, y: 0, w: 1, h: 1, soup: 0, mx: 0 }; // vue : coin et taille en unités du monde
 const G = { mode: 'menu', sim: null, B: BIOMES[0], who: [], plans: [], wins: {}, speed: 1, slow: 0, acc: 0, wait: 0, paused: false };
-let S = null, K = 1, gSoup, gAim, gBar, ghost; // scène Phaser
+let S = null, K = 1, gSoup, gAim, gBar, ghost, lens, mark; // scène Phaser
 
 // ---------- atlas : tous les sprites dans une seule texture ----------
 function buildAtlas() {
@@ -91,7 +91,7 @@ function buildAtlas() {
   for (const o of [...live, ...free]) (o.im || o).destroy(); live.length = free.length = 0; // particules liées à l'ancien atlas
   if (S.textures.exists('atl')) S.textures.remove('atl');
   const t = S.textures.addCanvas('atl', c); for (const n in fr) { const [a, b, w, h] = fr[n]; t.add(n, 0, a * K, b * K, w * K, h * K); }
-  if (ghost) ghost.setTexture('atl', 'patateidle');
+  if (ghost) { ghost.setTexture('atl', 'patateidle'); mark.box.setTexture('atl', 'box'); mark.ic.setTexture('atl', 'soin'); }
 }
 const spr = (n, x, y, d) => S.add.image(x, y, 'atl', n).setScale(1 / K).setDepth(d);
 const urls = {}; // vignettes HTML
@@ -233,7 +233,7 @@ function handle(e) {
     case 'splash': splash(e.x, e.y, e.big); if (e.id !== undefined) word('Chaud !', e.x, e.y - 90, '#ffd05a', 28); break;
     case 'hurt': a.hurt = .8; Snd.ouch(); word('-' + e.n, e.x, e.y - 48, '#ff6b5e', 20 + Math.min(18, e.n * .4)); if (e.n > 25 && rnd() < .4) word(pick(ouch), e.x, e.y + 44, '#ffffff', 19); hud(); break;
     case 'die': { G.slow = .55; hud(); const v = G.sim.chars[e.id].veg; say(e.how === 'soup' ? `${v.le} finit dans la soupe !` : `${v.le} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
-    case 'crate': say('Colis !', 800); break;
+    case 'warn': say('Attention, la soupe va monter !', 1400); break;
     case 'pick': Snd.pick(); word(e.kind === 'soin' ? '+35 PV' : '+1 ' + WEAPONS[e.kind].name, e.x, e.y - 40, '#b9ff6b', 24); fx('glow', e.x, e.y, { s: 2, e: .3, l: .4, c: 0xb9ff6b, add: true, d: 36 }); hud(); break;
     case 'rise': say('La soupe monte !', 1200); break;
   }
@@ -280,8 +280,30 @@ function drawShots() {
   const now = new Set(sim.crates); boxes.forEach((o, k) => { if (!now.has(k)) { o.b.destroy(); o.c.destroy(); boxes.delete(k); } });
   for (const k of sim.crates) { let o = boxes.get(k); if (!o) boxes.set(k, o = { c: spr('chute', 0, 0, 17), b: spr('box', 0, 0, 18) }); const y = mix(k, 'y'); o.b.setPosition(k.x, y).setScale(.56 / K); o.c.setPosition(k.x, y - 34).setScale(.85 / K).setVisible(!k.ground); }
 }
+/** Ce qui arrive : colis de la prochaine manche et niveau futur de la soupe. */
+function drawSoon() {
+  const sim = G.sim, on = !G.paused && (G.mode === 'plan' || G.mode === 'ready'), k = on && sim.nextCrate; mark.box.setVisible(!!k); mark.ic.setVisible(!!k);
+  if (k) {
+    const u = V.t * 1.1 % 1, b = Math.sin(V.t * 4) * 3; gAim.lineStyle(3, 0xffffff, .8 * (1 - u)).strokeCircle(k.x, k.y + 4, 18 + u * 26);
+    gAim.fillStyle(0xffffff, .5); for (let y = k.y - 100; y < k.y - 58; y += 14) gAim.fillTriangle(k.x - 8, y + V.t * 30 % 14, k.x + 8, y + V.t * 30 % 14, k.x, y + 8 + V.t * 30 % 14);
+    mark.box.setPosition(k.x, k.y + 5).setScale(.5 / K).setAlpha(.6); mark.ic.setFrame(k.kind).setPosition(k.x, k.y - 32 + b).setScale(.5 / K);
+  }
+  if (on && sim.nextSoup < sim.soup) for (let x = V.x - 20 + V.t * 14 % 30; x < V.x + V.w; x += 30) { gAim.lineStyle(8, hex(INK), .8).lineBetween(x, sim.nextSoup, x + 15, sim.nextSoup); gAim.lineStyle(4, 0xff4b45, 1).lineBetween(x, sim.nextSoup, x + 15, sim.nextSoup); }
+}
+/** Loupe : une seconde caméra, active seulement pendant que le doigt vise. */
+function drawLens() {
+  const p = G.plan, t = G.mode === 'plan' && !G.paused && G.drag && G.drag.moved && (G.tool === 'jump' ? p.jump && [p.land.x, Math.min(p.land.y, V.soup)] : p.path && p.path.length && (p.hit || p.path[p.path.length - 1]));
+  lens.setVisible(!!t); const el = $('lens'); if (el.hidden === !!t) el.hidden = !t; if (!t) return;
+  const s = innerHeight < 480 ? 96 : 124, top = $('hud').offsetHeight + 34, low = innerHeight - $('panel').offsetHeight - s - 8, me = spot();
+  // le coin qui ne cache ni la cible, ni le tireur, ni les autres ; on n'en change que s'il devient gênant
+  const pts = [[t[0], t[1], 9], [me.x, me.y, 5], ...G.sim.chars.filter(c => c.alive).map(c => [c.x, c.y, 2])].map(([a, b, w]) => [(a - V.x) * V.z, (b - V.y) * V.z, w]);
+  const cost = ([a, b]) => pts.reduce((n, [u, v, w]) => n + (u > a - 22 && u < a + s + 22 && v > b - 26 && v < b + s + 40 ? w : 0), 0);
+  const spots = [[10, top], [innerWidth - s - 10, top + 26], [10, low], [innerWidth - s - 10, low]]; let q = spots[G.lk || 0]; if (cost(q)) { G.lk = spots.reduce((m, o, n) => cost(o) < cost(spots[m]) ? n : m, G.lk || 0); q = spots[G.lk]; }
+  const [x, y] = q; if (el.dataset.p !== x + ',' + y + s) { el.dataset.p = x + ',' + y + s; el.style.cssText = `left:${x}px;top:${y}px;width:${s}px;height:${s}px`; }
+  const d = L.dpr; lens.setPosition(Math.round((x + 3) * d), Math.round((y + 3) * d)).setSize(Math.round((s - 6) * d), Math.round((s - 6) * d)); lens.setZoom(V.z * d * 2.1); lens.centerOn(t[0], t[1]);
+}
 function drawAim() {
-  gAim.clear(); ghost.setVisible(false); if (G.mode !== 'plan' || G.paused) return;
+  gAim.clear(); ghost.setVisible(false); drawSoon(); drawLens(); if (G.mode !== 'plan' || G.paused) return;
   const p = G.plan, c = G.sim.chars[G.cur], col = hex(c.veg.col), a = actors[G.cur];
   const dot = (x, y, r, k, al = 1) => { gAim.fillStyle(hex(INK), al).fillCircle(x, y, r + 2.6); gAim.fillStyle(k, al).fillCircle(x, y, r); };
   if (p.jump) { const l = p.land; for (let i = 1 + (V.t * 5 % 2 | 0); i < l.pts.length; i += 2) dot(l.pts[i][0], l.pts[i][1], 2.6, 0xffffff); ghost.setVisible(true).setFrame(c.veg.id + (l.soup ? 'hurt' : 'air')).setPosition(l.x, Math.min(l.y, V.soup) - 9).setScale(.56 / K).setAlpha(.62 + Math.sin(V.t * 6) * .12).setFlipX(a.dir < 0).setTint(l.soup ? 0xff6a5a : 0xffffff); }
@@ -346,7 +368,7 @@ function start() {
   newWorld(false, who); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); say(`Soupe du jour : ${G.B.soupName}`, 1300); G.wait = 1.1; G.mode = 'intro';
 }
 function newRound() {
-  const cs = G.sim.chars; G.plans = cs.map(() => null); G.think = cs.filter(c => c.alive && G.who[c.id] === 'bot').map(c => c.id); G.queue = cs.filter(c => c.alive && G.who[c.id] === 'j').map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0;
+  const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.think = cs.filter(c => c.alive && G.who[c.id] === 'bot').map(c => c.id); G.queue = cs.filter(c => c.alive && G.who[c.id] === 'j').map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0;
   G.speed = G.queue.length ? 1 : 1.5; next();
 }
 function next() {
@@ -361,7 +383,11 @@ function plan() {
 function commit() { if (G.mode !== 'plan') return; const p = G.plan; G.plans[G.cur] = { jump: p.jump, shot: p.shot, w: p.w }; G.lastW[G.cur] = p.w; G.drag = null; G.mode = 'wait'; next(); }
 function flow(dt) {
   if (G.mode === 'plan') { G.left -= dt; if (G.left <= 0) { say('Temps écoulé !', 700); commit(); } }
-  if (G.think && G.think.length && (G.mode === 'plan' || G.mode === 'pass' || G.mode === 'ready')) { const i = G.think.shift(); G.plans[i] = G.sim.think(i, +set.lvl); return; } // un bot par image
+  if (G.think && (G.gen || G.think.length) && (G.mode === 'plan' || G.mode === 'pass' || G.mode === 'ready')) { // les bots réfléchissent par tranches de quelques ms, pour ne pas faire saccader l'image
+    const end = performance.now() + (G.mode === 'ready' ? 9 : L.hi ? 5 : 3);
+    do { if (!G.gen) { if (!G.think.length) break; G.genI = G.think.shift(); G.gen = G.sim.thinking(G.genI, +set.lvl); } const r = G.gen.next(); if (r.done) { G.plans[G.genI] = r.value; G.gen = null; } } while (performance.now() < end);
+    if (G.mode === 'ready' && (G.gen || G.think.length)) return;
+  }
   if (G.wait > 0 && (G.wait -= dt) <= 0) {
     if (G.mode === 'intro') newRound();
     else if (G.mode === 'ready') { G.mode = 'resolve'; G.acc = 0; G.sim.play(G.plans); if (G.speed === 1) say('Patatrac !', 700); }
@@ -381,26 +407,34 @@ function ending() {
 
 // ---------- commandes ----------
 const spot = () => G.plan.jump ? { x: G.plan.land.x, y: G.plan.land.y } : G.sim.chars[G.cur];
-const HELP = { jump: ['Glisse le doigt en arrière pour sauter', 'Touche l’écran pour annuler le saut'] };
+const HELP = { jump: ['Glisse le doigt en arrière pour sauter', 'Glisse pour ajuster, touche pour annuler'] };
 function hint() {
-  const p = G.plan; let t; if (G.tool === 'jump') t = p.jump ? (p.land.soup ? 'Attention, tu finis dans la soupe !' : HELP.jump[1]) : HELP.jump[0]; else t = p.shot ? `${WEAPONS[p.w].name} prête à partir`.replace(/^(Petits pois|Artichaut) prête/, (_, n) => n + (n[0] === 'P' ? ' prêts' : ' prêt')) : `${WEAPONS[p.w].name} : ${WEAPONS[p.w].info.toLowerCase()}`;
+  const p = G.plan; let t; if (G.tool === 'jump') t = p.jump ? (p.land.soup ? 'Attention, tu finis dans la soupe !' : HELP.jump[1]) : HELP.jump[0]; else t = p.shot ? 'Glisse pour affiner, touche pour recommencer' : `${WEAPONS[p.w].name} : ${WEAPONS[p.w].info.toLowerCase()}`;
   $('hint').textContent = t; $('ready').textContent = p.shot ? 'Prêt !' : 'Sans tirer';
 }
 function tool(v) { G.tool = v; for (const b of $('tool').children) b.setAttribute('aria-pressed', b.dataset.v === v); hint(); }
 function arms(c) { $('arms').innerHTML = ARSENAL.map(w => `<button data-w="${w}" aria-label="${WEAPONS[w].name}" aria-pressed="${!!G.plan && G.plan.w === w}" ${c.ammo[w] > 0 ? '' : 'disabled'}><img alt="" src="${thumb('w', w, '')}"><span>${c.ammo[w] === Infinity ? '∞' : c.ammo[w] || 0}</span></button>`).join(''); }
-function aimPath() { const p = G.plan; if (!p.shot) { p.path = null; return; } const o = spot(), t = G.sim.trace(p.w, o.x, o.y, p.shot, G.cur, [], .8); p.path = t.pts; p.hit = t.end === 'boom' ? [t.x, t.y] : null; }
+function aimPath() { const p = G.plan; if (!p.shot) { p.path = null; return; } const o = spot(), t = G.sim.trace(p.w, o.x, o.y, p.shot, G.cur, [], 1); p.path = t.pts; p.hit = t.end === 'boom' ? [t.x, t.y] : null; }
 function drag(e) {
   const d = G.drag; d.x1 = e.clientX; d.y1 = e.clientY; const dx = d.x0 - d.x1, dy = d.y0 - d.y1, l = Math.hypot(dx, dy), max = clamp(Math.min(innerWidth, innerHeight) * .36, 110, 210), p = G.plan;
+  if (d.base) { // réglage fin : on corrige la visée déjà posée, cinq fois plus doucement
+    if (l < 6 && !d.moved) return; d.moved = true;
+    const top = G.tool === 'jump' ? JUMP_MAX : SHOT_MAX, f = top / max / 5; let x = d.base.x + dx * f, y = d.base.y + dy * f; const q = Math.hypot(x, y) || 1; if (q > top) { x *= top / q; y *= top / q; }
+    d.k = Math.min(1, q / top); d.v = { x, y }; p[G.tool] = d.v; aimed(d); return;
+  }
   if (l < 14) { d.v = null; if (d.moved) { p[G.tool] = null; aimPath(); } return; } d.moved = true;
   d.k = Math.min(1, l / max); if (l > max) { d.x1 = d.x0 - dx / l * max; d.y1 = d.y0 - dy / l * max; }
-  const v = d.k * (G.tool === 'jump' ? JUMP_MAX : SHOT_MAX); d.v = { x: dx / l * v, y: dy / l * v }; p[G.tool] = d.v;
+  const v = d.k * (G.tool === 'jump' ? JUMP_MAX : SHOT_MAX); d.v = { x: dx / l * v, y: dy / l * v }; p[G.tool] = d.v; aimed(d);
+}
+function aimed(d) {
+  const p = G.plan;
   if (G.tool === 'jump') { const c = G.sim.chars[G.cur]; p.land = G.sim.landing(c.x, c.y, d.v); actors[G.cur].dir = d.v.x < 0 ? -1 : 1; } aimPath();
 }
 const st = $('stage');
-st.addEventListener('pointerdown', e => { Snd.on(); if (G.mode !== 'plan' || G.paused || G.drag) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà levé */ } G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY }; });
+st.addEventListener('pointerdown', e => { Snd.on(); if (G.mode !== 'plan' || G.paused || G.drag) return; e.preventDefault(); try { st.setPointerCapture(e.pointerId); } catch (_) { /* pointeur déjà levé */ } G.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, x1: e.clientX, y1: e.clientY, base: G.plan[G.tool] && !(G.tool === 'jump' && G.plan.land.soup) && { ...G.plan[G.tool] } }; });
 let moved = null; // un seul calcul de trajectoire par image, même avec un écran à 240 Hz
 st.addEventListener('pointermove', e => { V.mt = e.clientX / innerWidth * 2 - 1; if (!G.drag || e.pointerId !== G.drag.id || G.mode !== 'plan') return; if (!moved) requestAnimationFrame(() => { const m = moved; moved = null; if (m && G.drag && G.mode === 'plan') { drag(m); } }); moved = { clientX: e.clientX, clientY: e.clientY }; });
-const up = e => { const d = G.drag; if (!d || e.pointerId !== d.id) return; if (G.mode === 'plan') { if (moved) { drag(moved); moved = null; } if (!d.moved) { if (G.tool === 'jump' && G.plan.jump) { G.plan.jump = null; aimPath(); } hint(); } else if (d.v) { Snd.tap(); if (G.tool === 'jump') { if (G.plan.land.soup) hint(); else tool('shot'); } else hint(); } else hint(); } G.drag = null; };
+const up = e => { const d = G.drag; if (!d || e.pointerId !== d.id) return; if (G.mode === 'plan') { if (moved) { drag(moved); moved = null; } if (!d.moved) { if (G.plan[G.tool]) { G.plan[G.tool] = null; aimPath(); } hint(); } else if (d.v) { Snd.tap(); if (G.tool === 'jump') { if (G.plan.land.soup || d.base) hint(); else tool('shot'); } else hint(); } else hint(); } G.drag = null; };
 st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
 $('tool').onclick = e => { const b = e.target.closest('button'); if (b) { Snd.tap(); tool(b.dataset.v); } };
 $('arms').onclick = e => { const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); G.plan.w = b.dataset.w; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b); aimPath(); tool('shot'); };
@@ -419,7 +453,7 @@ function requality() { // change de rendu en gardant la partie en cours
   tufts = tufts.filter(u => { if (done.solid(u.x, u.y + 3)) return true; u.im.destroy(); return false; }); buildActors(); applyPost();
 }
 show('fps', !!+set.fps); $('fps').textContent = '…';
-$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Prépare ton saut, puis ton tir : glisse le doigt en arrière et relâche.'], ['w', 'tomate', '', 'Quand tout le monde est prêt, tous sautent, puis tous tirent en même temps.'], ['w', 'citrouille', '', 'Chaque arme a son caractère. La tomate est illimitée, les autres sont comptées.'], ['w', 'soin', '', 'Des colis tombent du ciel : soins ou munitions pour qui les touche.'], ['veg', 'patate', 'hurt', 'La soupe brûle, et elle monte à partir de la manche 8. Le dernier légume debout gagne.']].map(([k, i, e, t]) => `<dt><img alt="" src="${thumb(k, i, e)}"></dt><dd>${t}</dd>`).join('');
+$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Glisse le doigt en arrière pour sauter, puis pour tirer. Glisse encore pour affiner.'], ['w', 'tomate', '', 'Quand tout le monde est prêt, tous sautent, puis tous tirent en même temps.'], ['w', 'citrouille', '', 'Chaque arme a son caractère. La tomate est illimitée, les autres sont comptées.'], ['w', 'soin', '', 'Un colis est annoncé à chaque manche : soin ou munitions pour qui saute dessus.'], ['veg', 'patate', 'hurt', 'La soupe brûle, et elle monte dès la manche 5. Le dernier légume debout gagne.']].map(([k, i, e, t]) => `<dt><img alt="" src="${thumb(k, i, e)}"></dt><dd>${t}</dd>`).join('');
 $('help').onclick = () => { Snd.on(); Snd.tap(); show('rules', true); }; $('rulesOk').onclick = () => { show('rules', false); if (!set.seen) { set.seen = 1; save(); if (G.want) { G.want = 0; start(); } } };
 $('play').onclick = () => { Snd.on(); Snd.tap(); if (!set.seen) { G.want = 1; show('rules', true); } else start(); };
 const options = game => { G.paused = true; $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; show('quit', game); show('opts', true); };
@@ -432,7 +466,7 @@ if (!window.Phaser) say('Le jeu n’a pas pu se charger. Vérifie ta connexion.'
 else Promise.race([document.fonts ? document.fonts.load('40px "Lilita One"') : 0, new Promise(r => setTimeout(r, 1800))]).catch(() => 0).then(() => new Phaser.Game({
   type: Phaser.AUTO, parent: 'stage', backgroundColor: '#7fd0ee', banner: false, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false, gamepad: false }, disableContextMenu: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * L.dpr), height: Math.round(innerHeight * L.dpr), zoom: 1 / L.dpr }, render: { antialias: true, powerPreference: 'high-performance', desynchronized: false }, fps: { smoothStep: false },
-  scene: { create() { S = this; if (S.game.renderer.type === Phaser.WEBGL) S.game.renderer.pipelines.addPostPipeline('Patatrac', Post); gSoup = S.add.graphics().setDepth(40); gBar = S.add.graphics().setDepth(24); gAim = S.add.graphics().setDepth(44); toMenu(); ghost = spr('patateidle', 0, 0, 43).setOrigin(.5, 82 / 146).setVisible(false); applyPost(); }, update: (t, d) => ghost && frame(t, d) }
+  scene: { create() { S = this; if (S.game.renderer.type === Phaser.WEBGL) S.game.renderer.pipelines.addPostPipeline('Patatrac', Post); gSoup = S.add.graphics().setDepth(40); gBar = S.add.graphics().setDepth(24); gAim = S.add.graphics().setDepth(44); mark = null; lens = S.cameras.add(0, 0, 8, 8).setVisible(false); toMenu(); mark = { box: spr('box', 0, 0, 17).setVisible(false), ic: spr('soin', 0, 0, 45).setVisible(false) }; ghost = spr('patateidle', 0, 0, 43).setOrigin(.5, 82 / 146).setVisible(false); applyPost(); }, update: (t, d) => ghost && frame(t, d) }
 }));
 window.PatatracDebug = { start, get S() { return S; }, G, V, Q, set, fpsM, look: () => L };
 }
