@@ -74,11 +74,12 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 .who.dead{filter:grayscale(1);opacity:.55}.who.on{box-shadow:0 0 0 3px #fff}
 #clock{height:58px;border:3px solid var(--ink);border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:27px}
 #clock.hot{background:var(--red)}
+.zoom{position:fixed;left:58px;top:62px;width:44px;height:44px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;place-items:center}#zoomIn{left:108px}.zoom:active{background:var(--sun)}
 #view{position:fixed;right:max(60px,calc(50vw - 320px));top:62px;min-height:44px;padding:0 14px;border-radius:14px;font-size:18px;box-shadow:none}#view:active{transform:none;box-shadow:none;background:var(--sun)}
 #pause{position:fixed;right:max(8px,calc(50vw - 372px));top:62px;width:44px;height:44px;border-radius:14px;border:3px solid var(--ink);background:var(--paper);display:grid;place-items:center}
 #msg{position:fixed;left:0;right:0;top:24%;text-align:center;pointer-events:none;font-size:clamp(34px,10vw,68px);line-height:1;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;padding:0 16px;text-wrap:balance}
 #msg.pop{animation:pop .3s cubic-bezier(.3,1.7,.5,1)}@keyframes pop{from{transform:scale(.3) rotate(-6deg);opacity:0}}
-#fps{position:fixed;left:60px;top:62px;padding:2px 8px;border-radius:8px;background:var(--ink);color:#b9ff6b;font-size:14px;pointer-events:none}
+#fps{position:fixed;left:8px;top:112px;padding:2px 8px;border-radius:8px;background:var(--ink);color:#b9ff6b;font-size:14px;pointer-events:none}
 #lens{position:fixed;border:6px solid var(--paper);outline:3px solid var(--ink);border-radius:16px;box-shadow:inset 0 0 0 3px var(--ink);pointer-events:none}
 #panel{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:760px;padding:8px 10px 12px;display:grid;gap:9px;transition:transform .28s;background:linear-gradient(#e6a45d,#cf8440);border:3px solid var(--ink);border-bottom:0;border-radius:22px 22px 0 0}
 #panel.down{transform:translateY(105%)}#panel.down #hint{opacity:0}
@@ -98,10 +99,11 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #arms button[aria-pressed=true]{background:var(--sun)}#arms button:disabled{opacity:.4;filter:grayscale(1)}
 #arms span{position:absolute;right:-3px;bottom:-3px;min-width:22px;padding:0 4px;height:21px;line-height:20px;border-radius:9px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
 @media (min-width:900px) and (min-height:481px){#panel{max-width:880px}#arms{grid-template-columns:repeat(12,minmax(0,1fr));height:62px}#arms.moves button{grid-auto-flow:column;justify-content:center;align-items:center;gap:12px}#arms.moves img{width:44px;height:44px}}
-@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px);left:8px;transform:none}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms{height:82px}#arms img{width:32px;height:32px}#arms.moves img{width:40px;height:40px}#arms.moves b{font-size:17px}.beat>button:first-child,#turn .btn{height:82px}.beat>button:first-child{flex-wrap:wrap;align-content:center}#arc{bottom:calc(100% + 8px);height:56px}#pause,#fps,#view,#play-ui:not([hidden])~#full{top:52px}}
+@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px);left:8px;transform:none}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms{height:82px}#arms img{width:32px;height:32px}#arms.moves img{width:40px;height:40px}#arms.moves b{font-size:17px}.beat>button:first-child,#turn .btn{height:82px}.beat>button:first-child{flex-wrap:wrap;align-content:center}#arc{bottom:calc(100% + 8px);height:56px}#pause,.zoom,#view,#play-ui:not([hidden])~#full{top:52px}#fps{top:102px}}
 </style>
 <div id="play-ui" hidden>
   <div id="hud"></div>
+  <button id="zoomOut" class="zoom" aria-label="Dézoomer"><svg width="20" height="20"><path d="M2 8.200h16v3.600H2z" fill="#2c1730"/></svg></button><button id="zoomIn" class="zoom" aria-label="Zoomer"><svg width="20" height="20"><path d="M2 8.200h6.200V2h3.600v6.200H18v3.600h-6.200V18H8.200v-6.200H2z" fill="#2c1730"/></svg></button>
   <button id="view" class="btn">Carte</button>
   <button id="pause" aria-label="Pause"><svg width="18" height="20"><path d="M3 2h4v16H3zM11 2h4v16h-4z" fill="#2c1730"/></svg></button>
   <section id="panel" class="down" aria-label="Ton plan">
@@ -123,7 +125,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #pass{background:var(--c)}#pass .card{background:none;border:0;color:var(--ink)}#pass img,#end img{height:min(200px,28vh);margin:auto;display:block}#pass h2{font-size:46px}
 #rules .card{text-align:left}#rules dl{margin:0;display:grid;grid-template-columns:44px 1fr;gap:10px 12px;align-items:center}#rules dd{margin:0;font-weight:700;line-height:1.35}#rules img{width:44px;height:44px;object-fit:contain}
 #end table{width:100%;border-collapse:collapse;font-size:15px}#end td,#end th{padding:6px 4px;border-top:2px solid #e8d6b8;text-align:right}#end th{border:0;font-size:14px}#end td:first-child,#end th:first-child{text-align:left}
-#end .win td{background:#ffe59a}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .btn{padding:0 6px}
+#end .win td{background:#ffe59a}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .btn{padding:0 6px}#redo[hidden]+#quit{grid-column:1/-1}
 .line{display:grid;gap:5px;text-align:left}
 #dress .card{gap:11px;padding:16px}.stagey{height:min(168px,24vh);border:3px solid var(--ink);border-radius:20px;background:radial-gradient(circle at 50% 70%,#fff8,transparent 60%),var(--c);position:relative;overflow:hidden}.stagey img{position:absolute;left:50%;bottom:0;height:100%;transform:translateX(-50%)}#lookName{font-size:26px}
 #vegs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}#hats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
@@ -152,17 +154,17 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 <div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><button class="btn go" id="rulesOk">Compris</button></div></div>
 <div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2>
   <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>
-  <div class="line"><span>Façon de viser</span><div class="seg" id="oAim"><button data-v="cible">Toucher la cible</button><button data-v="fronde">Lance-pierre</button></div></div>
+  <div class="line"><span>Façon de viser</span><div class="seg" id="oAim"><button data-v="cible">Toucher</button><button data-v="fronde">Lance-pierre</button></div></div>
   <div class="line"><span>Graphismes</span><div class="seg" id="oQ"><button data-v="auto">Auto</button><button data-v="1">Fluides</button><button data-v="2">Sublimes</button></div></div>
   <div class="line"><span>Son</span><div class="seg" id="oSnd"><button data-v="1">Activé</button><button data-v="0">Coupé</button></div></div>
   <div class="line"><span>Compteur d'images par seconde</span><div class="seg" id="oFps"><button data-v="1">Affiché</button><button data-v="0">Masqué</button></div></div>
-  <button class="btn go" id="optsOk">Reprendre</button><button class="btn" id="quit">Quitter la partie</button></div></div>
+  <button class="btn go" id="optsOk">Reprendre</button><div class="two"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=7"></script>
-<script src="univers.js?v=7"></script>
-<script src="art.js?v=7"></script>
-<script src="game.js?v=7"></script>
-<script src="net.js?v=7"></script>
+<script src="sim.js?v=8"></script>
+<script src="univers.js?v=8"></script>
+<script src="art.js?v=8"></script>
+<script src="game.js?v=8"></script>
+<script src="net.js?v=8"></script>
 </body></html>

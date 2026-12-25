@@ -8,8 +8,8 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 - Un tour se joue en deux temps, en même temps pour tout le monde : sauter puis tirer, tirer puis sauter, ou une seule action. ⇄ inverse l'ordre.
 - Le vestiaire propose huit légumes et huit accessoires, visibles aussi en ligne.
 - Pour bouger, touche l'endroit voulu : saut simple, ressort (deux fois plus haut) ou grappin (une corde te hisse sur un rebord).
-- Pour tirer, choisis une des douze armes et touche ta cible : le jeu calcule la courbe. Glisse le doigt pour ajuster, et choisis entre tir tendu et tir en cloche. Le lance-pierre reste disponible dans les réglages.
-- La caméra suit l'action. Déplace la carte et zoome à deux doigts (ou à la molette). Pendant le tir, touche une vignette au bord de l'écran pour viser cet adversaire.
+- Pour tirer, choisis une des douze armes et touche ta cible : le jeu calcule la courbe. Tire la poignée pour ajuster, et choisis entre tir tendu et tir en cloche. Le lance-pierre reste disponible dans les réglages.
+- La caméra suit l'action. Glisse pour déplacer la carte à tout moment, zoome avec − et +, en pinçant ou à la molette. Pendant le tir, touche une vignette au bord de l'écran pour viser cet adversaire.
 - La soupe brûle une fois par manche (35 points) et finit par monter. Une deuxième chute dans la même manche élimine.
 - Un colis est annoncé à l'avance : soin ou munitions pour qui saute dessus.
 - Le dernier légume debout gagne.

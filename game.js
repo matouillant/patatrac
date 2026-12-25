@@ -165,12 +165,13 @@ function frameOn(pts, pad, zMax = V.near) {
 }
 function goal() {
   const s = G.sim, all = { x: s.W / 2, y: s.H / 2, z: V.fit }, alive = s.chars.filter(c => c.alive), at = o => [o.x, o.y];
-  if (G.mode === 'menu') return null; if (G.view === 'free') return G.look || null; if (G.view === 'all') return all;
+  if (G.mode === 'menu') return null; const d = G.mode === 'plan' && G.drag;
+  if (d && d.on && d.t) { // le doigt tient la poignée : le cadre reste fixe et ne suit que si le viseur approche du bord
+    const hw = V.r.w / C.z / 2, hh = C.rh / C.z / 2, m = .74, ox = d.t.x - C.x, oy = d.t.y - C.y; return { x: C.x + Math.sign(ox) * Math.max(0, Math.abs(ox) - hw * m), y: C.y + Math.sign(oy) * Math.max(0, Math.abs(oy) - hh * m), z: C.z };
+  }
+  if (d && d.kind !== 'pan') return null; if (G.view === 'free') return G.look || null; if (G.view === 'all') return all;
   if (G.mode === 'plan') {
-    const c = s.chars[G.cur], p = G.plan, foes = alive.filter(q => q !== c).map(at), d = G.drag;
-    if (d && d.on && p.at && d.kind === 'cible') { // le doigt vise : le cadre reste fixe et ne suit que si le viseur approche du bord
-      const hw = V.r.w / C.z / 2, hh = C.rh / C.z / 2, t = G.step === 1 ? p.jt : p.at, m = .74, ox = t.x - C.x, oy = t.y - C.y; return { x: C.x + Math.sign(ox) * Math.max(0, Math.abs(ox) - hw * m), y: C.y + Math.sign(oy) * Math.max(0, Math.abs(oy) - hh * m), z: C.z };
-    }
+    const c = s.chars[G.cur], p = G.plan, foes = alive.filter(q => q !== c).map(at);
     if (G.step === 1) { const q = [[c.x, c.y - 30]]; if (p.jump) q.push([p.land.x, p.land.y]); return p.m === 'saut' ? { x: c.x, y: c.y - 30, z: V.near } : frameOn([...q, [c.x - 200, c.y], [c.x + 200, c.y - 260], ...(G.reach || []).map(at)], 70); } // on voit tout ce qui est à portée
     const o = spot(), pts = [[o.x, o.y]]; if (!p.shot) return frameOn([...pts, ...foes], 120); // tout le monde est visible : il suffit de toucher sa cible
     for (let i = 0; i < p.path.length; i += 4) pts.push(p.path[i]); if (p.at) pts.push([p.at.x, p.at.y]); pts.push(p.hit || p.path[p.path.length - 1]);
@@ -189,7 +190,7 @@ function moveCam(dt) {
 }
 /** Retour à la caméra automatique. */
 function autoView() { G.view = 'auto'; G.look = null; $('view').textContent = 'Carte'; }
-function zoomAt(sx, sy, z) { const wx = V.x + sx / C.z, wy = V.y + sy / C.z; G.view = 'free'; G.look = null; C.z = clamp(z, V.fit * .92, 1.8); C.x = wx - sx / C.z + (V.r.w / 2 + V.r.x) / C.z; C.y = wy - sy / C.z + (C.rh / 2 + V.r.y) / C.z; $('view').textContent = 'Recentrer'; }
+function zoomAt(sx, sy, z) { const wx = V.x + sx / C.z, wy = V.y + sy / C.z; G.view = 'free'; G.look = null; C.z = clamp(z, V.fit * .7, 1.8); C.x = wx - sx / C.z + (V.r.w / 2 + V.r.x) / C.z; C.y = wy - sy / C.z + (C.rh / 2 + V.r.y) / C.z; $('view').textContent = 'Recentrer'; }
 function panBy(dx, dy) { G.view = 'free'; G.look = null; C.x -= dx / C.z; C.y -= dy / C.z; $('view').textContent = 'Recentrer'; }
 function buildSky() {
   bg.forEach(b => b.im.destroy()); clouds.forEach(c => c.destroy()); motes.forEach(m => m.im.destroy());
@@ -387,7 +388,7 @@ function drawLens() {
   const cost = ([a, b]) => pts.reduce((n, [u, v, w]) => n + (u > a - 22 && u < a + s + 22 && v > b - 26 && v < b + s + 40 ? w : 0), 0);
   const spots = [[10, top], [innerWidth - s - 10, top + 82], [10, low], [innerWidth - s - 10, low]]; let q = spots[G.lk || 0]; if (cost(q)) { G.lk = spots.reduce((m, o, n) => cost(o) < cost(spots[m]) ? n : m, G.lk || 0); q = spots[G.lk]; }
   const [x, y] = q; if (el.dataset.p !== x + ',' + y + s) { el.dataset.p = x + ',' + y + s; el.style.cssText = `left:${x}px;top:${y}px;width:${s}px;height:${s}px`; }
-  const d = L.dpr; lens.setPosition(Math.round((x + 3) * d), Math.round((y + 3) * d)).setSize(Math.round((s - 6) * d), Math.round((s - 6) * d)); lens.setZoom(Math.max(V.near * 1.35, V.z * 1.6) * d); lens.centerOn(t[0], t[1]);
+  const d = L.dpr; lens.setPosition(Math.round((x + 3) * d), Math.round((y + 3) * d)).setSize(Math.round((s - 6) * d), Math.round((s - 6) * d)); lens.setZoom(Math.min(Math.max(V.near * 1.35, V.z * 1.6), V.z * 2.3) * d); lens.centerOn(t[0], t[1]);
 }
 /** Adversaires hors de l'écran : une vignette au bord, à toucher pour aller les voir. */
 function drawEdges() {
@@ -415,6 +416,7 @@ function drawAim() {
     if (p.at) reticle(p, col); else if (p.hit) { gAim.lineStyle(7, hex(INK), 1).strokeCircle(p.hit[0], p.hit[1], 13); gAim.lineStyle(3.5, 0xffffff, 1).strokeCircle(p.hit[0], p.hit[1], 13); }
     const o = spot(), q = Math.atan2(p.shot.y, p.shot.x); a.wp.setVisible(true).setFrame(p.w).setPosition(o.x + Math.cos(q) * 30 * V.big, o.y - 4 + Math.sin(q) * 30 * V.big).setScale(.5 * V.big / K).setRotation(p.w === 'carotte' ? q : 0); a.dir = p.shot.x < 0 ? -1 : 1;
   }
+  drawGrip(col);
   const s = G.step === 2 && G.knob; if (s && (p.shot || G.drag)) {
     const x0 = V.x + s.x0 / V.z, y0 = V.y + s.y0 / V.z, x1 = V.x + s.x1 / V.z, y1 = V.y + s.y1 / V.z, k = s.k, on = !!G.drag, z = 1 / V.z;
     gAim.lineStyle(6 * z, hex(INK), .5).lineBetween(x0, y0, x1, y1); gAim.lineStyle(3 * z, k > .97 ? 0xff4b45 : 0xffffff, .95).lineBetween(x0, y0, x1, y1); gAim.fillStyle(hex(INK), .5).fillCircle(x0, y0, 7 * z);
@@ -428,6 +430,17 @@ function reticle(p, col) {
   for (const [w, c] of [[7, hex(INK)], [3.5, k]]) { gAim.lineStyle(w * z, c, 1).strokeCircle(x, y, r); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) gAim.lineBetween(x + a * r * .62, y + b * r * .62, x + a * r * 1.5, y + b * r * 1.5); }
   gAim.fillStyle(k, 1).fillCircle(x, y, 2.6 * z);
   if (p.hit && Math.hypot(p.hit[0] - x, p.hit[1] - y) > 40) { gAim.lineStyle(6 * z, hex(INK), 1); const [a, b] = p.hit, q = 8 * z; for (const [w, c] of [[7, hex(INK)], [3.5, col]]) { gAim.lineStyle(w * z, c, 1); gAim.lineBetween(a - q, b - q, a + q, b + q); gAim.lineBetween(a - q, b + q, a + q, b - q); } } // là où il éclatera vraiment
+}
+/** La poignée du viseur, posée dessous pour que le doigt ne cache rien : c'est elle qu'on attrape pour ajuster. Position à l'écran, ou null. */
+function grip() {
+  if (G.mode !== 'plan' || G.step === 2 && set.aim !== 'cible') return null; const p = G.plan, d = G.drag, on = d && d.on && d.t, t = G.step === 1 ? p.jump && (on ? d.t : p.land) : p.at; if (!t) return null;
+  const x = (t.x - V.x) * V.z, y = (Math.min(t.y, V.soup) - V.y) * V.z, low = V.r.y + V.r.h - 18, s = y + 62 > low && !(on && d.side > 0) || on && d.side < 0 ? -1 : 1; return { x, y, s, gx: x, gy: y + 62 * s };
+}
+function drawGrip(col) {
+  const g = grip(); if (!g) return; const z = 1 / V.z, x = V.x + g.gx * z, y = V.y + g.gy * z, y0 = V.y + (g.y + 24 * g.s) * z, on = G.drag && G.drag.on && G.drag.t, r = (on ? 21 : 17 + Math.sin(V.t * 5) * 1.2) * z;
+  gAim.lineStyle(7 * z, hex(INK), 1).lineBetween(x, y0, x, y); gAim.lineStyle(3 * z, 0xffffff, 1).lineBetween(x, y0, x, y);
+  gAim.fillStyle(hex(INK), 1).fillCircle(x, y, r + 3 * z); gAim.fillStyle(on ? col : 0xffffff, 1).fillCircle(x, y, r); gAim.fillStyle(hex(INK), 1);
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = 13 * z, v = 6.5 * z, w = 4.5 * z; gAim.fillTriangle(x + a * u, y + b * u, x + a * v - b * w, y + b * v + a * w, x + a * v + b * w, y + b * v - a * w); }
 }
 /** Pastilles 1 et 2 posées sur le saut et sur le tir. */
 function tags(p, c, col) {
@@ -510,7 +523,7 @@ function begin(who, spec, names, skins) {
   const sig = who.join() + (names || ''); if (sig !== G.sig) { G.sig = sig; G.wins = {}; } let mine = 0; const list = skins || who.map(k => k === 'j' ? set.skins[mine++] : null);
   G.names = names || null; G.result = null;
   G.game = (G.game || 0) + 1; G.who = who; G.humans = who.filter(k => k === 'j').length; G.paused = false; G.lastW = {}; G.lastF = {}; G.plan = null; G.view = 'auto'; G.look = null; hot.length = 0;
-  for (const i of ['menu', 'end', 'pass']) show(i, false); show('play-ui', true); $('hud').innerHTML = '<div class="who"></div>'; $('hud').dataset.k = ''; arms({ ammo: {} }); $('panel').classList.add('down'); G.mode = 'intro';
+  for (const i of ['menu', 'end', 'pass', 'opts']) show(i, false); show('play-ui', true); $('hud').innerHTML = '<div class="who"></div>'; $('hud').dataset.k = ''; arms({ ammo: {} }); $('panel').classList.add('down'); G.mode = 'intro';
   spec = spec || newSpec(false, who.length); /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; say(G.level, 2100, `${G.U.note} · soupe de ${G.B.soupName}`); G.wait = 1.9; G.mode = 'intro';
 }
 function newRound() {
@@ -575,8 +588,8 @@ const spot = () => G.plan.jump && G.plan.first === 'jump' ? // d'où partira le 
   { x: G.plan.land.x, y: G.plan.land.y } : G.sim.chars[G.cur];
 function hint(t) {
   const p = G.plan, g = G.gens[p.m], none = g && g.done && !g.out.length;
-  $('hint').textContent = t || (G.step === 1 ? none ? p.m === 'grappin' ? 'Rien à accrocher d’ici' : 'Aucun endroit sûr d’ici' : p.jump ? 'Glisse pour ajuster' : p.m === 'grappin' ? 'Touche là où tu veux grimper' : 'Touche là où tu veux aller'
-    : set.aim !== 'cible' ? p.shot ? 'Attrape la poignée pour affiner' : 'Glisse en arrière pour viser' : !p.shot ? 'Touche ta cible' : p.miss > 46 ? WEAPONS[p.w].speed ? 'Un obstacle gêne le tir' : 'Obstacle : essaie une autre arme' : 'Glisse pour ajuster'); beats();
+  $('hint').textContent = t || (G.step === 1 ? none ? p.m === 'grappin' ? 'Rien à accrocher d’ici' : 'Aucun endroit sûr d’ici' : p.jump ? 'Tire la poignée pour ajuster' : p.m === 'grappin' ? 'Touche là où tu veux grimper' : 'Touche là où tu veux aller'
+    : set.aim !== 'cible' ? p.shot ? 'Attrape la poignée pour affiner' : 'Glisse en arrière pour viser' : !p.shot ? 'Touche ta cible' : p.miss > 46 ? WEAPONS[p.w].speed ? 'Un obstacle gêne le tir' : 'Obstacle : essaie une autre arme' : 'Tire la poignée pour ajuster'); beats();
 }
 /** Choisit une façon de se déplacer et cherche où elle mène. */
 function travel(m) { G.plan.m = m; const c = G.sim.chars[G.cur]; if (!G.gens[m]) G.gens[m] = { it: G.sim.reaching(c.x, c.y, m === 'ressort' ? 2 : 1, m), out: [], done: false }; G.reach = G.gens[m].out; }
@@ -591,7 +604,8 @@ function beats() {
   const act = G.step === 1 ? p.jump : p.shot, any = p.jump || p.shot, r = $('ready'), t = last() ? any ? 'Prêt !' : 'Passer' : act ? 'Suivant' : 'Passer'; if (r.textContent !== t) r.textContent = t; r.classList.toggle('go', !!(last() ? any : act));
   const arc = $('arc'), on = G.step === 2 && set.aim === 'cible' && !!p.shot && !WEAPONS[p.w].speed; arc.hidden = !on; arc.setAttribute('aria-pressed', !!p.high); arc.lastElementChild.textContent = p.high ? 'Cloche' : 'Tendu';
 }
-function step(n) { G.step = n; autoView(); $('panel').dataset.step = n; arms(G.sim.chars[G.cur]); hint(); }
+function step(n) { G.step = n; if (G.view !== 'all') autoView(); // la vue d'ensemble, elle, reste d'une étape à l'autre
+  $('panel').dataset.step = n; arms(G.sim.chars[G.cur]); hint(); }
 /** Choix de l'étape : les façons de se déplacer, ou les armes. */
 function arms(c) {
   const go = G.plan && G.step === 1, n = k => c.ammo[k] === Infinity ? '∞' : c.ammo[k] || 0; $('arms').className = go ? 'moves' : '';
@@ -619,10 +633,10 @@ function drag(e) {
   const d = G.drag, p = G.plan, x = e.clientX, y = e.clientY;
   if (d.kind === 'pan') { const mx = x - d.lx, my = y - d.ly; if (!d.on && Math.hypot(x - d.x, y - d.y) < 9) return; d.on = true; d.lx = x; d.ly = y; panBy(mx, my); return; }
   if (G.mode !== 'plan') return;
-  if (d.kind === 'cible') { // le viseur suit le doigt sans être dessous : on glisse où on veut, il avance d'autant
-    if (!d.on) { if (Math.hypot(x - d.x, y - d.y) < (d.touch ? 9 : 3)) return; d.on = true; const t = G.step === 1 ? G.plan.jump && { x: G.plan.land.x, y: G.plan.land.y } : G.plan.at; d.t = t && d.touch ? { ...t } : { x: V.x + d.x / V.z, y: V.y + d.y / V.z - (d.touch ? 46 / V.z : 0) }; }
+  if (d.kind === 'cible') { // la poignée avance d'autant que le doigt
+    if (!d.on) { if (Math.hypot(x - d.x, y - d.y) < 4) return; d.on = true; const t = G.step === 1 ? p.land : p.at; d.t = { x: t.x, y: t.y }; }
     const v = Math.hypot(x - d.lx, y - d.ly), f = (d.touch ? v < 2.5 ? .55 : v > 14 ? 1.35 : 1 : 1) / V.z; d.t.x += (x - d.lx) * f; d.t.y += (y - d.ly) * f; d.lx = x; d.ly = y; // lent = précis, rapide = loin
-    if (!d.touch) d.t = { x: V.x + x / V.z, y: V.y + y / V.z }; d.t.x = clamp(d.t.x, -40, G.sim.W + 40); d.t.y = clamp(d.t.y, -90, G.sim.soup);
+    d.t.x = clamp(d.t.x, -40, G.sim.W + 40); d.t.y = clamp(d.t.y, -90, G.sim.soup);
     G.step === 1 ? goTo(d.t.x, d.t.y) : aimTo(d.t.x, d.t.y, 13); return;
   }
   const max = pullMax(), top = G.sim.shotMax, k = G.knob;
@@ -643,9 +657,9 @@ st.addEventListener('pointerdown', e => {
     if (G.drag && G.drag.on && (G.drag.kind === 'aim' || G.drag.kind === 'fine')) { G.plan.shot = G.drag.before; G.knob = G.drag.knob; aimPath(); hint(); } G.drag = null; const [a, b] = fingers.values(); pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: C.z, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return;
   }
   if (G.drag || fingers.size > 2) return; const ed = (G.edge || []).find(q => Math.hypot(q.x - x, q.y - y) < 25);
-  if (ed && G.mode === 'plan') { fingers.delete(e.pointerId); Snd.tap(); if (G.step === 2 && set.aim === 'cible') { aimTo(ed.c.x, ed.c.y, 30); autoView(); hint(); return; } G.view = 'free'; G.look = { x: ed.c.x, y: ed.c.y, z: Math.max(C.z, V.near * .8) }; $('view').textContent = 'Recentrer'; return; }
-  const k = G.knob, point = G.mode === 'plan' && e.button !== 2 && (G.step === 1 || set.aim === 'cible'), plan2 = G.mode === 'plan' && G.step === 2 && e.button !== 2 && !point, fine = plan2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
-  G.drag = { id: e.pointerId, touch: e.pointerType !== 'mouse', kind: point ? 'cible' : !plan2 ? 'pan' : fine ? 'fine' : 'aim', x, y, lx: x, ly: y, base: fine && { ...G.plan.shot }, before: plan2 ? G.plan.shot : null, knob: k && { ...k } };
+  if (ed && G.mode === 'plan') { fingers.delete(e.pointerId); Snd.tap(); if (G.step === 2 && set.aim === 'cible') { aimTo(ed.c.x, ed.c.y, 30); if (G.view === 'free') autoView(); hint(); return; } G.view = 'free'; G.look = { x: ed.c.x, y: ed.c.y, z: Math.max(C.z, V.near * .8) }; $('view').textContent = 'Recentrer'; return; }
+  const k = G.knob, point = G.mode === 'plan' && e.button !== 2 && (G.step === 1 || set.aim === 'cible'), g = point && grip(), hold = g && (Math.hypot(g.gx - x, g.gy - y) < 34 || Math.hypot(g.x - x, g.y - y) < 26), plan2 = G.mode === 'plan' && G.step === 2 && e.button !== 2 && !point, fine = plan2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
+  G.drag = { id: e.pointerId, touch: e.pointerType !== 'mouse', tap: point, side: g ? g.s : 0, kind: hold ? 'cible' : !plan2 ? 'pan' : fine ? 'fine' : 'aim', x, y, lx: x, ly: y, base: fine && { ...G.plan.shot }, before: plan2 ? G.plan.shot : null, knob: k && { ...k } };
 });
 st.addEventListener('contextmenu', e => e.preventDefault());
 st.addEventListener('wheel', e => { if (!canPan()) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, C.z * Math.exp(-e.deltaY * .0013)); }, { passive: false });
@@ -659,18 +673,20 @@ const up = e => {
   fingers.delete(e.pointerId); if (pinch && fingers.size < 2) pinch = null;
   const d = G.drag; if (!d || e.pointerId !== d.id) return; if (G.mode === 'plan') {
     if (moved) { drag(moved); moved = null; }
-    if (d.kind === 'cible') {
-      if (e.type === 'pointerup' && !d.on) { const x = V.x + d.x / V.z, y = V.y + d.y / V.z; G.step === 1 ? goTo(x, y) : aimTo(x, y, 36); }
-      G.drag = null; if (G.step === 2 ? d.on : G.plan.first === 'jump' && G.plan.at) aimPath(); if (G.view === 'all') autoView(); Snd.tap(); hint();
+    if (d.tap && !d.on && d.kind === 'pan' && e.type === 'pointerup') { // simple toucher : c'est là qu'on va, ou qu'on tire
+      const x = V.x + d.x / V.z, y = V.y + d.y / V.z; G.drag = null; G.step === 1 ? goTo(x, y) : aimTo(x, y, 36); if (G.step === 1 && G.plan.first === 'jump' && G.plan.at) aimPath(); Snd.tap(); hint();
+    } else if (d.kind === 'cible') { G.drag = null; if (d.on && G.plan.at) aimPath(); hint();
     } else if (d.kind !== 'pan') { if (d.on) Snd.tap(); const p = G.plan, k = G.knob; if (p.shot && k) { const q = Math.hypot(p.shot.x, p.shot.y) || 1, m = pullMax() * q / G.sim.shotMax; k.x1 = clamp(k.x0 - p.shot.x / q * m, 26, innerWidth - 26); k.y1 = clamp(k.y0 - p.shot.y / q * m, 26, innerHeight - $('panel').offsetHeight - 26); } hint(); }
   } G.drag = null;
 };
 st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
-  if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); autoView(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
+  if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
 };
-$('arc').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); G.plan.high = !G.plan.high; aimPath(); autoView(); hint(); };
+$('arc').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); G.plan.high = !G.plan.high; aimPath(); hint(); };
+const zoomStep = f => { if (!canPan()) return; Snd.tap(); const z = G.look ? G.look.z : C.z; G.view = 'free'; G.look = { x: G.look ? G.look.x : C.x, y: G.look ? G.look.y : C.y, z: clamp(z * f, V.fit * .7, 1.8) }; $('view').textContent = 'Recentrer'; };
+$('zoomOut').onclick = () => zoomStep(1 / 1.45); $('zoomIn').onclick = () => zoomStep(1.45);
 $('view').onclick = () => { Snd.tap(); if (G.view === 'auto') { G.view = 'all'; $('view').textContent = 'Recentrer'; } else autoView(); };
 for (const n of [1, 2]) $('beat' + n).onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const act = $('beat' + n).dataset.act;
@@ -704,7 +720,7 @@ function requality() { // change de rendu en gardant la partie en cours
   tufts = tufts.filter(u => { if (done.solid(u.x, u.y + 3)) return true; u.im.destroy(); return false; }); buildActors(); applyPost();
 }
 show('fps', !!+set.fps); $('fps').textContent = '…';
-$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Chaque tour a deux temps : saut puis tir, ou l’inverse avec ⇄. Tu peux aussi n’en jouer qu’un.'], ['w', 'grappin', '', 'Pour bouger, touche l’endroit voulu. Le ressort et le grappin montent bien plus haut que le saut.'], ['w', 'tomate', '', 'Pour tirer, touche ta cible. Glisse le doigt pour ajuster, et change la courbe s’il y a un obstacle.'], ['w', 'soin', '', 'Tout le monde joue en même temps. Un colis est annoncé à chaque tour : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe brûle une fois. La deuxième chute est la dernière. Le dernier légume debout gagne.'], ['w', 'saut', '', 'Deux doigts pour déplacer la carte et zoomer.']].map(([k, i, e, t]) => `<dt><img alt="" src="${k === 'w' ? thumb(k, i, e) : face({ id: i, hat: '' }, e)}"></dt><dd>${t}</dd>`).join('');
+$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Chaque tour a deux temps : saut puis tir, ou l’inverse avec ⇄. Tu peux aussi n’en jouer qu’un.'], ['w', 'grappin', '', 'Pour bouger, touche l’endroit voulu. Le ressort et le grappin montent bien plus haut que le saut.'], ['w', 'tomate', '', 'Pour tirer, touche ta cible. Tire la poignée pour ajuster, et change la courbe s’il y a un obstacle.'], ['w', 'soin', '', 'Tout le monde joue en même temps. Un colis est annoncé à chaque tour : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe brûle une fois. La deuxième chute est la dernière. Le dernier légume debout gagne.'], ['w', 'saut', '', 'Glisse pour déplacer la carte à tout moment. Zoome avec − et +, ou en pinçant.']].map(([k, i, e, t]) => `<dt><img alt="" src="${k === 'w' ? thumb(k, i, e) : face({ id: i, hat: '' }, e)}"></dt><dd>${t}</dd>`).join('');
 // ---------- vestiaire ----------
 let who = 0; const drawn = {};
 const mini = (id, fn) => drawn[id] || (drawn[id] = (() => { const c = Art.cv(150, 130); c.x.scale(1.25, 1.25); fn(c.x); return c.toDataURL(); })());
@@ -721,7 +737,8 @@ $('lucky').onclick = () => { Snd.pick(); set.skins[who] = { v: pick(VEG).id, h: 
 $('dressOk').onclick = () => { Snd.tap(); show('dress', false); if (G.mode === 'menu') newWorld(true, crowd()); if (Net.on) Net.skin(); };
 $('help').onclick = () => { Snd.on(); Snd.tap(); show('rules', true); }; $('rulesOk').onclick = () => show('rules', false);
 $('play').onclick = () => { Snd.tap(); start(); };
-const options = game => { G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; show('quit', game); show('opts', true); };
+const options = game => { G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
+$('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : start(); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();
 counts(); worlds();
 
