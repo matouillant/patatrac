@@ -375,14 +375,21 @@ class Sim {
   }
 
   // ---------- déroulement d'une manche ----------
-  /** plans[i] = { jump:{x,y}|null, w, shot:{x,y}|null } */
+  /** Un tour se joue en deux temps. plans[i] = { first: 'jump' | 'shot', jump: {x,y} | null, w, shot: {x,y} | null }.
+      Au premier temps chacun fait son action « first », au second l'autre. Une action absente = on ne fait rien. */
   play(plans) {
-    this.round++; this.log[this.round] = []; this.plans = plans; this.phase = 'jump'; this.t = 0;
+    this.round++; this.log[this.round] = []; this.plans = plans;
     if (this.nextCrate) { const k = this.nextCrate; this.nextCrate = null; this.crates.push({ x: k.x, y: Math.max(-30, k.y - 430), ground: false, kind: k.kind }); }
+    for (const c of this.chars) { c.lastHit = -1; c.burns = 0; }
+    this.startBeat(1);
+  }
+  startBeat(n) {
+    this.beat = n; this.phase = 'act'; this.t = 0; this.events.push({ t: 'beat', n });
     for (const c of this.chars) {
-      const j = c.alive && plans[c.id] && plans[c.id].jump;
-      c.lastHit = -1; c.burns = 0;
-      if (j) { c.vx = j.x; c.vy = j.y; c.y -= 1; c.ground = false; c.rub = 0; this.events.push({ t: 'jump', id: c.id, x: c.x, y: c.y }); }
+      const p = c.alive && !c.dying && this.plans[c.id]; if (!p) continue;
+      const act = (p.first === 'shot') === (n === 1) ? 'shot' : 'jump';
+      if (act === 'jump' && p.jump) { c.vx = p.jump.x; c.vy = p.jump.y; c.y -= 1; c.ground = false; c.rub = 0; this.events.push({ t: 'jump', id: c.id, x: c.x, y: c.y }); }
+      else if (act === 'shot' && p.shot) this.fire(c, p);
     }
   }
   calm() { return this.chars.every(c => !c.alive || (c.ground && !c.dying)); }
@@ -399,13 +406,15 @@ class Sim {
     }
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) this.bump(live[i], live[j]);
     this.stepCrates();
-    if (this.phase === 'jump') {
-      if ((this.t > .3 && this.calm() && this.crates.every(k => k.ground)) || this.t > 6) { this.phase = 'aim'; this.t = 0; }
-    } else if (this.phase === 'aim') {
-      if (this.t > .45) { this.phase = 'fire'; this.t = 0; this.fire(); }
-    } else if (this.phase === 'fire') {
+    if (this.phase === 'act') {
       this.stepProjs();
-      if ((!this.projs.length && this.t > .5 && this.calm()) || this.t > 14) { this.projs = []; this.phase = 'after'; this.t = 0; this.after(); }
+      const quiet = !this.projs.length && this.calm() && this.crates.every(k => k.ground);
+      if ((quiet && this.t > .4) || this.t > 14) {
+        this.projs = []; this.t = 0;
+        if (this.beat === 1 && this.chars.filter(c => c.alive).length > 1) this.phase = 'gap'; else { this.phase = 'after'; this.after(); }
+      }
+    } else if (this.phase === 'gap') {
+      if (this.t > .5) this.startBeat(2);
     } else if (this.phase === 'after') {
       if ((this.t > .5 && this.calm() && this.crates.every(c => c.ground)) || this.t > 7) this.finish();
     }
@@ -425,19 +434,14 @@ class Sim {
       if (im > 90) { a.ground = b.ground = false; a.rub = b.rub = 0; this.events.push({ t: 'bump', x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }); }
     }
   }
-  fire() {
-    for (const c of this.chars) {
-      const p = c.alive && !c.dying && this.plans[c.id];
-      if (!p || !p.shot || !(c.ammo[p.w] > 0)) continue;
-      c.ammo[p.w]--;
-      this.events.push({ t: 'shoot', id: c.id, w: p.w, x: c.x, y: c.y, v: p.shot });
-      const n = p.w === 'pois' ? 5 : 1;
-      for (let i = 0; i < n; i++) {
-        const a = (i - (n - 1) / 2) * .062, k = 1 + (n > 1 ? (this.rand() - .5) * .08 : 0);
-        this.projs.push(this.launch(p.w, c.x, c.y, {
-          x: (p.shot.x * Math.cos(a) - p.shot.y * Math.sin(a)) * k, y: (p.shot.x * Math.sin(a) + p.shot.y * Math.cos(a)) * k
-        }, c.id));
-      }
+  fire(c, p) {
+    if (!(c.ammo[p.w] > 0)) return;
+    c.ammo[p.w]--;
+    this.events.push({ t: 'shoot', id: c.id, w: p.w, x: c.x, y: c.y, v: p.shot });
+    const n = p.w === 'pois' ? 5 : 1;
+    for (let i = 0; i < n; i++) {
+      const a = (i - (n - 1) / 2) * .062, k = 1 + (n > 1 ? (this.rand() - .5) * .08 : 0);
+      this.projs.push(this.launch(p.w, c.x, c.y, { x: (p.shot.x * Math.cos(a) - p.shot.y * Math.sin(a)) * k, y: (p.shot.x * Math.sin(a) + p.shot.y * Math.cos(a)) * k }, c.id));
     }
   }
   stepProjs() {
@@ -573,7 +577,9 @@ class Sim {
     }
     yield;
     for (let k = 0; k < S.spots; k++) { const q = leap(me, 4); if (q) { q.s = worth(q); spots.push(q); } yield; }
+    const safe = spots.filter(q => q.jump).sort((a, b) => b.s - a.s)[0];
     if (lvl === 2) { spots.sort((a, b) => b.s - a.s); spots.length = Math.min(spots.length, 6); }
+    if (safe && (lvl || rand() < .3)) spots.push({ first: 'shot', jump: safe.jump, x: me.x, y: me.y, s: safe.s - 1 }); // tirer d'ici, puis filer à l'abri
     // où seront les autres au moment du tir ?
     const guess = new Map();
     for (const f of foes) {
@@ -584,12 +590,12 @@ class Sim {
       guess.set(f, g);
     }
     const bag = ARSENAL.filter(w => me.ammo[w] > 0);
-    let best = { score: -1e9, jump: null, w: 'tomate', shot: null };
+    let best = { score: -1e9, first: 'jump', jump: null, w: 'tomate', shot: null };
     for (const sp of spots) {
       const danger = (w, t) => lvl < 2 ? this.reach(w, t.x, t.y, sp) // le bot dur garde une marge, au cas où il serait bousculé
         : Math.max(...[[0, 0], [38, 0], [-38, 0], [0, 38], [0, -38]].map(([a, b]) => this.reach(w, t.x + a, t.y + b, sp)));
       const self = { id: i, x: sp.x, y: sp.y }, bodies = lvl === 2 ? [self] : [...foes, self];
-      if (sp.s > best.score) best = { score: sp.s, jump: sp.jump, w: 'tomate', shot: null };
+      if (sp.s > best.score) best = { score: sp.s, first: sp.first || 'jump', jump: sp.jump, w: 'tomate', shot: null };
       for (const f of foes) {
         const g = guess.get(f);
         for (let k = 0; k < S.ang; k++) {
@@ -611,13 +617,14 @@ class Sim {
               if (l.soup) s += q.p * (e.hp <= d + SCALD ? 45 : 30);
             }
           }
-          if (s > best.score || !best.shot && s > best.score - 10) best = { score: s, jump: sp.jump, w, shot };
+          if (s > best.score || !best.shot && s > best.score - 10) best = { score: s, first: sp.first || 'jump', jump: sp.jump, w, shot };
           if (lvl === 2 && k % 3 === 2) yield;
         }
         yield;
       }
     }
     if (!lvl && rand() < .3) best.shot = null; // le bot mou oublie parfois de tirer
+    if (!best.shot || !best.jump) best.first = rand() < .5 ? 'jump' : 'shot'; // une seule action : au temps de son choix
     if (best.shot) {
       const g = () => rand() + rand() - 1, a = g() * S.err, m = 1 + g() * S.pow, { x, y } = best.shot;
       best.shot = { x: (x * Math.cos(a) - y * Math.sin(a)) * m, y: (x * Math.sin(a) + y * Math.cos(a)) * m };

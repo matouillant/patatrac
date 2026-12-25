@@ -42,17 +42,17 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 .who2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.num{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;text-align:center;border:3px solid var(--ink);border-radius:16px;background:var(--paper);overflow:hidden}
 .num button{height:46px;font:400 28px/1 "Lilita One",Nunito,sans-serif;background:var(--sun)}.num button:disabled{background:#e8d6b8;opacity:.6}.num span{font-size:16px;line-height:1.1}.num b{font:400 21px/1 "Lilita One",Nunito,sans-serif}
 .last{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px}#online{font-size:22px;background:var(--sun)}
-.sheet{position:relative}.float{position:absolute;left:0;bottom:calc(100% + 8px);width:48px;min-height:48px;border-radius:14px}.float.right{left:auto;right:0}.last .go{font-size:28px;min-height:60px}.last .go:disabled{background:#c9a58a}
+.sheet{position:relative}.float{position:absolute;left:0;bottom:calc(100% + 8px);width:48px;min-height:48px;border-radius:14px}.float.right{left:auto;right:0}.float.mid{left:50%;transform:translateX(-50%);width:auto;padding:0 20px;font-size:21px;white-space:nowrap}.float.mid:active{transform:translateX(-50%) translateY(4px)}.last .go{font-size:28px;min-height:60px}.last .go:disabled{background:#c9a58a}
 .opts .seg button{padding:0 2px;font-size:16px}#fps:empty{display:none}
 @media (max-height:700px){#worlds button{height:56px}.sheet{gap:8px;padding:10px}#uNote{font-size:14px;margin:-3px 0}}
-@media (max-height:480px) and (orientation:landscape){#menu{flex-direction:row;gap:14px;align-items:center}.sheet{max-width:440px}#worlds{grid-template-columns:repeat(6,minmax(0,1fr))}#worlds span{font-size:12.5px;white-space:nowrap}#menu header p{display:none}.float,.float.right{left:-58px;right:auto;bottom:auto;top:0}.float.right{top:58px}}
-@media (max-width:380px){.num{grid-template-columns:40px 1fr 40px}.num span{font-size:15px}}
+@media (max-height:480px) and (orientation:landscape){#menu{flex-direction:row;gap:14px;align-items:center}.sheet{max-width:440px}#worlds{grid-template-columns:repeat(6,minmax(0,1fr))}#worlds span{font-size:12.5px;white-space:nowrap}#menu header p{display:none}.float,.float.right{left:-58px;right:auto;bottom:auto;top:0}.float.right{top:58px}.float.mid{left:0;right:auto;top:auto;bottom:calc(100% + 6px);transform:none;min-height:34px;box-shadow:none}.sheet{margin-top:34px}}
+@media (max-width:430px){.num{grid-template-columns:40px 1fr 40px}.num span{font-size:15px;white-space:nowrap}.num b{font-size:18px}}
 </style>
 <section id="menu">
   <div id="corner"><claude-share></claude-share></div>
   <header><h1>Patatrac&nbsp;!</h1><p>Tous les légumes tirent en même temps</p></header>
   <div class="sheet">
-    <button class="btn sq fat float" id="help" aria-label="Comment jouer">?</button><button class="btn sq float right" id="cfg" aria-label="Réglages"><svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button>
+    <button class="btn sq fat float" id="help" aria-label="Comment jouer">?</button><button class="btn sq float right" id="cfg" aria-label="Réglages"><svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button><button class="btn float mid" id="skin">Vestiaire</button>
     <div id="worlds"></div><p id="uNote"></p>
     <div class="who2">
       <div class="num"><button data-n="local,-1" aria-label="Un joueur de moins">−</button><span><b id="nLocal"></b> <i id="tLocal" style="font-style:normal"></i></span><button data-n="local,1" aria-label="Un joueur de plus">+</button></div>
@@ -66,7 +66,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 <style>
 #hud{position:fixed;left:0;right:0;top:0;padding:8px 8px 0;display:grid;grid-template-columns:1fr 1fr 58px 1fr 1fr;gap:6px;max-width:760px;margin:auto;pointer-events:none}
 .who{height:46px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;grid-template-columns:30px 1fr;align-items:center;padding-right:5px}
-.who img{width:38px;height:44px;margin:6px 0 0 -5px;object-fit:cover;object-position:50% 0}
+.who img{width:38px;height:54px;margin:-9px 0 0 -5px;object-fit:contain;object-position:50% 100%}
 .who b{display:block;white-space:nowrap;font:400 17px/18px "Lilita One",Nunito,sans-serif;text-align:right}
 .who i{display:block;height:9px;border:2px solid var(--ink);border-radius:5px;background:#cdb9a4;overflow:hidden}.who i::before{content:"";display:block;height:100%;width:var(--hp);background:var(--c);transition:width .35s}
 .who.dead{filter:grayscale(1);opacity:.55}.who.on{box-shadow:0 0 0 3px #fff}
@@ -83,12 +83,17 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #hint{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);margin:0;padding:5px 16px;width:max-content;max-width:94%;border-radius:99px;background:var(--ink);color:#fff;text-align:center;font-size:17px;line-height:24px;pointer-events:none}
 .time{height:8px;margin:-2px 4px 0;border-radius:4px;background:rgba(44,23,48,.28);overflow:hidden}.time i{display:block;height:100%;border-radius:4px;background:var(--paper);transform-origin:0 50%}
 #msg small{display:block;margin-top:10px;font-size:.42em;-webkit-text-stroke-width:6px}
-.row{display:flex;gap:9px}.row .btn{flex:1;min-height:54px;font-size:23px;padding:0 6px}.row #ready{flex:2}#back.prev::before{content:"";display:inline-block;border:8px solid transparent;border-right:11px solid;border-left:0;margin-right:8px;vertical-align:-1px}
+#turn{display:grid;grid-template-columns:minmax(0,1fr) 40px minmax(0,1fr) minmax(0,1.25fr);gap:6px;align-items:stretch}
+.beat{position:relative}.beat>button:first-child{width:100%;height:58px;border:3px dashed var(--ink);border-radius:16px;background:rgba(255,247,230,.45);display:grid;align-content:center;line-height:1}.beat small{font-size:13px;margin-bottom:3px}.beat b{font:400 21px/1 "Lilita One",Nunito,sans-serif}
+.beat.set>button:first-child{border-style:solid;background:var(--paper)}.beat.now>button:first-child{border-style:solid;background:var(--sun);box-shadow:0 0 0 3px #fff}
+.x{position:absolute;right:-9px;top:-11px;width:30px;height:30px;border:3px solid var(--ink);border-radius:50%;background:#fff;font:900 19px/22px Nunito,sans-serif}
+#swap{border:3px solid var(--ink);border-radius:14px;background:var(--ink);color:#fff;display:grid;place-items:center}#swap:active{background:var(--red)}#turn .btn{min-height:58px;font-size:24px;padding:0 4px}
+#turn.flip #beat1{animation:fromR .28s}#turn.flip #beat2{animation:fromL .28s}@keyframes fromR{from{transform:translateX(130%)}}@keyframes fromL{from{transform:translateX(-130%)}}
 #arms{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
 #arms button{position:relative;height:56px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;place-items:center}
 #arms img{width:42px;height:42px}#arms button[aria-pressed=true]{background:var(--sun)}#arms button:disabled{opacity:.4;filter:grayscale(1)}
 #arms span{position:absolute;right:-3px;bottom:-3px;min-width:22px;padding:0 4px;height:21px;line-height:20px;border-radius:9px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
-@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px)}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms button{height:48px}.row .btn{min-height:44px}#pause,#fps,#view{top:52px}}
+@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px)}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms button{height:48px}.beat>button:first-child{height:48px}#turn .btn{min-height:48px}#pause,#fps,#view{top:52px}}
 </style>
 <div id="play-ui" hidden>
   <div id="hud"></div>
@@ -97,7 +102,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <section id="panel" class="down" aria-label="Ton plan">
     <p id="hint" aria-live="polite"></p><div class="time"><i id="bar"></i></div>
     <div id="arms"></div>
-    <div class="row"><button class="btn" id="back"></button><button class="btn go" id="ready"></button></div>
+    <div id="turn"><div class="beat" id="beat1"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button id="swap" aria-label="Inverser les deux temps"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h17M16 4l5 5-5 5M22 18H5M10 13l-5 5 5 5"/></svg></button><div class="beat" id="beat2"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button class="btn go" id="ready"></button></div>
   </section>
 </div>
 <div id="msg" class="fat" aria-live="polite"></div>
@@ -114,6 +119,10 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #end table{width:100%;border-collapse:collapse;font-size:15px}#end td,#end th{padding:6px 4px;border-top:2px solid #e8d6b8;text-align:right}#end th{border:0;font-size:14px}#end td:first-child,#end th:first-child{text-align:left}
 #end .win td{background:#ffe59a}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .btn{padding:0 6px}
 .line{display:grid;gap:5px;text-align:left}
+#dress .card{gap:11px;padding:16px}.stagey{height:min(168px,24vh);border:3px solid var(--ink);border-radius:20px;background:radial-gradient(circle at 50% 70%,#fff8,transparent 60%),var(--c);position:relative;overflow:hidden}.stagey img{position:absolute;left:50%;bottom:0;height:100%;transform:translateX(-50%)}#lookName{font-size:26px}
+#vegs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}#hats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
+#vegs button,#hats button{height:58px;border:3px solid var(--ink);border-radius:14px;background:var(--c,#fff);display:grid;place-items:center;overflow:hidden}#hats button{background:#fff;height:54px}#vegs img{height:74px;margin-top:-14px;object-fit:contain}#hats img{height:58px}#vegs [aria-pressed=true],#hats [aria-pressed=true]{box-shadow:0 0 0 4px var(--sun)}#hats [aria-pressed=true]{background:#ffe59a}
+@media (max-width:460px){#vegs{grid-template-columns:repeat(4,minmax(0,1fr))}#vegs button{height:52px}#vegs img{height:66px}}
 #netA,#netB,#netForm{display:grid;gap:12px}#net input{width:100%;height:52px;padding:0 14px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);font:900 20px Nunito,sans-serif;user-select:text;-webkit-user-select:text}#net input:focus-visible{outline:3px solid var(--sun)}
 .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding-top:12px;border-top:3px dashed #e0c9a0}#netIn{text-transform:uppercase;letter-spacing:.18em;text-align:center}#netIn::placeholder{text-transform:none;letter-spacing:0;color:#8d7a72}
 #netErr{min-height:22px}#netErr:empty{display:none}#net a{color:#a3211c}#netCode{font-size:54px;line-height:1;letter-spacing:.12em;margin-right:-.12em}
@@ -130,9 +139,10 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
       <div class="join"><input id="netIn" maxlength="5" placeholder="Code" aria-label="Code de la partie" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="btn" id="netJoin">Rejoindre</button></div></div>
     <p id="netWeb" hidden>Le jeu en ligne a besoin de la version web : ouvre <a href="https://matouillant.github.io/patatrac/" target="_blank" rel="noopener">matouillant.github.io/patatrac</a></p>
     <p id="netErr" aria-live="polite"></p><button class="btn" id="netX">Fermer</button></div>
-  <div id="netB" hidden><p>Code de la partie</p><div id="netCode" class="fat"></div><button class="btn" id="netShare">Inviter</button><ul id="netList"></ul>
+  <div id="netB" hidden><p>Code de la partie</p><div id="netCode" class="fat"></div><div class="two"><button class="btn" id="netShare">Inviter</button><button class="btn" id="netSkin">Vestiaire</button></div><ul id="netList"></ul>
     <div class="num" id="netBots"><button id="botLess" aria-label="Un bot de moins">−</button><span><b id="nBots2"></b></span><button id="botMore" aria-label="Un bot de plus">+</button></div>
     <p id="netInfo" aria-live="polite"></p><button class="btn go" id="netGo">Lancer la partie</button><button class="btn" id="netQuit">Quitter le salon</button></div></div></div>
+<div class="over" id="dress" hidden><div class="card"><div class="seg" id="tabs"></div><div class="stagey"><img id="look" alt=""></div><h2 id="lookName"></h2><div id="vegs"></div><div id="hats"></div><div class="two"><button class="btn" id="lucky">Au hasard</button><button class="btn go" id="dressOk">C'est moi !</button></div></div></div>
 <div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><button class="btn go" id="rulesOk">Compris</button></div></div>
 <div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2>
   <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>

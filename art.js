@@ -2,11 +2,16 @@
 (function () {
 'use strict';
 const INK = '#2c1730', TAU = Math.PI * 2;
+// top = [x, y, largeur] où se pose un chapeau, eye = hauteur des yeux
 const VEG = [
-  { id: 'patate',    name: 'Patate',    le: 'La patate',    col: '#ffc12e', deep: '#c97a12' },
-  { id: 'aubergine', name: 'Aubergine', le: "L'aubergine",  col: '#a45cf0', deep: '#5b2a9e' },
-  { id: 'radis',     name: 'Radis',     le: 'Le radis',     col: '#ff4f86', deep: '#b81f57' },
-  { id: 'brocoli',   name: 'Brocoli',   le: 'Le brocoli',   col: '#39c46a', deep: '#14753f' }
+  { id: 'patate',     name: 'Patate',     le: 'La patate',      col: '#ffc12e', deep: '#c97a12', top: [58, 40, 62], eye: 78 },
+  { id: 'aubergine',  name: 'Aubergine',  le: "L'aubergine",    col: '#a45cf0', deep: '#5b2a9e', top: [62, 36, 54], eye: 80 },
+  { id: 'radis',      name: 'Radis',      le: 'Le radis',       col: '#ff4f86', deep: '#b81f57', top: [62, 46, 62], eye: 80 },
+  { id: 'brocoli',    name: 'Brocoli',    le: 'Le brocoli',     col: '#39c46a', deep: '#14753f', top: [62, 16, 72], eye: 88 },
+  { id: 'piment',     name: 'Piment',     le: 'Le piment',      col: '#ff5a2a', deep: '#b3260f', top: [60, 36, 56], eye: 76 },
+  { id: 'avocat',     name: 'Avocat',     le: "L'avocat",       col: '#a9db3a', deep: '#4f7a1c', top: [62, 34, 46], eye: 66 },
+  { id: 'champignon', name: 'Champignon', le: 'Le champignon',  col: '#ffe3c2', deep: '#b98558', top: [62, 18, 66], eye: 92 },
+  { id: 'chou',       name: 'Chou',       le: 'Le chou',        col: '#3cc4e6', deep: '#1b7a96', top: [62, 32, 64], eye: 82 }
 ];
 const cv = (w, h, soft) => { const c = document.createElement('canvas'); c.width = Math.ceil(w); c.height = Math.ceil(h); c.x = c.getContext('2d', soft ? { willReadFrequently: true } : undefined); return c; };
 const E = (x, y, a, b, r = 0) => { const p = new Path2D(); p.ellipse(x, y, a, b, r, 0, TAU); return p; };
@@ -64,6 +69,24 @@ function veg(c, id, ex) {
     c.save(); c.clip(b); c.fillStyle = '#fff'; c.fill(D('M10 114Q24 106 34 114T62 112T90 114T116 108V144H10Z')); c.fillStyle = '#e8c9d8'; c.fill(D('M70 144Q88 122 116 106V144Z')); c.restore();
     c.strokeStyle = INK; c.lineWidth = 5; c.stroke(b); shine(c, 36, 58, 10, 6, -.7);
     face(c, ex, 80);
+  } else if (id === 'piment') {
+    const b = D('M34 38C54 24 84 30 94 48C108 74 100 112 74 126C58 135 34 134 26 128C40 122 42 110 34 94C24 76 22 50 34 38Z');
+    vol(c, b, '#ff5630', '#b3220f'); shine(c, 40, 58, 5, 13, .1, .5);
+    vol(c, D('M58 26Q54 12 66 4L75 9Q67 16 70 27Z'), '#6fbf4b', '#3b8a3b', 4, -2, -2);
+    vol(c, D('M30 44Q36 24 62 24Q88 24 98 48Q86 42 78 50Q68 40 60 50Q50 40 42 50Q36 42 30 44Z'), '#83d158', '#43963e', 4.5, -4, -5);
+    face(c, ex, 76);
+  } else if (id === 'avocat') {
+    const b = D('M62 24C80 24 86 44 92 62C108 82 106 131 62 131C18 131 16 82 32 62C38 44 44 24 62 24Z'), q = D('M62 36C73 36 77 52 82 66C94 84 92 121 62 121C32 121 30 84 42 66C47 52 51 36 62 36Z');
+    vol(c, b, '#5f9a2e', '#35621a'); c.fillStyle = '#c9e86a'; c.fill(q); c.save(); c.clip(q); c.fillStyle = '#f1f7b4'; c.fill(E(60, 84, 24, 38)); c.restore();
+    vol(c, E(62, 107, 15, 13), '#a4633a', '#6d3a22', 4, -3, -3); shine(c, 56, 102, 4, 3, -.5, .6); face(c, ex === 'win' || ex === 'air' ? 'idle' : ex, 66);
+  } else if (id === 'champignon') {
+    vol(c, D('M40 62C42 92 32 114 42 130H82C92 114 82 92 84 62Z'), '#fff1dc', '#dcbf9c');
+    vol(c, D('M8 66C6 30 34 10 62 10C90 10 118 30 116 66Q90 78 62 78Q34 78 8 66Z'), '#e8a66c', '#b26c3c', 5, -8, -9);
+    c.fillStyle = '#ffe9cf'; for (const [x, y, a, b2] of [[36, 36, 11, 8], [74, 26, 10, 7], [94, 50, 8, 7], [58, 54, 9, 6], [22, 57, 6, 5]]) c.fill(E(x, y, a, b2, -.2)); face(c, ex, 92);
+  } else if (id === 'chou') {
+    const b = D('M62 26C94 24 110 52 107 82C104 114 86 131 62 131C38 131 20 114 17 82C14 52 30 24 62 26Z'); vol(c, b, '#6fdcf0', '#2b93b0');
+    vol(c, D('M17 74C4 62 10 34 34 30C28 48 34 62 30 80C28 98 36 112 46 128C26 126 14 104 17 74Z'), '#8fe9f7', '#3aa6c2', 4.5, -3, -5); vol(c, D('M107 74C120 62 114 34 90 30C96 48 90 62 94 80C96 98 88 112 78 128C98 126 110 104 107 74Z'), '#5ccbe2', '#2b8ca8', 4.5, -3, -5);
+    vol(c, D('M34 40Q38 16 62 18Q86 16 90 40Q76 32 62 42Q48 32 34 40Z'), '#a6f1fb', '#4bb4cd', 4.5, -3, -4); c.strokeStyle = '#3aa6c2'; c.lineWidth = 3; c.stroke(D('M62 24V38M22 60Q26 84 24 100M102 60Q98 84 100 100')); face(c, ex, 82);
   } else {
     const b = D('M36 62C38 92 26 116 38 130H86C98 116 86 92 88 62Z');
     vol(c, b, '#c4ea7c', '#86bd4a');
@@ -74,6 +97,25 @@ function veg(c, id, ex) {
     c.fillStyle = '#7fe08c'; for (const [x, y] of [[34, 24], [58, 13], [80, 24], [18, 47], [94, 47], [56, 40], [70, 28], [46, 34]]) c.fill(E(x, y, 4, 3, -.5));
     face(c, ex, 88);
   }
+}
+const HATS = [{ id: '', name: 'Aucun' }, { id: 'casquette', name: 'Casquette' }, { id: 'couronne', name: 'Couronne' }, { id: 'pirate', name: 'Pirate' }, { id: 'viking', name: 'Viking' }, { id: 'toque', name: 'Toque' }, { id: 'noel', name: 'Bonnet' }, { id: 'lunettes', name: 'Lunettes' }, { id: 'noeud', name: 'Nœud' }];
+/** Accessoire, posé en (0, 0) sur une tête de 60 de large. Les lunettes sont centrées sur les yeux. */
+function hat(c, h) {
+  const v = (d, a, b, w = 4.5, x = -4, y = -5) => vol(c, D(d), a, b, w, x, y);
+  if (h === 'casquette') { v('M-31 2Q-33 -30 0 -31Q33 -30 31 2Z', '#3f8bff', '#1f57c4'); v('M4 -6Q40 -12 58 2Q52 11 30 8Q14 3 4 4Z', '#2f6fe0', '#1a479e', 4.5, -2, -4); v('M-6 -31Q0 -38 6 -31Z', '#ffd23c', '#e09a1c', 3); c.fillStyle = '#fff'; c.fill(E(-3, -15, 8, 8)); c.fillStyle = '#ff4b45'; c.fill(E(-3, -15, 4.500, 4.500)); }
+  else if (h === 'couronne') { v('M-29 4L-33 -27L-15 -13L0 -36L15 -13L33 -27L29 4Q0 10 -29 4Z', '#ffd23c', '#e0951c'); for (const [x, y, q] of [[-33, -28, '#ff4f86'], [0, -37, '#3cc4e6'], [33, -28, '#ff4f86']]) { c.fillStyle = INK; c.fill(E(x, y, 6.500, 6.500)); c.fillStyle = q; c.fill(E(x, y, 4, 4)); } c.fillStyle = '#ff4b45'; c.fill(E(0, -4, 5, 5)); c.fillStyle = '#39c46a'; c.fill(E(-16, -3, 3.500, 3.500)); c.fill(E(16, -3, 3.500, 3.500)); }
+  else if (h === 'pirate') { v('M-50 0Q-46 -20 -24 -24Q-14 -44 0 -44Q14 -44 24 -24Q46 -20 50 0Q26 -11 0 -9Q-26 -11 -50 0Z', '#3a3350', '#1d1830'); c.strokeStyle = '#ffd23c'; c.lineWidth = 3; c.lineCap = 'round'; c.stroke(D('M-43 -5Q-22 -16 0 -14Q22 -16 43 -5')); c.fillStyle = '#fff'; c.fill(E(0, -29, 8, 7.500)); c.fillRect(-4, -25, 8, 7); c.fillStyle = '#1d1830'; c.fill(E(-3, -29, 2, 2.400)); c.fill(E(3, -29, 2, 2.400)); }
+  else if (h === 'viking') { v('M-28 -6Q-56 -8 -52 -42Q-42 -24 -26 -20Z', '#fff3dc', '#d8bd94'); v('M28 -6Q56 -8 52 -42Q42 -24 26 -20Z', '#fff3dc', '#d8bd94'); v('M-32 2Q-32 -34 0 -35Q32 -34 32 2Z', '#b9c4d6', '#7f8aa4'); v('M-35 6V-6Q0 -14 35 -6V6Q0 -2 -35 6Z', '#e0a13c', '#a5691c', 4); c.fillStyle = '#e0a13c'; c.fillRect(-3, -34, 6, 26); }
+  else if (h === 'toque') { v('M-28 -12C-50 -18 -44 -46 -24 -42C-20 -58 20 -58 24 -42C44 -46 50 -18 28 -12Z', '#fff', '#cfd6e6'); v('M-28 4V-16Q0 -22 28 -16V4Q0 9 -28 4Z', '#fff', '#dbe1ee'); c.strokeStyle = '#cfd6e6'; c.lineWidth = 3; c.stroke(D('M-14 -30V-22M0 -34V-24M14 -30V-22')); }
+  else if (h === 'noel') { v('M-30 -4Q-26 -42 8 -44Q34 -44 48 -18Q36 -26 26 -22Q30 -12 30 -4Z', '#ff4b45', '#b81f2e'); v('M-35 6Q-38 -9 -24 -10Q0 -15 24 -10Q38 -9 35 6Q0 11 -35 6Z', '#fff', '#d3dcee', 4); vol(c, E(49, -14, 9.500, 9.500), '#fff', '#d3dcee', 4, -3, -3); }
+  else if (h === 'lunettes') { c.strokeStyle = INK; c.lineWidth = 5; c.stroke(D('M-34 -3H34')); for (const x of [-14.500, 14.500]) { const q = D(`M${x - 14} -9H${x + 14}V1Q${x + 12} 12 ${x} 12Q${x - 12} 12 ${x - 14} 1Z`); vol(c, q, '#3a3350', '#1d1830', 4.5, -4, -4); c.strokeStyle = 'rgba(255,255,255,.65)'; c.lineWidth = 3; c.stroke(D(`M${x - 8} 3L${x - 2} -5M${x - 2} 5L${x + 3} -2`)); } }
+  else if (h === 'noeud') { v('M0 -10Q-26 -34 -30 -12Q-32 8 0 -6Z', '#ff5f9e', '#c42a6c', 4); v('M0 -10Q26 -34 30 -12Q32 8 0 -6Z', '#ff5f9e', '#c42a6c', 4); vol(c, E(0, -9, 7.500, 7.500), '#ff8fbe', '#d8427f', 4, -2, -2); }
+}
+/** Personnage complet dans une boîte 124 x 178 : le corps est décalé de 32 vers le bas pour laisser la place au chapeau. */
+function look(c, k, ex) {
+  const V = VEG.find(v => v.id === k.id) || VEG[0]; c.save(); c.translate(0, 32); veg(c, V.id, ex);
+  if (k.hat) { const [x, y, w] = V.top; if (k.hat === 'lunettes') c.translate(62, V.eye); else if (k.hat === 'noeud') { c.translate(x + w * .3, y - 1); c.rotate(.25); } else { c.translate(x, y); c.scale(w / 60, Math.min(1, w / 60)); } hat(c, k.hat); }
+  c.restore();
 }
 /** Arme dans une boîte 64 x 64. */
 function weapon(c, w) {
@@ -256,5 +298,5 @@ function puff(c) { // 64 x 64, à teinter
 }
 function glow(c, s) { const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, s, s); }
 
-window.Art = { INK, VEG, cv, E, D, veg, weapon, crate, box, terrain, crater, tuft, sky, hills, cloud, puff, glow };
+window.Art = { INK, VEG, HATS, look, hat, cv, E, D, veg, weapon, crate, box, terrain, crater, tuft, sky, hills, cloud, puff, glow };
 })();

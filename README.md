@@ -5,6 +5,8 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 ## Jouer
 
 - Seul contre des bots, à plusieurs en se passant le téléphone, ou en ligne avec un code de partie.
+- Un tour se joue en deux temps, en même temps pour tout le monde : sauter puis tirer, tirer puis sauter, ou une seule action. ⇄ inverse l'ordre.
+- Le vestiaire propose huit légumes et huit accessoires, visibles aussi en ligne.
 - Touche un point blanc pour y sauter, choisis une arme, puis glisse en arrière pour viser. Attrape la poignée pour affiner.
 - La caméra suit l'action. Glisse pour regarder la carte pendant l'étape du saut, pince (ou utilise la molette) pour zoomer, touche une vignette au bord de l'écran pour aller voir un adversaire.
 - La soupe fait perdre 35 points, une fois par manche au plus, et finit par monter.

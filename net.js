@@ -2,7 +2,7 @@
    Transport : relais MQTT publics, messages chiffrés avec le code de la partie. Rien n'est stocké. */
 {
 'use strict';
-const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, clamp } = Patatrac, VERSION = 2, now = () => Date.now();
+const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, clamp } = Patatrac, VERSION = 3, now = () => Date.now();
 // Le premier passe par le port web standard (443), le moins souvent bloqué. « public » est son accès ouvert à tous.
 const RELAIS = window.__relais || ['wss://public:public@public.cloud.shiftr.io/', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const ABC = 'BCDFGHJKLMNPQRSTVWXZ', enc = new TextEncoder(), dec = new TextDecoder();
@@ -69,7 +69,7 @@ async function create() {
   takeName(); leave(true); busy(true); $('netErr').textContent = 'Connexion…';
   for (const k of await answering()) { // le premier caractère du code dit quel relais utiliser
     const first = [...ABC].filter((_, i) => i % RELAIS.length === k), r = a => a[Math.floor(Math.random() * a.length)], code = r(first) + Array.from({ length: 4 }, () => r(ABC)).join('');
-    Object.assign(Net, { on: true, host: true, live: false, game: 0, players: [{ id: Net.me, name: set.name, on: true, seen: Infinity }] });
+    Object.assign(Net, { on: true, host: true, live: false, game: 0, players: [{ id: Net.me, name: set.name, skin: Jeu.cleanSkin(set.skins[0]), on: true, seen: Infinity }] });
     try { await connect(code); busy(false); room(); return; } catch (e) { leave(true); }
   }
   busy(false); $('netErr').textContent = 'Aucun relais ne répond. Vérifie ta connexion, ou passe du Wi-Fi à la 4G, puis réessaie.';
@@ -82,19 +82,19 @@ async function join(code) {
 function leave(quiet) { if (Net.on && Net.relay) { send(Net.host ? { t: 'bye' } : { t: 'out', id: Net.me }); const r = Net.relay; setTimeout(() => r.close(), 400); } Object.assign(Net, { on: false, relay: null, live: false, go: null, last: null }); G.net = false; wait(''); if (!quiet) $('net').hidden = true; }
 function room() {
   if (!Net.on || !Net.relay || G.net) return; $('net').hidden = false; $('netA').hidden = true; $('netB').hidden = false; $('netCode').textContent = Net.code;
-  const list = $('netList'); list.textContent = ''; const bots = Net.host ? Math.min(set.bots, 4 - Net.players.length) : Net.bots || 0;
-  for (let i = 0; i < 4; i++) { const p = Net.players[i], li = document.createElement('li'), im = new Image(), s = document.createElement('span'), bot = !p && i < Net.players.length + bots; im.alt = ''; im.src = Jeu.thumb('veg', Jeu.VEG[i].id, p ? 'win' : 'idle'); s.textContent = p ? p.name + (p.id === Net.me ? ' (toi)' : '') : bot ? 'Bot' : 'Place libre'; li.style.setProperty('--c', p || bot ? Jeu.VEG[i].col : '#d8c4a4'); if (!p) li.className = bot ? 'bot' : 'free'; if (p && !p.on) li.className = 'gone'; li.append(im, s); list.append(li); }
+  const list = $('netList'); list.textContent = ''; const bots = Net.host ? Math.min(set.bots, 4 - Net.players.length) : Net.bots || 0, looks = Jeu.dress([0, 1, 2, 3].map(i => Net.players[i] ? Net.players[i].skin : null), 11);
+  for (let i = 0; i < 4; i++) { const p = Net.players[i], li = document.createElement('li'), im = new Image(), s = document.createElement('span'), bot = !p && i < Net.players.length + bots; im.alt = ''; im.src = Jeu.face(looks[i], p ? 'win' : 'idle'); s.textContent = p ? p.name + (p.id === Net.me ? ' (toi)' : '') : bot ? 'Bot' : 'Place libre'; li.style.setProperty('--c', p || bot ? looks[i].col : '#d8c4a4'); if (!p) li.className = bot ? 'bot' : 'free'; if (p && !p.on) li.className = 'gone'; li.append(im, s); list.append(li); }
   const n = Net.players.length + bots; $('netGo').hidden = !Net.host; $('netGo').disabled = n < 2; $('netBots').hidden = !Net.host; $('nBots2').textContent = `${bots} bot${bots > 1 ? 's' : ''}`;
   $('netInfo').textContent = !Net.relay.up ? 'Reconnexion…' : Net.host ? (n < 2 ? 'Envoie le code à tes amis, ou ajoute un bot.' : `Univers : ${set.uni === 'hasard' ? 'au hasard' : Jeu.UNI.find(u => u.id === set.uni).name.toLowerCase()}`) : Net.heard ? (Net.live ? 'Une partie est en cours, tu joueras la prochaine.' : 'L’hôte va lancer la partie.') : 'On cherche la partie…';
 }
-const lobby = () => send({ t: 'lobby', v: VERSION, p: Net.players.map(({ id, name, on }) => ({ id, name, on })), bots: Math.min(set.bots, 4 - Net.players.length), live: Net.live });
+const lobby = () => send({ t: 'lobby', v: VERSION, p: Net.players.map(({ id, name, on, skin }) => ({ id, name, on, skin })), bots: Math.min(set.bots, 4 - Net.players.length), live: Net.live });
 const wait = t => { $('wait').textContent = t; $('wait').hidden = !t; };
 const link = () => location.href.split('#')[0] + '#' + Net.code;
 
 // ---------- côté hôte ----------
 function launch() {
   const ids = Net.players.filter(p => p.on).slice(0, 4), bots = Math.min(set.bots, 4 - ids.length); if (ids.length + bots < 2) return;
-  const who = [...ids.map(p => ({ id: p.id, name: p.name })), ...Array.from({ length: bots }, () => ({ name: 'Bot' }))], tall = ids.map(p => p.id === Net.me ? ratio() : p.a || 1).filter(a => a >= .95), spec = Jeu.newSpec(false, ids.length + bots);
+  const who = [...ids.map(p => ({ id: p.id, name: p.name, skin: p.skin })), ...Array.from({ length: bots }, () => ({ name: 'Bot' }))], tall = ids.map(p => p.id === Net.me ? ratio() : p.a || 1).filter(a => a >= .95), spec = Jeu.newSpec(false, ids.length + bots);
   [spec.W, spec.H] = Jeu.worldSize(tall.length ? Math.min(...tall) : .5, who.length);
   Net.live = true; Net.game = Math.floor(Math.random() * 1e9) + 1; Net.start = { t: 'start', g: Net.game, spec, who, time: +set.time || 60 }; Net.go = null; Net.last = null; Net.plans = {}; enter(Net.start); Net.start.sum = sum(G.sim); send(Net.start); lobby();
 }
@@ -102,8 +102,8 @@ function fromGuest(m) {
   const p = Net.players.find(q => q.id === m.id);
   if (m.t === 'hi') {
     if (m.v !== VERSION) return send({ t: 'old', to: m.id });
-    if (!p) { if (Net.players.length >= 4) return send({ t: 'full', to: m.id }); Net.players.push({ id: m.id, name: clean(m.name), a: +m.a || 1, on: true, seen: now() }); Snd2(); lobby(); return room(); }
-    const back = !p.on; Object.assign(p, { seen: now(), on: true, a: +m.a || 1, name: clean(m.name) }); if (back) { room(); lobby(); }
+    if (!p) { if (Net.players.length >= 4) return send({ t: 'full', to: m.id }); Net.players.push({ id: m.id, name: clean(m.name), a: +m.a || 1, skin: Jeu.cleanSkin(m.k), on: true, seen: now() }); Snd2(); lobby(); return room(); }
+    const k = Jeu.cleanSkin(m.k), back = !p.on || k.v !== p.skin.v || k.h !== p.skin.h; Object.assign(p, { seen: now(), on: true, a: +m.a || 1, name: clean(m.name), skin: k }); if (back) { room(); lobby(); }
     if (Net.live && Net.start.who.some(w => w.id === m.id)) { if (m.g !== Net.game) send({ ...Net.start, to: m.id, resume: Net.last }); else if (Net.go && m.r < Net.go.r) send({ ...Net.go, to: m.id }); }
   } else if (m.t === 'plan' && p && Net.live && m.g === Net.game) {
     p.seen = now(); const slot = Net.start.who.findIndex(w => w.id === m.id); if (slot < 0 || m.r !== G.sim.round || Net.go && Net.go.r > m.r) return;
@@ -113,7 +113,7 @@ function fromGuest(m) {
 }
 function check(q, slot) { // un plan reçu n'est jamais cru sur parole
   const s = G.sim, v = (o, max) => { if (!o || !Number.isFinite(o.x) || !Number.isFinite(o.y)) return null; const l = Math.hypot(o.x, o.y), k = l > max ? max / l : 1; return { x: o.x * k, y: o.y * k }; };
-  q = q || {}; return { jump: v(q.jump, s.jumpMax), shot: v(q.shot, s.shotMax), w: ARSENAL.includes(q.w) && s.chars[slot].ammo[q.w] > 0 ? q.w : 'tomate' };
+  q = q || {}; return { first: q.first === 'shot' ? 'shot' : 'jump', jump: v(q.jump, s.jumpMax), shot: v(q.shot, s.shotMax), w: ARSENAL.includes(q.w) && s.chars[slot].ammo[q.w] > 0 ? q.w : 'tomate' };
 }
 const alive = i => G.sim.chars[i].alive, isNet = i => Net.start.who[i].id && Net.start.who[i].id !== Net.me;
 function ready() { const got = Net.plans[G.sim.round] || {}, s = Net.start.who.map((_, i) => i).filter(i => !alive(i) ? false : isNet(i) ? got[i] : G.plans[i]); marks(s); send({ t: 'got', g: Net.game, r: G.sim.round, s }); }
@@ -127,10 +127,10 @@ function hostTurn() {
 }
 
 // ---------- côté invité ----------
-const hi = () => send({ t: 'hi', id: Net.me, name: set.name, v: VERSION, a: +ratio().toFixed(3), g: G.net ? Net.game : 0, r: Net.go ? Net.go.r : G.net ? G.sim.round : 0 });
+const hi = () => send({ t: 'hi', id: Net.me, name: set.name, k: set.skins[0], v: VERSION, a: +ratio().toFixed(3), g: G.net ? Net.game : 0, r: Net.go ? Net.go.r : G.net ? G.sim.round : 0 });
 function fromHost(m) {
   Net.heard = now();
-  if (m.t === 'lobby') { Net.players = (m.p || []).slice(0, 4).map(p => ({ id: String(p.id), name: clean(p.name), on: !!p.on })); Net.bots = m.bots | 0; Net.live = m.live; room(); }
+  if (m.t === 'lobby') { Net.players = (m.p || []).slice(0, 4).map(p => ({ id: String(p.id), name: clean(p.name), on: !!p.on, skin: Jeu.cleanSkin(p.skin) })); Net.bots = m.bots | 0; Net.live = m.live; room(); }
   else if (m.t === 'start' && m.g !== Net.game) { Net.game = m.g; Net.start = m; Net.go = null; enter(m); if (m.sum && !m.resume && sum(G.sim) !== m.sum) send({ t: 'bad', id: Net.me, g: m.g }); if (m.resume) { Jeu.restore(m.resume); } }
   else if (m.t === 'go' && m.g === Net.game && (!Net.go || m.r > Net.go.r)) { Net.go = m; }
   else if (m.t === 'got' && m.g === Net.game && m.r === G.sim.round) marks(m.s);
@@ -146,8 +146,8 @@ function guestTurn() {
 // ---------- commun ----------
 const sum = s => { let h = 7; for (let i = 0; i < s.mask.length; i += 3) h = (h * 31 + s.mask[i]) | 0; return h; };
 function enter(m) {
-  Net.sub = new Set(); Net.plans = {}; Net.log = []; Net.slot = m.who.findIndex(w => w.id === Net.me); G.net = true; G.wins = Net.wins = Net.wins || {}; $('net').hidden = true; wait('');
-  Jeu.begin(m.who.map((w, i) => i === Net.slot ? 'j' : w.id ? 'net' : 'bot'), m.spec, m.who.map(w => clean(w.name)));
+  Net.sub = new Set(); Net.plans = {}; Net.log = []; Net.slot = m.who.findIndex(w => w.id === Net.me); G.net = true; $('net').hidden = true; wait('');
+  Jeu.begin(m.who.map((w, i) => i === Net.slot ? 'j' : w.id ? 'net' : 'bot'), m.spec, m.who.map(w => clean(w.name)), m.who.map(w => w.id ? Jeu.cleanSkin(w.skin) : null));
 }
 function fire(g) { G.plans = g.plans; G.result = g.st; Jeu.fire(); }
 const marks = s => document.querySelectorAll('#hud .who').forEach((e, i) => e.classList.toggle('ok', s.includes(i)));
@@ -159,6 +159,7 @@ Net.mine = plan => { if (Net.host) { ready(); } else if (plan) { Net.sent = { t:
 Net.tick = () => { Net.host ? hostTurn() : guestTurn(); };
 Net.over = () => { if (Net.host) { Net.live = false; Net.players = Net.players.filter(p => p.on); lobby(); } };
 Net.leave = leave;
+Net.skin = () => { if (Net.host) { Net.players[0].skin = Jeu.cleanSkin(set.skins[0]); lobby(); } else if (Net.relay) hi(); room(); };
 setInterval(() => {
   if (!Net.on || !Net.relay || !Net.relay.up) return;
   if (Net.host) { let ch = false; for (const p of Net.players) if (p.on && now() - p.seen > 13000) { p.on = false; ch = true; } if (ch && !Net.live) Net.players = Net.players.filter(p => p.on); if (ch) room(); lobby(); }
@@ -169,6 +170,7 @@ setInterval(() => {
 $('online').onclick = () => { Jeu.Snd.on(); Jeu.Snd.tap(); open(); }; $('netX').onclick = () => leave(); $('netQuit').onclick = () => { leave(true); open(); };
 $('netNew').onclick = create; $('netJoin').onclick = () => join($('netIn').value); $('netIn').onkeydown = e => { if (e.key === 'Enter') join($('netIn').value); }; $('netGo').onclick = () => { Jeu.Snd.tap(); launch(); };
 $('botLess').onclick = () => { set.bots = Math.max(0, Math.min(set.bots, 4 - Net.players.length) - 1); save(); Jeu.counts(); room(); lobby(); }; $('botMore').onclick = () => { set.bots = Math.min(3, 4 - Net.players.length, set.bots + 1); save(); Jeu.counts(); room(); lobby(); };
+$('netSkin').onclick = () => Jeu.openDress();
 $('netShare').onclick = async () => { const text = `Rejoins ma partie de Patatrac ! Code : ${Net.code}`; try { if (navigator.share) return await navigator.share({ title: 'Patatrac', text, url: link() }); await navigator.clipboard.writeText(`${text}\n${link()}`); $('netShare').textContent = 'Lien copié'; setTimeout(() => $('netShare').textContent = 'Inviter', 1800); } catch (e) { /* partage annulé */ } };
 Net.endButtons = () => { $('again').hidden = !Net.host; $('toMenu').textContent = 'Salon'; if (!Net.host) $('endT').append(Object.assign(document.createElement('small'), { textContent: 'L’hôte peut lancer la revanche' })); };
 Net.toRoom = () => { G.net = false; Jeu.toMenu(); room(); }; Net.again = launch;
