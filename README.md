@@ -7,9 +7,10 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 - Seul contre des bots, à plusieurs en se passant le téléphone, ou en ligne avec un code de partie.
 - Un tour se joue en deux temps, en même temps pour tout le monde : sauter puis tirer, tirer puis sauter, ou une seule action. ⇄ inverse l'ordre.
 - Le vestiaire propose huit légumes et huit accessoires, visibles aussi en ligne.
-- Touche un point blanc pour y sauter, choisis une arme, puis glisse en arrière pour viser. Attrape la poignée pour affiner.
-- La caméra suit l'action. Glisse pour regarder la carte pendant l'étape du saut, pince (ou utilise la molette) pour zoomer, touche une vignette au bord de l'écran pour aller voir un adversaire.
-- La soupe fait perdre 35 points, une fois par manche au plus, et finit par monter.
+- Pour bouger, touche l'endroit voulu : saut simple, ressort (deux fois plus haut) ou grappin (une corde te hisse sur un rebord).
+- Pour tirer, choisis une des douze armes et touche ta cible : le jeu calcule la courbe. Glisse le doigt pour ajuster, et choisis entre tir tendu et tir en cloche. Le lance-pierre reste disponible dans les réglages.
+- La caméra suit l'action. Déplace la carte et zoome à deux doigts (ou à la molette). Pendant le tir, touche une vignette au bord de l'écran pour viser cet adversaire.
+- La soupe brûle une fois par manche (35 points) et finit par monter. Une deuxième chute dans la même manche élimine.
 - Un colis est annoncé à l'avance : soin ou munitions pour qui saute dessus.
 - Le dernier légume debout gagne.
 
@@ -51,6 +52,7 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 | `art.js` | Dessin des personnages, des armes et des décors (Canvas 2D) |
 | `game.js` | Rendu Phaser, commandes tactiles, sons et déroulement des parties |
 | `net.js` | Jeu en ligne : salon, relais et synchronisation |
+| `manifest.webmanifest` | Plein écran quand le jeu est ajouté à l'écran d'accueil |
 
 `sim.js` ne dépend ni de Phaser ni du navigateur : il se charge aussi dans Node, ce qui permet de simuler des parties entre bots.
 

@@ -2,7 +2,7 @@
    Transport : relais MQTT publics, messages chiffrés avec le code de la partie. Rien n'est stocké. */
 {
 'use strict';
-const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, clamp } = Patatrac, VERSION = 3, now = () => Date.now();
+const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, MOVES, clamp } = Patatrac, VERSION = 4, now = () => Date.now();
 // Le premier passe par le port web standard (443), le moins souvent bloqué. « public » est son accès ouvert à tous.
 const RELAIS = window.__relais || ['wss://public:public@public.cloud.shiftr.io/', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const ABC = 'BCDFGHJKLMNPQRSTVWXZ', enc = new TextEncoder(), dec = new TextDecoder();
@@ -113,7 +113,7 @@ function fromGuest(m) {
 }
 function check(q, slot) { // un plan reçu n'est jamais cru sur parole
   const s = G.sim, v = (o, max) => { if (!o || !Number.isFinite(o.x) || !Number.isFinite(o.y)) return null; const l = Math.hypot(o.x, o.y), k = l > max ? max / l : 1; return { x: o.x * k, y: o.y * k }; };
-  q = q || {}; return { first: q.first === 'shot' ? 'shot' : 'jump', jump: v(q.jump, s.jumpMax), shot: v(q.shot, s.shotMax), w: ARSENAL.includes(q.w) && s.chars[slot].ammo[q.w] > 0 ? q.w : 'tomate' };
+  q = q || {}; const m = MOVES[q.m] && s.chars[slot].ammo[q.m] > 0 ? q.m : 'saut'; return { first: q.first === 'shot' ? 'shot' : 'jump', m, jump: v(q.jump, m === 'grappin' ? MOVES.grappin.len + 20 : s.jumpMax * MOVES[m].k), shot: v(q.shot, s.shotMax), w: ARSENAL.includes(q.w) && s.chars[slot].ammo[q.w] > 0 ? q.w : 'tomate' };
 }
 const alive = i => G.sim.chars[i].alive, isNet = i => Net.start.who[i].id && Net.start.who[i].id !== Net.me;
 function ready() { const got = Net.plans[G.sim.round] || {}, s = Net.start.who.map((_, i) => i).filter(i => !alive(i) ? false : isNet(i) ? got[i] : G.plans[i]); marks(s); send({ t: 'got', g: Net.game, r: G.sim.round, s }); }

@@ -1,22 +1,24 @@
 /* Patatrac : rendu Phaser, commandes tactiles, déroulement des parties. */
 {
 'use strict';
-const $ = i => document.getElementById(i), P = Patatrac, { Sim, WEAPONS, ARSENAL, R, DT, clamp } = P, { VEG, HATS, INK } = Art, UNI = Univers;
+const $ = i => document.getElementById(i), P = Patatrac, { Sim, WEAPONS, ARSENAL, MOVES, TRIPS, R, DT, clamp } = P, { VEG, HATS, INK } = Art, UNI = Univers;
 const hex = s => parseInt(s.slice(1), 16), rnd = (a = 1, b) => b === undefined ? Math.random() * a : a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- préférences ----------
-const set = { uni: 'hasard', local: 1, bots: 3, lvl: 1, time: 20, q: 'auto', snd: 1, fps: 0, tut: 0, recent: [], name: '', swap: 0, skins: [{ v: 'patate', h: '' }, { v: 'aubergine', h: '' }, { v: 'radis', h: '' }, { v: 'brocoli', h: '' }] };
+const set = { uni: 'hasard', local: 1, bots: 3, lvl: 1, time: 20, q: 'auto', snd: 1, fps: 0, tut: 0, recent: [], name: '', swap: 0, aim: 'cible', full: 0, cut: 0, skins: [{ v: 'patate', h: '' }, { v: 'aubergine', h: '' }, { v: 'radis', h: '' }, { v: 'brocoli', h: '' }] };
 try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-2') || '{}')); } catch (e) { /* stockage indisponible */ }
 const save = () => { try { localStorage.setItem('patatrac-2', JSON.stringify(set)); } catch (e) { /* idem */ } };
 
 // ---------- qualité graphique ----------
-// 1 = téléphone (45 FPS plancher), 2 = PC. "cut" monte tout seul si le rythme baisse.
+// 1 = téléphone (45 FPS plancher), 2 = PC. « cut » monte tout seul si le rythme baisse, et reste noté pour la fois suivante.
 const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
-const Q = { cut: 0, get lv() { return set.q === 'auto' ? (phone ? 1 : 2) : +set.q; } };
+const Q = { cut: window.__fixe ? 0 : clamp(+set.cut || 0, 0, 4), get lv() { return set.q === 'auto' ? (phone ? 1 : 2) : +set.q; } };
+/** hi = PC. rich = plans de décor séparés, terrain fin, herbe qui bouge. post = effets plein écran (reflets, rayons). */
 const look = () => {
-  const hi = Q.lv === 2, c = Q.cut, real = window.devicePixelRatio || 1;
-  return { hi, post: hi && c < 1, dpr: Math.min(real, hi ? [2, 1.5, 1.25, 1][c] : [2, 1.6, 1.3, 1][c]), atlas: hi ? 3 : 1.6, fx: hi ? [1, .8, .5, .35][c] : [.45, .35, .25, .18][c], amb: hi ? [70, 50, 24, 0][c] : [12, 8, 0, 0][c] };
+  const hi = Q.lv === 2, c = Q.cut, real = window.devicePixelRatio || 1, at = a => a[Math.min(c, a.length - 1)];
+  return hi ? { hi, rich: true, post: c < 1, dpr: Math.min(real, at([2, 1.5, 1.25, 1])), atlas: 3, fx: at([1, .8, .5, .35]), amb: at([70, 50, 24, 0]) }
+    : { hi, rich: c < 2, post: c < 1, dpr: Math.min(real, at([2, 2, 2, 1.6, 1.25])), atlas: c < 2 ? 2 : 1.6, fx: at([.75, .65, .45, .32, .2]), amb: at([30, 22, 12, 6, 0]) };
 };
 let L = look();
 
@@ -28,6 +30,7 @@ const Snd = {
   boom(r) { this.noise(.25 + r / 260, 900 + r * 14, clamp(r / 110, .18, .75)); this.tone(170 - r * .4, 34, .2 + r / 380, 'sine', clamp(r / 120, .15, .6)); },
   jump() { this.tone(230, 620, .17, 'sine', .16); }, shoot() { this.tone(520, 130, .12, 'square', .07); this.noise(.09, 2600, .16); }, land() { this.tone(150, 70, .09, 'sine', .2); },
   bounce() { this.tone(330, 190, .08, 'triangle', .16); }, splash() { this.noise(.45, 1500, .32, 260); this.tone(420, 90, .3, 'sine', .12); }, ouch() { this.tone(rnd(620, 820), 330, .16, 'triangle', .13); },
+  rope() { this.noise(.22, 3200, .2, 900); this.tone(240, 760, .3, 'triangle', .1); }, spring() { this.tone(170, 900, .24, 'triangle', .2); this.tone(340, 1200, .2, 'sine', .1, .08); }, pop() { [0, .05, .09, .15, .19].forEach(w => this.tone(rnd(500, 900), 200, .06, 'square', .07, w)); },
   tick() { this.tone(880, 880, .06, 'square', .05); }, tap() { this.tone(500, 720, .06, 'triangle', .12); }, pick() { [520, 660, 880].forEach((f, i) => this.tone(f, f, .11, 'triangle', .15, i * .07)); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, f, .2, 'triangle', .2, i * .12)); }, lose() { [392, 330, 262].forEach((f, i) => this.tone(f, f * .95, .28, 'triangle', .18, i * .2)); }
 };
@@ -36,6 +39,7 @@ const Snd = {
 const FRAG = `
 #define SHADER_NAME PATATRAC
 precision highp float;
+@DEF
 uniform sampler2D uMainSampler; uniform vec2 uRes; uniform float uT, uSoup, uZ, uRay; uniform vec4 uW[4]; uniform vec2 uSun; uniform vec3 uSunC;
 varying vec2 outTexCoord;
 vec3 at(vec2 p){ p=clamp(p,vec2(1.),uRes-1.); return texture2D(uMainSampler,vec2(p.x,uRes.y-p.y)/uRes).rgb; }
@@ -47,20 +51,25 @@ void main(){
     float x=q.x/uZ, w=sin(dep*.33-uT*2.1+sin(x*.02+uT)*2.)*(1.5+dep*.05)*uZ;
     c=at(q+vec2(w*.5,0.));
     vec3 r=at(vec2(q.x+w*1.3,uSoup-(q.y-uSoup)*1.1-4.*uZ));
+    c+=uSunC*exp(-dep/9.)*.16;
     c=mix(c,r,.46*exp(-dep/110.));
     float s=sin(x*.07+uT*1.2+sin(dep*.1+uT)*2.)*sin(dep*.2-uT*1.6+x*.03);
     c+=uSunC*smoothstep(.8,1.,s)*.3*exp(-dep/130.);
-  } else { c=at(q); if(ca>.4){ vec2 o=vec2(min(ca,9.)*.45*uZ,0.); c.r=at(q+o).r; c.b=at(q-o).b; } }
+  } else { c=at(q);
+#ifdef PC
+    vec3 b=vec3(0.); for(int i=0;i<8;i++){ float g=float(i)*.785; vec3 t=at(q+vec2(cos(g),sin(g))*(4.+mod(float(i),2.)*5.)*uZ); b+=max(t-.74,0.); } c+=b*.2;
+#endif
+    if(ca>.4){ vec2 o=vec2(min(ca,9.)*.45*uZ,0.); c.r=at(q+o).r; c.b=at(q-o).b; } }
   vec2 v=p-uSun; float a=atan(v.y,v.x), l=length(v)/uRes.y;
   float ray=(.5+.5*sin(a*23.+uT*.13))*(.5+.5*sin(a*11.-uT*.09));
   c+=uSunC*uRay*(ray*.24*exp(-l*1.7)+.10*exp(-l*4.));
-  vec2 e=outTexCoord-.5; c*=1.06-dot(e,e)*.5;
+  vec2 e=outTexCoord-.5; c*=1.06-dot(e,e)*.5; float lu=dot(c,vec3(.3,.59,.11)); c=mix(vec3(lu),c,1.1);
   gl_FragColor=vec4(c,1.);
 }`;
 const waves = Array.from({ length: 4 }, () => ({ x: 0, y: 0, r: 0, f: 0, v: 0 }));
 let Post = null;
 if (window.Phaser) Post = class extends Phaser.Renderer.WebGL.Pipelines.PostFXPipeline {
-  constructor(game) { super({ game, renderTarget: true, fragShader: FRAG }); }
+  constructor(game) { super({ game, renderTarget: true, fragShader: FRAG.replace('@DEF', L.hi ? '#define PC' : '') }); }
   onPreRender() {
     const w = this.renderer.width, h = this.renderer.height, z = V.z * L.dpr, B = G.B;
     this.set2f('uRes', w, h); this.set1f('uT', V.t); this.set1f('uSoup', (V.soup - V.y) * z); this.set1f('uZ', z);
@@ -76,10 +85,10 @@ let S = null, K = 1, gSoup, gAim, gBar, ghost, hand, lens, mark, nums = []; // s
 
 // ---------- atlas : tous les sprites dans une seule texture ----------
 function buildAtlas() {
-  K = L.atlas; const c = Art.cv(640 * K, 1150 * K), x = c.x, fr = {}; let px = 0, py = 0, rowH = 0;
+  K = L.atlas; const c = Art.cv(640 * K, 1300 * K), x = c.x, fr = {}; let px = 0, py = 0, rowH = 0;
   const put = (n, w, h, draw) => { if (px + w > 640) { px = 0; py += rowH; rowH = 0; } x.save(); x.scale(K, K); x.translate(px, py); draw(x); x.restore(); fr[n] = [px, py, w, h]; px += w + 2; rowH = Math.max(rowH, h + 2); };
   for (const q of G.sim.chars) for (const e of ['idle', 'air', 'hurt', 'win', 'blink']) put('p' + q.id + e, 124, 178, c => Art.look(c, q.veg, e));
-  for (const w of [...ARSENAL, 'pea', 'pepin', 'soin']) put(w, 64, 66, c => Art.weapon(c, w));
+  for (const w of [...ARSENAL, 'pea', 'pepin', 'popcorn', 'grain', 'soin', 'ressort', 'grappin']) put(w, 64, 66, c => Art.weapon(c, w));
   put('box', 64, 64, Art.box); put('chute', 64, 66, Art.crate); put('puff', 66, 64, Art.puff); put('glow', 64, 64, c => Art.glow(c, 64));
   put('cloud', 220, 92, Art.cloud); for (let i = 0; i < 3; i++) put('tuft' + i, 42, 40, c => Art.tuft(c, G.B, i));
   put('ring', 128, 128, c => { c.strokeStyle = '#fff'; c.lineWidth = 9; c.beginPath(); c.arc(64, 64, 56, 0, 7); c.stroke(); });
@@ -145,7 +154,7 @@ const C = { x: 0, y: 0, z: 0, rh: 0 };
 function lookAt() {
   const r = V.r, { W, H } = G.sim, z = V.z = C.z, hw = r.w / z / 2, hh = C.rh / z / 2, edge = 70 / z;
   if (G.mode === 'menu') { V.x = -(r.x + (r.w - W * z) / 2) / z; V.y = -(r.y + r.h - H * z) / z; }
-  else { C.x = hw * 2 >= W + 2 * edge ? W / 2 : clamp(C.x, hw - edge, W - hw + edge); C.y = Math.min(Math.max(C.y, hh - 260), H - hh + 8 / z); V.x = C.x - hw - r.x / z; V.y = C.y - hh - r.y / z; }
+  else { C.x = hw * 2 >= W + 2 * edge ? W / 2 : clamp(C.x, hw - edge, W - hw + edge); C.y = Math.min(Math.max(C.y, hh - 260), H - hh + (G.mode === 'plan' ? 58 : 8) / z); V.x = C.x - hw - r.x / z; V.y = C.y - hh - r.y / z; }
   V.w = innerWidth / z; V.h = innerHeight / z; const c = S.cameras.main; c.setZoom(z * L.dpr); c.setScroll(V.x, V.y); V.big = G.mode === 'menu' ? 1 : clamp(27 / (56 * z), 1, 2); // de loin, les légumes sont grossis pour rester lisibles
 }
 const hot = []; // explosions récentes, que la caméra garde dans le cadre
@@ -158,12 +167,14 @@ function goal() {
   const s = G.sim, all = { x: s.W / 2, y: s.H / 2, z: V.fit }, alive = s.chars.filter(c => c.alive), at = o => [o.x, o.y];
   if (G.mode === 'menu') return null; if (G.view === 'free') return G.look || null; if (G.view === 'all') return all;
   if (G.mode === 'plan') {
-    const c = s.chars[G.cur], p = G.plan;
-    if (G.step === 1) return { x: c.x, y: c.y - 30, z: V.near };
-    const o = spot(), pts = [[o.x, o.y]]; if (p.path && p.path.length) { for (let i = 0; i < p.path.length; i += 4) pts.push(p.path[i]); pts.push(p.hit || p.path[p.path.length - 1]); }
-    const e = pts[pts.length - 1], f = alive.filter(q => q !== c).sort((a, b) => Math.hypot(a.x - e[0], a.y - e[1]) - Math.hypot(b.x - e[0], b.y - e[1]))[0]; if (f) pts.push(at(f)); // toujours voir l'adversaire vers qui part le tir
-   
-    for (const q of pts) q[1] = Math.max(q[1], -160); return frameOn(pts, 130);
+    const c = s.chars[G.cur], p = G.plan, foes = alive.filter(q => q !== c).map(at), d = G.drag;
+    if (d && d.on && p.at && d.kind === 'cible') { // le doigt vise : le cadre reste fixe et ne suit que si le viseur approche du bord
+      const hw = V.r.w / C.z / 2, hh = C.rh / C.z / 2, t = G.step === 1 ? p.jt : p.at, m = .74, ox = t.x - C.x, oy = t.y - C.y; return { x: C.x + Math.sign(ox) * Math.max(0, Math.abs(ox) - hw * m), y: C.y + Math.sign(oy) * Math.max(0, Math.abs(oy) - hh * m), z: C.z };
+    }
+    if (G.step === 1) { const q = [[c.x, c.y - 30]]; if (p.jump) q.push([p.land.x, p.land.y]); return p.m === 'saut' ? { x: c.x, y: c.y - 30, z: V.near } : frameOn([...q, [c.x - 200, c.y], [c.x + 200, c.y - 260], ...(G.reach || []).map(at)], 70); } // on voit tout ce qui est à portée
+    const o = spot(), pts = [[o.x, o.y]]; if (!p.shot) return frameOn([...pts, ...foes], 120); // tout le monde est visible : il suffit de toucher sa cible
+    for (let i = 0; i < p.path.length; i += 4) pts.push(p.path[i]); if (p.at) pts.push([p.at.x, p.at.y]); pts.push(p.hit || p.path[p.path.length - 1]);
+    for (const q of pts) q[1] = Math.max(q[1], -160); return frameOn(pts, 120);
   }
   if (G.mode === 'resolve') {
     const pts = [...s.projs.map(p => [p.x, Math.max(p.y, -160)]), ...alive.filter(c => !c.ground).map(at), ...hot.map(at)]; return pts.length && s.t > .25 ? frameOn(pts, 190, V.near * .92) : frameOn(alive.map(at), 130);
@@ -182,11 +193,11 @@ function zoomAt(sx, sy, z) { const wx = V.x + sx / C.z, wy = V.y + sy / C.z; G.v
 function panBy(dx, dy) { G.view = 'free'; G.look = null; C.x -= dx / C.z; C.y -= dy / C.z; $('view').textContent = 'Recentrer'; }
 function buildSky() {
   bg.forEach(b => b.im.destroy()); clouds.forEach(c => c.destroy()); motes.forEach(m => m.im.destroy());
-  const m = L.hi ? .08 : .05, k = L.hi ? L.dpr : Math.min(L.dpr, 1.3), w = innerWidth * (1 + 2 * m), h = innerHeight * (1 + 2 * m), B = G.B;
-  let list = [Art.sky(w * k, h * k, B), Art.hills(w * k, h * k, B, 0, L.hi), Art.hills(w * k, h * k, B, 1, L.hi), Art.hills(w * k, h * k, B, 2, L.hi)];
-  if (!L.hi) { const o = list[0]; for (const q of list.slice(1)) o.x.drawImage(q, 0, 0); list = [o]; } // un seul calque sur téléphone
+  const m = L.rich ? .08 : .05, k = L.hi ? L.dpr : Math.min(L.dpr, L.rich ? 1.6 : 1.3), w = innerWidth * (1 + 2 * m), h = innerHeight * (1 + 2 * m), B = G.B;
+  let list = [Art.sky(w * k, h * k, B), Art.hills(w * k, h * k, B, 0, L.rich), Art.hills(w * k, h * k, B, 1, L.rich), Art.hills(w * k, h * k, B, 2, L.rich)];
+  if (!L.rich) { const o = list[0]; for (const q of list.slice(1)) o.x.drawImage(q, 0, 0); list = [o]; } // un seul calque sur téléphone
   bg = list.map((c, i) => { const n = 'bg' + i; if (S.textures.exists(n)) S.textures.remove(n); S.textures.addCanvas(n, c); return { im: S.add.image(0, 0, n).setOrigin(0).setDepth(i * 2), par: i * .3 + .1, m }; });
-  clouds = Array.from({ length: G.B.world === 'lune' ? 0 : L.hi ? 7 : 3 }, (_, i) => { const im = spr('cloud', 0, 0, 1).setAlpha(G.B.world === 'volcan' ? .45 : G.B.night ? .4 : G.B.sky[1] === '#f5786a' ? .5 : .92).setTint({ volcan: 0x6a4058, bonbons: 0xffd0ea }[G.B.world] || 0xffffff), k = rnd(.5, 1.1) * innerHeight / 760; return { im, k, u: rnd(), v: rnd(.05, .4), sp: (4 * k + i) / innerWidth, destroy() { im.destroy(); } }; });
+  clouds = Array.from({ length: G.B.world === 'lune' ? 0 : L.hi ? 7 : L.rich ? 5 : 3 }, (_, i) => { const im = spr('cloud', 0, 0, 1).setAlpha(G.B.world === 'volcan' ? .45 : G.B.night ? .4 : G.B.sky[1] === '#f5786a' ? .5 : .92).setTint({ volcan: 0x6a4058, bonbons: 0xffd0ea }[G.B.world] || 0xffffff), k = rnd(.5, 1.1) * innerHeight / 760; return { im, k, u: rnd(), v: rnd(.05, .4), sp: (4 * k + i) / innerWidth, destroy() { im.destroy(); } }; });
   const M = { neige: ['dot', .45, .9], feuille: ['leaf', .8, .9], pollen: ['glow', .22, .7], braise: ['glow', .2, 1], poussiere: ['glow', .14, .8], sucre: ['dot', .3, .9] }[B.mote];
   motes = Array.from({ length: L.amb }, (_, i) => { const im = spr(M[0], 0, 0, rnd() < .3 ? 33 : 9), s = rnd(.4, 1); im.setTint(B.mote === 'sucre' ? [0xff8fbe, 0x8fdcff, 0xffe27a, 0xffffff][i % 4] : hex(B.leaf)).setAlpha(M[2]); if (B.mote === 'braise') im.setBlendMode(1); return { im, s, k: M[1] * s, u: rnd(), v: rnd(), p: rnd(6) }; });
   placeSky();
@@ -198,8 +209,8 @@ function placeSky() {
 }
 function buildTerrain() {
   tiles.forEach(t => { t.im.destroy(); S.textures.remove(t.n); }); tufts.forEach(t => t.im.destroy());
-  const { W, H } = G.sim, want = V.near * L.dpr; TS = L.hi ? clamp(Math.ceil(want * 2) / 2, 1, 2) : want > 1.12 ? 1.25 : 1;
-  const master = Art.terrain(G.sim, G.B, TS, L.hi), n = T * TS; tiles = []; dirty.clear();
+  const { W, H } = G.sim, want = V.near * L.dpr; TS = L.hi ? clamp(Math.ceil(want * 2) / 2, 1, 2) : L.rich ? 1.5 : want > 1.12 ? 1.25 : 1;
+  const master = Art.terrain(G.sim, G.B, TS, L.rich), n = T * TS; tiles = []; dirty.clear();
   for (let j = 0; j * T < H; j++) for (let i = 0; i * T < W; i++) {
     let any = false; for (let y = j * T; y < Math.min(H, (j + 1) * T) && !any; y += 6) for (let x = i * T; x < Math.min(W, (i + 1) * T); x += 6) if (G.sim.mask[y * W + x]) { any = true; break; } if (!any) continue; // rien à dessiner ici
     const c = Art.cv(n + 2, n + 2, true), name = `t${i}-${j}`; c.x.drawImage(master, 1 - i * n, 1 - j * n);
@@ -207,7 +218,7 @@ function buildTerrain() {
     const tx = S.textures.addCanvas(name, c); tx.add('t', 0, 1, 1, n, n);
     tiles.push({ n: name, tx, x: c.x, i, j, im: S.add.image(i * T, j * T, name, 't').setOrigin(0).setScale(1 / TS).setDepth(10) });
   }
-  tufts = []; const r = P.rng(G.sim.seed), W0 = G.B.world, gap = (L.hi ? 17 : 44) * { potager: 1, banquise: 1.7, volcan: 1.7, lune: 2.4, bonbons: 2 }[W0];
+  tufts = []; const r = P.rng(G.sim.seed), W0 = G.B.world, gap = (L.hi ? 17 : L.rich ? 24 : 44) * { potager: 1, banquise: 1.7, volcan: 1.7, lune: 2.4, bonbons: 2 }[W0];
   for (const l of G.sim.lands) for (let k = 12; k < l.top.length - 12; k += gap * (.6 + r() * .8) | 0) {
     const x = l.x0 + k, y = l.top[k], im = spr(r() < .2 ? 'tuft1' : r() < .15 ? 'tuft2' : 'tuft0', x, y + 5, r() < .3 ? 23 : 11).setOrigin(.5, .95); if (!G.sim.solid(x, y + 3)) { im.destroy(); continue; } const s = (W0 === 'potager' ? .5 : .42) + r() * .4; im.setScale(s / K); tufts.push({ im, x, y, p: r() * 6 });
   }
@@ -226,14 +237,14 @@ function crumb(runs) { // efface une miette, contour compris
 function buildActors() {
   actors.forEach(a => { a.im.destroy(); a.sh.destroy(); a.wp.destroy(); a.ed.destroy(); if (a.nm) a.nm.destroy(); }); shots.forEach(o => o.destroy()); shots.clear(); boxes.forEach(o => { o.b.destroy(); o.c.destroy(); }); boxes.clear(); floats.forEach(f => f.im.destroy());
   actors = G.sim.chars.map(c => ({ c, sh: spr('shade', c.x, c.y, 19), im: spr('p' + c.id + 'idle', c.x, c.y, 21).setOrigin(.5, 114 / 178), wp: spr('tomate', c.x, c.y, 22).setVisible(false), ed: spr('p' + c.id + 'idle', 0, 0, 47).setOrigin(.5, 104 / 178).setVisible(false), sq: 0, sv: 0, hurt: 0, blink: rnd(1, 4), dir: c.x > G.sim.W / 2 ? -1 : 1, rot: 0, frame: '', p: rnd(6), nm: G.names && G.mode !== 'menu' && S.add.text(0, 0, G.names[c.id], { fontFamily: 'Nunito, sans-serif', fontStyle: '900', fontSize: '30px', color: '#ffffff', stroke: INK, strokeThickness: 8 }).setOrigin(.5, 1).setScale(.5).setDepth(25) }));
-  const deep = Array.from({ length: L.hi ? 26 : 12 }, (_, i) => ({ im: spr(['carotte', 'pea', 'pea', 'tomate', 'artichaut'][i % 5], 0, 0, 40.5).setTint(hex(G.B.soup)).setAlpha(.34), x: G.sim.W * (1.5 * (i + rnd()) / (L.hi ? 26 : 12) - .25), s: rnd(.5, 1.15), p: rnd(6), deep: rnd(48, 190) }));
-  floats = Array.from({ length: L.hi ? 18 : 8 }, () => { const im = spr(pick(['pea', 'pea', 'carotte', 'tomate']), 0, 0, 41); return { im, x: rnd(-200, G.sim.W + 200), s: rnd(.22, .42), p: rnd(6) }; }).concat(deep);
+  const deep = Array.from({ length: L.hi ? 26 : L.rich ? 18 : 12 }, (_, i) => ({ im: spr(['carotte', 'pea', 'pea', 'tomate', 'artichaut'][i % 5], 0, 0, 40.5).setTint(hex(G.B.soup)).setAlpha(.34), x: G.sim.W * (1.5 * (i + rnd()) / (L.hi ? 26 : L.rich ? 18 : 12) - .25), s: rnd(.5, 1.15), p: rnd(6), deep: rnd(48, 190) }));
+  floats = Array.from({ length: L.hi ? 18 : L.rich ? 12 : 8 }, () => { const im = spr(pick(['pea', 'pea', 'carotte', 'tomate']), 0, 0, 41); return { im, x: rnd(-200, G.sim.W + 200), s: rnd(.22, .42), p: rnd(6) }; }).concat(deep);
 }
 
 // ---------- particules ----------
 const live = [], free = [];
 function fx(n, x, y, o) {
-  if (live.length > (L.hi ? 900 : 170)) return;
+  if (live.length > (L.hi ? 900 : L.rich ? 380 : 170)) return;
   const im = free.pop() || S.add.image(0, 0, 'atl', n); im.setTexture('atl', n).setActive(true).setVisible(true).setPosition(x, y).setDepth(o.d || 30).setRotation(o.r || 0).setAlpha(o.a ?? 1);
   im.setTint(o.c === undefined ? 0xffffff : o.c).setBlendMode(o.add ? 1 : 0).setScale((o.s ?? 1) / K);
   live.push({ im, vx: 0, vy: 0, g: 0, s: 1, e: o.s ?? 1, l: .5, t: 0, a: 1, vr: 0, dr: 0, ...o });
@@ -248,8 +259,8 @@ function stepFx(dt) {
     if (p.d === 31 && m.y > V.soup + 4) p.t = p.l;
   }
 }
-const JUICE = { tomate: 0xff4a37, citrouille: 0xff9a2a, pois: 0xa6e84a, pepin: 0xff5d7a, carotte: 0xff8b2e, pasteque: 0xff5170, artichaut: 0x9be060 };
-const WORDS = { tomate: ['SPLOTCH !', 'PAF !'], citrouille: ['BADABOUM !', 'BOUM !'], carotte: ['KRAC !', 'BROUM !'], pasteque: ['SPLASH !'], artichaut: ['ZBOUM !'] };
+const JUICE = { tomate: 0xff4a37, citrouille: 0xff9a2a, pois: 0xa6e84a, pepin: 0xff5d7a, carotte: 0xff8b2e, pasteque: 0xff5170, artichaut: 0x9be060, asperge: 0xb7e86a, banane: 0xffdf4a, mais: 0xffd23c, popcorn: 0xfff0c0, noix: 0xe9d3b0, ail: 0xe3b8ff, haricot: 0xff6a5a, grain: 0xff6a5a };
+const WORDS = { tomate: ['SPLOTCH !', 'PAF !'], citrouille: ['BADABOUM !', 'BOUM !'], carotte: ['KRAC !', 'BROUM !'], pasteque: ['SPLASH !'], artichaut: ['ZBOUM !'], asperge: ['FCHHH… BAM !'], banane: ['BANG !'], noix: ['TCHOC !'], ail: ['SLUUURP !'] };
 const N = n => Math.max(1, Math.round(n * L.fx));
 function word(t, x, y, c, size = 34, life = .8) {
   const o = S.add.text(x, y, t, { fontFamily: '"Lilita One", sans-serif', fontSize: size * 2 + 'px', color: c, stroke: INK, strokeThickness: size * .36 }).setOrigin(.5).setDepth(46).setScale(.1 * V.big).setRotation(rnd(-.14, .14));
@@ -258,19 +269,21 @@ function word(t, x, y, c, size = 34, life = .8) {
 }
 function boom(e) {
   hot.push({ x: e.x, y: e.y, t: e.r > 45 ? 1.1 : .6 });
-  const { x, y, w } = e, r = w === 'artichaut' ? 95 : e.r, col = JUICE[w], big = r > 45;
+  const { x, y, w } = e, r = w === 'artichaut' ? 95 : w === 'ail' ? 70 : e.r, col = JUICE[w], big = r > 45;
   Snd.boom(w === 'artichaut' ? 130 : r); if (!calm) S.cameras.main.shake(120 + r * 2.4, Math.min(.016, r * .00012)); if (phone && big) try { navigator.vibrate && navigator.vibrate(r * .5); } catch (_) { /* sans vibreur */ }
   fx('glow', x, y, { s: r * .075, e: r * .02, l: .28, c: 0xfff0a0, add: true, d: 36 }); fx('dot', x, y, { s: r * .11, e: r * .15, l: .09, d: 35 }); fx('ring', x, y, { s: r * .004, e: r * .027, l: .34, a: .9, c: col, d: 34 });
   if (w === 'artichaut') for (let i = 1; i <= 6; i++) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { fx('puff', x + a * i * 30, y + b * i * 30, { t: -i * .018, s: .5, e: 1.3, l: .5, c: i % 2 ? 0xfff2a8 : col, vr: rnd(-2, 2), r: rnd(6), vx: a * 60, vy: b * 60, d: 33 }); if (L.hi) fx('glow', x + a * i * 30, y + b * i * 30, { t: -i * .018, s: 2, e: .6, l: .5, c: 0xffd060, add: true, d: 36 }); }
   for (let i = 0, n = N(r * .3 + 6); i < n; i++) { const a = rnd(6.283), q = rnd(.2, 1); fx('puff', x + Math.cos(a) * r * .3 * q, y + Math.sin(a) * r * .3 * q, { vx: Math.cos(a) * r * 4.2 * q, vy: Math.sin(a) * r * 4.2 * q - 30, dr: 5, s: r * .007, e: r * .019 * rnd(.6, 1), l: rnd(.4, .8), c: pick([0xffffff, 0xffe08a, col, col]), r: rnd(6), vr: rnd(-3, 3), d: 32 }); }
   for (let i = 0, n = N(r * .45 + 4); i < n; i++) { const a = -Math.PI / 2 + rnd(-1.4, 1.4), q = rnd(2, 6.5) * (r + 25); fx('clod', x, y, { vx: Math.cos(a) * q, vy: Math.sin(a) * q, g: 1150, s: rnd(.25, .8), e: .2, l: rnd(.7, 1.3), c: hex(pick([G.B.dirt, G.B.dirtHi, G.B.grass])), vr: rnd(-12, 12), d: 31 }); }
   for (let i = 0, n = N(r * .4 + 5); i < n; i++) { const a = rnd(6.283), q = rnd(2, 7) * (r + 15); fx('drop', x, y, { vx: Math.cos(a) * q, vy: Math.sin(a) * q - 90, g: 900, s: rnd(.25, .75), e: .1, l: rnd(.5, 1), c: col, d: 31 }); }
-  if (L.hi) {
+  if (L.rich) {
     for (let i = 0, n = N(r * .5); i < n; i++) { const a = rnd(6.283), q = rnd(1, 9) * r; fx('glow', x, y, { vx: Math.cos(a) * q, vy: Math.sin(a) * q, dr: 3, g: -60, s: rnd(.12, .34), e: .02, l: rnd(.5, 1.5), c: pick([0xffc040, 0xff7a30, 0xfff2b0]), add: true, d: 37 }); } // braises
     for (let i = 0, n = N(r * .12); i < n; i++) fx('glow', x + rnd(-r, r) * .5, y + rnd(-r, r) * .3, { t: -rnd(.3), vy: rnd(-70, -25), vx: rnd(-20, 20), s: r * .03, e: r * .06, l: rnd(1.2, 2.4), a: .42, c: 0x5b4a62, d: 32 }); // fumée
     fx('glow', x, y, { s: r * .16, e: r * .12, l: .7, a: .5, c: 0xffa040, add: true, d: 36 });
   }
-  if (big || L.hi) { const o = waves.reduce((a, b) => b.f < a.f ? b : a); Object.assign(o, { x, y, r: 6, f: clamp(r * .13, 2, 13), v: 520 + r * 2 }); }
+  if (big || L.post) { const o = waves.reduce((a, b) => b.f < a.f ? b : a); Object.assign(o, { x, y, r: 6, f: clamp(r * .13, 2, 13), v: 520 + r * 2 }); }
+  if (w === 'ail') for (let i = 0, n = N(54); i < n; i++) { const a = rnd(6.283), q = rnd(110, 210); fx(i % 3 ? 'drop' : 'puff', x + Math.cos(a) * q, y + Math.sin(a) * q, { vx: -Math.cos(a) * q * 2.4, vy: -Math.sin(a) * q * 2.4, s: rnd(.4, .9), e: .1, l: .42, c: pick([0xffffff, 0xe3b8ff, 0xc28be8]), d: 35 }); } // tout est aspiré
+  if (w === 'noix') for (let i = 0; i < 3; i++) fx('ring', x, y, { t: -i * .07, s: .1, e: 2.6 - i * .4, l: .45, a: .9, c: 0xffffff, d: 35 });
   if (big && WORDS[w]) word(pick(WORDS[w]), x, y - r - 26, w === 'artichaut' ? '#d9ff8a' : '#ffe25a', 26 + r * .16);
 }
 function splash(x, y, big) {
@@ -288,19 +301,21 @@ function handle(e) {
     case 'carveRect': { const q = m => { const p = new Path2D(); p.roundRect(e.x0 - m, e.y0 - m, e.x1 - e.x0 + 2 * m, e.y1 - e.y0 + 2 * m, 4 + m); return p; }; crater(e.x0, e.y0, e.x1, e.y1, q(0), q); break; }
     case 'crumb': G.holes.push([e.runs]); crumb(e.runs); fx('clod', e.runs[0][0], e.runs[0][1], { vy: -60, g: 900, s: .5, l: .7, c: hex(G.B.dirt), vr: 6, d: 31 }); break;
     case 'boom': boom(e); break;
-    case 'jump': Snd.jump(); a.sv = -7; for (let i = 0; i < N(8); i++) fx('puff', e.x + rnd(-12, 12), e.y + R, { vx: rnd(-90, 90), vy: rnd(-30, 0), dr: 4, s: .2, e: .5, l: .4, a: .8, d: 20 }); break;
+    case 'jump': if (!e.ok) { word('Raté !', e.x, e.y - 50, '#ffffff', 24); break; }
+      if (e.m === 'grappin') { Snd.rope(); a.sv = -4; break; } if (e.m === 'ressort') { Snd.spring(); word('BOING !', e.x, e.y - 60, '#9fe0ff', 28); fx('ressort', e.x, e.y + R, { s: .5, e: .9, vy: 60, g: 500, vr: 5, l: .8, d: 22 }); } else Snd.jump(); a.sv = -7; for (let i = 0; i < N(8); i++) fx('puff', e.x + rnd(-12, 12), e.y + R, { vx: rnd(-90, 90), vy: rnd(-30, 0), dr: 4, s: .2, e: .5, l: .4, a: .8, d: 20 }); break;
     case 'land': a.sv = clamp(e.v / 55, 2, 9); if (e.v > 260) { Snd.land(); for (let i = 0; i < N(8); i++) fx('puff', e.x, e.y, { vx: rnd(-130, 130), vy: rnd(-40, 0), dr: 5, s: .15, e: .45, l: .35, a: .8, d: 20 }); } break;
     case 'shoot': { Snd.shoot(); a.sv = 5; a.dir = e.v.x < 0 ? -1 : 1; const q = Math.atan2(e.v.y, e.v.x); for (let i = 0; i < N(9); i++) fx('puff', e.x + Math.cos(q) * 34, e.y + Math.sin(q) * 34, { vx: Math.cos(q + rnd(-.6, .6)) * rnd(60, 240), vy: Math.sin(q + rnd(-.6, .6)) * rnd(60, 240), dr: 5, s: .15, e: .5, l: .35, d: 24 }); break; }
+    case 'pop': Snd.pop(); word('POP !', e.x, e.y - 30, '#ffe25a', 30); for (let i = 0; i < N(22); i++) { const q = rnd(6.283), z = rnd(60, 320); fx('puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .2, e: .6, l: .5, c: pick([0xffffff, 0xffe9a0]), d: 33 }); } break;
     case 'bounce': case 'thud': Snd.bounce(); break;
     case 'bump': Snd.bounce(); word('Pousse-toi !', e.x, e.y - 50, '#ffffff', 20, .5); break;
     case 'clash': word('Collision !', e.x, e.y - 60, '#ffffff', 24); break;
     case 'dig': Snd.noise(.45, 500, .3, 300); break;
     case 'splash': splash(e.x, e.y, e.big); if (e.id !== undefined) word('Chaud !', e.x, e.y - 90, '#ffd05a', 28); break;
     case 'hurt': a.hurt = .8; Snd.ouch(); word('-' + e.n, e.x, e.y - 48, '#ff6b5e', 20 + Math.min(18, e.n * .4)); if (e.n > 25 && rnd() < .4) word(pick(ouch), e.x, e.y + 44, '#ffffff', 19); hud(); break;
-    case 'die': { G.slow = .55; hud(); const d = G.sim.chars[e.id], v = d.veg; say(e.how === 'soup' ? `${called(d)} finit dans la soupe !` : `${called(d)} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
+    case 'die': { if (e.how !== 'soup') G.slow = .45; hud(); const d = G.sim.chars[e.id], v = d.veg; say(e.how === 'soup' ? `${called(d)} finit dans la soupe !` : `${called(d)} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
     case 'beat': say(e.n === 1 ? '1er temps' : '2e temps', 750); break;
     case 'warn': say('Attention, la soupe va monter !', 1400); break;
-    case 'pick': Snd.pick(); word(e.kind === 'soin' ? '+35 PV' : '+1 ' + WEAPONS[e.kind].name, e.x, e.y - 40, '#b9ff6b', 24); fx('glow', e.x, e.y, { s: 2, e: .3, l: .4, c: 0xb9ff6b, add: true, d: 36 }); hud(); break;
+    case 'pick': Snd.pick(); word(e.kind === 'soin' ? '+35 PV' : '+1 ' + (WEAPONS[e.kind] || MOVES[e.kind]).name, e.x, e.y - 40, '#b9ff6b', 24); fx('glow', e.x, e.y, { s: 2, e: .3, l: .4, c: 0xb9ff6b, add: true, d: 36 }); hud(); break;
     case 'rise': say('La soupe monte !', 1200); break;
   }
 }
@@ -308,11 +323,16 @@ function handle(e) {
 // ---------- image par image ----------
 const wave = (x, k) => Math.sin(x * .021 + V.t * 1.7 + k) * 4 + Math.sin(x * .047 - V.t * 2.3 + k * 2) * 2.2;
 function drawSoup() {
-  const g = gSoup, B = G.B, s = V.w / (L.hi ? 170 : 48), x0 = V.x - 20, x1 = V.x + V.w + 20, bot = V.y + V.h + 30; g.clear();
+  const g = gSoup, B = G.B, s = V.w / (L.hi ? 170 : L.rich ? 84 : 48), x0 = V.x - 20, x1 = V.x + V.w + 20, bot = V.y + V.h + 30; g.clear();
   for (const [dy, col, al, k] of [[-9, B.soupLo, 1, 2], [0, B.soup, 1, 0]]) { g.fillStyle(hex(col), al); g.beginPath(); g.moveTo(x0, bot); for (let x = x0; x <= x1; x += s) g.lineTo(x, V.soup + dy + wave(x, k)); g.lineTo(x1, bot); g.closePath(); g.fillPath(); }
   const a = hex(B.soup), b = hex(B.soupLo), y = V.soup + 14; g.fillGradientStyle(a, a, b, b, 1); g.fillRect(x0, y, x1 - x0, 150); g.fillStyle(b, 1); g.fillRect(x0, y + 149, x1 - x0, Math.max(1, bot - y - 149));
   for (const [dy, w, col, al, k] of [[0, 5, B.soupHi, 1, 0], [15, 3, B.soupHi, .45, 1.2]]) { g.lineStyle(w, hex(col), al); g.beginPath(); for (let x = x0; x <= x1; x += s) { const q = V.soup + dy + wave(x, k); x === x0 ? g.moveTo(x, q) : g.lineTo(x, q); } g.strokePath(); }
   for (const f of floats) { f.im.setPosition(f.x, V.soup + (f.deep || 5 + wave(f.x, 0)) + (f.deep ? 4 : 1) * Math.sin(V.t * 1.3 + f.p) * 2).setRotation(Math.sin(V.t + f.p) * .35).setScale(f.s / K); }
+}
+/** Corde du grappin, de la main jusqu'à l'accroche. t = part déjà déroulée. */
+function rope(g, x, y, h, t = 1) {
+  const x1 = x + (h.x - x) * t, y1 = y + (h.y - y) * t; g.lineStyle(7, hex(INK), 1).lineBetween(x, y, x1, y1); g.lineStyle(3.5, 0xe2ac62, 1).lineBetween(x, y, x1, y1);
+  g.fillStyle(hex(INK), 1).fillCircle(x1, y1, 9); g.fillStyle(0xc3cede, 1).fillCircle(x1, y1, 5.5);
 }
 const mix = (o, k) => o['p' + k] === undefined ? o[k] : o['p' + k] + (o[k] - o['p' + k]) * G.al;
 function drawActors(dt) {
@@ -326,6 +346,7 @@ function drawActors(dt) {
     const br = Math.sin(V.t * 3 + a.p) * .018, hop = won || G.mode === 'menu' ? Math.abs(Math.sin(V.t * (won ? 6 : 2.2) + a.p)) * (won ? 26 : 5) : 0, z = .56 * b / K;
     a.rot += ((air ? clamp(c.vx * .0011, -.6, .6) : 0) - a.rot) * Math.min(1, dt * 12);
     a.im.setPosition(x, foot - 31 * b - hop + a.sq * 14 * b).setScale(z * (1 + a.sq * .8 - br), z * (1 - a.sq + br)).setRotation(a.rot + (c.dying ? Math.sin(V.t * 50) * .12 : 0)).setFlipX(a.dir < 0);
+    if (c.hook && c.hook.x !== undefined) { rope(gBar, x, y - 8, c.hook, Math.min(1, c.hook.t / .12)); if (Math.abs(c.hook.x - x) > 8) a.dir = c.hook.x < x ? -1 : 1; }
     if (a.nm) a.nm.setPosition(x, foot - 86 * b).setScale(.5 * b); a.sh.visible = !air; if (!air) a.sh.setPosition(x, y + R - 1).setScale(.8 * b / K);
     if (G.mode !== 'menu' && G.mode !== 'over') { const w = 46 * b, yy = foot - 84 * b; gBar.fillStyle(hex(INK), 1).fillRoundedRect(x - w / 2 - 3 * b, yy - 3 * b, w + 6 * b, 13 * b, 5 * b); if (c.hp > 0) gBar.fillStyle(hex(c.veg.col), 1).fillRoundedRect(x - w / 2, yy, Math.max(7 * b, w * c.hp / 100), 7 * b, 3 * b); }
     if (G.mode === 'plan' && G.cur === c.id && !G.plan.jump) { const q = foot - (a.nm ? 120 : 102) * b + Math.sin(V.t * 6) * 4; gBar.fillStyle(hex(INK), 1).fillTriangle(x - 15, q - 17, x + 15, q - 17, x, q + 6); gBar.fillStyle(0xffffff, 1).fillTriangle(x - 9, q - 13, x + 9, q - 13, x, q + 1); }
@@ -335,13 +356,13 @@ function drawShots() {
   const sim = G.sim, seen = new Set(sim.projs);
   shots.forEach((im, p) => { if (!seen.has(p)) { im.destroy(); shots.delete(p); } });
   for (const p of sim.projs) {
-    let im = shots.get(p); const w = p.w === 'pois' ? 'pea' : p.w; if (!im) { im = spr(w, p.x, p.y, 26); im.setScale((w === 'pea' ? .26 : w === 'pepin' ? .32 : .56) / K); shots.set(p, im); p.tr = []; }
-    const x = mix(p, 'x'), y = mix(p, 'y'); im.setScale((w === 'pea' ? .26 : w === 'pepin' ? .32 : .56) * V.big / K).setPosition(x, y).setRotation(p.w === 'carotte' ? Math.atan2(p.vy, p.vx) : p.stuck ? 0 : V.t * (p.vx < 0 ? -9 : 9));
+    let im = shots.get(p); const w = p.w === 'pois' ? 'pea' : p.w, zs = { pea: .26, pepin: .32, popcorn: .36, grain: .34 }[w] || .56; if (!im) { im = spr(w, p.x, p.y, 26); im.setScale(zs / K); shots.set(p, im); p.tr = []; }
+    const x = mix(p, 'x'), y = mix(p, 'y'); im.setScale(zs * V.big / K).setPosition(x, y).setRotation(p.w === 'carotte' || p.w === 'asperge' ? Math.atan2(p.vy, p.vx) : p.stuck ? 0 : V.t * (p.vx < 0 ? -9 : 9));
     if (WEAPONS[p.w].fuse && WEAPONS[p.w].fuse - p.age < .7) im.setScale((.56 + Math.sin(V.t * 34) * .09) * V.big / K);
     p.tr.push(x, y); if (p.tr.length > 26) p.tr.splice(0, 2);
     const col = hex(sim.chars[p.owner].veg.col), n = p.tr.length / 2, k = (p.r > 6 ? 1 : .55) * V.big; // traînée à la couleur du tireur
     for (let i = 1; i < n; i++) { gBar.lineStyle(12 * k * i / n + 1, col, .75 * i / n); gBar.lineBetween(p.tr[i * 2 - 2], p.tr[i * 2 - 1], p.tr[i * 2], p.tr[i * 2 + 1]); }
-    if (rnd() < (L.hi ? .8 : .16)) fx('puff', x, y, { s: .22 * k, e: .5 * k, l: .5, a: .55, vr: 2, r: rnd(6), d: 24 }); if (L.hi) fx('glow', x, y, { s: .9 * k, e: .1, l: .25, c: col, add: true, a: .5, d: 25 });
+    if (rnd() < (L.hi ? .8 : L.rich ? .45 : .16)) fx('puff', x, y, { s: .22 * k, e: .5 * k, l: .5, a: .55, vr: 2, r: rnd(6), d: 24 }); if (L.rich) fx('glow', x, y, { s: .9 * k, e: .1, l: .25, c: col, add: true, a: .5, d: 25 });
   }
   const now = new Set(sim.crates); boxes.forEach((o, k) => { if (!now.has(k)) { o.b.destroy(); o.c.destroy(); boxes.delete(k); } });
   for (const k of sim.crates) { let o = boxes.get(k); if (!o) boxes.set(k, o = { c: spr('chute', 0, 0, 17), b: spr('box', 0, 0, 18) }); const y = mix(k, 'y'); o.b.setPosition(k.x, y + 18 - 18 * V.big).setScale(.56 * V.big / K); o.c.setPosition(k.x, y + 18 - 52 * V.big).setScale(.85 * V.big / K).setVisible(!k.ground); }
@@ -358,7 +379,7 @@ function drawSoon() {
 }
 /** Loupe : une seconde caméra, active seulement pendant que le doigt vise. */
 function drawLens() {
-  const p = G.plan, t = G.mode === 'plan' && !G.paused && G.drag && G.drag.on && (G.step === 1 ? p.jump && [p.land.x, p.land.y] : p.path && p.path.length && (p.hit || p.path[p.path.length - 1]));
+  const p = G.plan, t = G.mode === 'plan' && !G.paused && G.drag && G.drag.on && G.drag.touch && (G.step === 1 ? p.jump && [p.land.x, p.land.y] : p.path && p.path.length && (G.drag.kind === 'cible' ? [p.at.x, p.at.y] : p.hit || p.path[p.path.length - 1]));
   lens.setVisible(!!t); const el = $('lens'); if (el.hidden === !!t) el.hidden = !t; if (!t) return;
   const s = innerHeight < 480 ? 96 : 124, top = $('hud').offsetHeight + 34, low = innerHeight - $('panel').offsetHeight - s - 8, me = spot();
   // le coin qui ne cache ni la cible, ni le tireur, ni les autres ; on n'en change que s'il devient gênant
@@ -383,14 +404,15 @@ function drawAim() {
   const p = G.plan, c = G.sim.chars[G.cur], col = hex(c.veg.col), a = actors[G.cur];
   if (G.step === 1 && G.reach) { // là où l'on peut sauter
     const b = .85 + Math.sin(V.t * 5) * .15, low = G.sim.nextSoup - R;
-    for (const q of G.reach) { gAim.fillStyle(hex(INK), .9).fillCircle(q.x, q.y + R - 2, 7.5); gAim.fillStyle(q.y > low ? 0xff4b45 : 0xffffff, b).fillCircle(q.x, q.y + R - 2, 5); }
+    if (G.dotsOf !== G.reach || G.dotsN !== G.reach.length) { G.dotsOf = G.reach; G.dotsN = G.reach.length; G.dots = []; for (const q of G.reach) if (G.dots.every(o => Math.abs(o.x - q.x) + Math.abs(o.y - q.y) > 24)) G.dots.push(q); }
+    for (const q of G.dots) { gAim.fillStyle(hex(INK), .9).fillCircle(q.x, q.y + R - 2, 7.5); gAim.fillStyle(q.y > low ? 0xff4b45 : 0xffffff, b).fillCircle(q.x, q.y + R - 2, 5); }
   }
   coach(c);
   const dot = (x, y, r, k, al = 1) => { r *= Math.min(1.7, V.big); gAim.fillStyle(hex(INK), al).fillCircle(x, y, r + 2.6); gAim.fillStyle(k, al).fillCircle(x, y, r); };
-  if (p.jump) { const l = p.land; for (let i = 1 + (V.t * 5 % 2 | 0); i < l.pts.length; i += 2) dot(l.pts[i][0], l.pts[i][1], 2.6, 0xffffff); ghost.setVisible(true).setFrame('p' + c.id + (l.soup ? 'hurt' : 'air')).setPosition(l.x, Math.min(l.y, V.soup) + R - 31 * V.big).setScale(.56 * V.big / K).setAlpha(.62 + Math.sin(V.t * 6) * .12).setFlipX(a.dir < 0).setTint(l.soup ? 0xff6a5a : 0xffffff); }
+  if (p.jump) { const l = p.land; if (p.m === 'grappin' && l.hook) rope(gAim, c.x, c.y - 8, l.hook); for (let i = 1 + (V.t * 5 % 2 | 0); i < l.pts.length; i += 2) dot(l.pts[i][0], l.pts[i][1], 2.6, 0xffffff); ghost.setVisible(true).setFrame('p' + c.id + (l.soup ? 'hurt' : 'air')).setPosition(l.x, Math.min(l.y, V.soup) + R - 31 * V.big).setScale(.56 * V.big / K).setAlpha(.62 + Math.sin(V.t * 6) * .12).setFlipX(a.dir < 0).setTint(l.soup ? 0xff6a5a : 0xffffff); }
   tags(p, c, col); if (p.shot) {
     const pts = p.path; for (let i = 0; i < pts.length; i++) dot(pts[i][0], pts[i][1], 5 - i * 3 / pts.length, col, 1 - i / pts.length * .55);
-    if (p.hit) { gAim.lineStyle(7, hex(INK), 1).strokeCircle(p.hit[0], p.hit[1], 13); gAim.lineStyle(3.5, 0xffffff, 1).strokeCircle(p.hit[0], p.hit[1], 13); }
+    if (p.at) reticle(p, col); else if (p.hit) { gAim.lineStyle(7, hex(INK), 1).strokeCircle(p.hit[0], p.hit[1], 13); gAim.lineStyle(3.5, 0xffffff, 1).strokeCircle(p.hit[0], p.hit[1], 13); }
     const o = spot(), q = Math.atan2(p.shot.y, p.shot.x); a.wp.setVisible(true).setFrame(p.w).setPosition(o.x + Math.cos(q) * 30 * V.big, o.y - 4 + Math.sin(q) * 30 * V.big).setScale(.5 * V.big / K).setRotation(p.w === 'carotte' ? q : 0); a.dir = p.shot.x < 0 ? -1 : 1;
   }
   const s = G.step === 2 && G.knob; if (s && (p.shot || G.drag)) {
@@ -399,6 +421,13 @@ function drawAim() {
     if (!on) gAim.lineStyle(3 * z, 0xffffff, .5 + .4 * Math.sin(V.t * 5)).strokeCircle(x1, y1, (24 + Math.sin(V.t * 5) * 3) * z);
     gAim.fillStyle(hex(INK), .9).fillCircle(x1, y1, 19 * z); gAim.fillStyle(0xffffff, 1).fillCircle(x1, y1, 16 * z); gAim.fillStyle(col, 1).fillCircle(x1, y1, 12 * z * (.35 + .65 * k));
   }
+}
+/** Le viseur, posé sur la cible. Il rougit quand le tir ne peut pas l'atteindre. */
+function reticle(p, col) {
+  const { x, y } = p.at, z = 1 / V.z, bad = p.miss > 46, r = (17 + Math.sin(V.t * 6) * 1.5) * z, k = bad ? 0xff4b45 : 0xffffff;
+  for (const [w, c] of [[7, hex(INK)], [3.5, k]]) { gAim.lineStyle(w * z, c, 1).strokeCircle(x, y, r); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) gAim.lineBetween(x + a * r * .62, y + b * r * .62, x + a * r * 1.5, y + b * r * 1.5); }
+  gAim.fillStyle(k, 1).fillCircle(x, y, 2.6 * z);
+  if (p.hit && Math.hypot(p.hit[0] - x, p.hit[1] - y) > 40) { gAim.lineStyle(6 * z, hex(INK), 1); const [a, b] = p.hit, q = 8 * z; for (const [w, c] of [[7, hex(INK)], [3.5, col]]) { gAim.lineStyle(w * z, c, 1); gAim.lineBetween(a - q, b - q, a + q, b + q); gAim.lineBetween(a - q, b + q, a + q, b - q); } } // là où il éclatera vraiment
 }
 /** Pastilles 1 et 2 posées sur le saut et sur le tir. */
 function tags(p, c, col) {
@@ -413,6 +442,9 @@ function coach(c) {
   if (G.step === 1) {
     if (!G.demo || G.demoR !== G.reach) { G.demoR = G.reach; G.demo = [...G.reach].filter(q => q.y < G.sim.nextSoup - 40).sort((a, b) => Math.abs(Math.hypot(a.x - c.x, a.y - c.y) - 150) - Math.abs(Math.hypot(b.x - c.x, b.y - c.y) - 150))[0] || G.reach[0]; }
     const q = G.demo, tap = u > .65 ? (u - .65) / .35 : 0; if (tap) gAim.lineStyle(4 * z, 0xffffff, 1 - tap).strokeCircle(q.x, q.y + R, (10 + tap * 34) * z); hand.setPosition(c.x + (q.x - c.x) * k + 8 * z, c.y + (q.y + R - c.y) * k + 26 * z).setAlpha(u > .92 ? (1 - u) / .08 : 1);
+  } else if (set.aim === 'cible') {
+    const f = G.sim.chars.filter(q => q.alive && q !== c).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0], tap = u > .65 ? (u - .65) / .35 : 0; if (!f) return; const x0 = V.x + V.w * .5, y0 = V.y + V.h * .6;
+    if (tap) gAim.lineStyle(4 * z, 0xffffff, 1 - tap).strokeCircle(f.x, f.y, (10 + tap * 34) * z); hand.setPosition(x0 + (f.x - x0) * k + 8 * z, y0 + (f.y - y0) * k + 26 * z).setAlpha(u > .92 ? (1 - u) / .08 : 1);
   } else { const x0 = V.x + innerWidth * .55 * z, y0 = V.y + innerHeight * .42 * z, x1 = x0 - 74 * z * k, y1 = y0 + 62 * z * k; gAim.lineStyle(5 * z, 0xffffff, .9).lineBetween(x0, y0, x1, y1); gAim.fillStyle(hex(INK), .6).fillCircle(x0, y0, 7 * z); hand.setPosition(x1 + 8 * z, y1 + 26 * z).setAlpha(1); }
   hand.setScale(.72 * z / K);
 }
@@ -421,7 +453,7 @@ function meter(d) {
   if (d > 250 || document.hidden) return; fpsM.n++; fpsM.t += d; if (fpsM.t < 1000) return;
   const f = fpsM.n / fpsM.t * 1000; fpsM.n = fpsM.t = 0; fpsM.last = f; if (+set.fps) $('fps').textContent = G.mode === 'menu' ? '' : `${Math.round(f)} FPS · ${L.hi ? 'PC' : 'mobile'}${Q.cut ? ' -' + Q.cut : ''}`;
   fpsM.bad = f < 52 ? fpsM.bad + 1 : 0; // on réagit dès 52 pour ne pas passer sous 45
-  if (fpsM.bad >= 2 && Q.cut < 3 && !window.__fixe) { fpsM.bad = -2; Q.cut++; const amb = L.amb; L = look(); applyPost(); layout(false); if (L.amb < amb) motes.splice(L.amb).forEach(m => m.im.destroy()); }
+  if (fpsM.bad >= 2 && Q.cut < 4 && !window.__fixe) { fpsM.bad = -2; Q.cut++; set.cut = Q.cut; save(); const amb = L.amb; L = look(); applyPost(); layout(false); if (L.amb < amb) motes.splice(L.amb).forEach(m => m.im.destroy()); }
 }
 function applyPost() { const c = S.cameras.main; c.resetPostPipeline(); if (L.post && S.game.renderer.type === Phaser.WEBGL) c.setPostPipeline('Patatrac'); }
 
@@ -430,7 +462,7 @@ function frame(time, delta) {
   const dt = Math.min(delta / 1000, .1); V.t += dt; const sim = G.sim; moveCam(dt);
   if (!G.paused) flow(dt);
   if (G.mode === 'resolve' && !G.paused) {
-    if (G.slow > 0) G.slow -= dt; G.acc += dt * (G.slow > 0 ? .4 : 1) * G.speed;
+    const up = sim.chars.filter(c => c.alive && !c.ground), bath = up.length && !sim.projs.length && up.every(c => c.burns); if (G.slow > 0) G.slow -= dt; G.acc += dt * (G.slow > 0 ? .4 : bath ? 1.8 : 1) * G.speed;
     for (let n = 0; G.acc >= DT && n < 9 && G.mode === 'resolve'; n++) {
       G.acc -= DT; for (const o of sim.chars) { o.px = o.x; o.py = o.y; } for (const o of sim.projs) { o.px = o.x; o.py = o.y; } for (const o of sim.crates) o.py = o.y;
       sim.step(); const ev = sim.events; sim.events = []; ev.forEach(handle);
@@ -445,14 +477,14 @@ function frame(time, delta) {
   for (const c of clouds) { c.u += c.sp * dt; if (c.u > 1.2) c.u = -.2; c.im.setPosition(V.x + (c.u - V.sh * .03) * V.w, V.y + c.v * V.h).setScale(c.k / V.z / K); }
   V.mx += (V.mt || 0) * dt * 3 - V.mx * dt * 3; placeSky(); const vis = (x, y, m) => x > V.x - m && x < V.x + V.w + m && y > V.y - m && y < V.y + V.h + m;
   for (const t of tiles) t.im.visible = t.im.x < V.x + V.w && t.im.x + T > V.x && t.im.y < V.y + V.h && t.im.y + T > V.y; // seul ce qui est à l'écran est dessiné
-  const sway = L.hi && G.B.world === 'potager'; for (const t of tufts) { const on = t.im.visible = vis(t.x, t.y, 40); if (on && sway) t.im.rotation = Math.sin(V.t * 1.6 + t.x * .02 + t.p * .3) * .13; }
+  const sway = L.rich && G.B.world === 'potager'; for (const t of tufts) { const on = t.im.visible = vis(t.x, t.y, 40); if (on && sway) t.im.rotation = Math.sin(V.t * 1.6 + t.x * .02 + t.p * .3) * .13; }
   const mt = G.B.mote; for (const m of motes) {
     const i = m.im, w = Math.sin(V.t * (mt === 'braise' ? 1.4 : .6) + m.p), px = dt / innerWidth, py = dt / innerHeight;
     if (mt === 'neige' || mt === 'feuille' || mt === 'sucre') { m.u += (w * 18 - (mt === 'sucre' ? 0 : 11)) * px; m.v += (mt === 'neige' ? 36 : mt === 'sucre' ? 17 : 27) * m.s * py; if (mt === 'feuille') i.rotation += dt * (1 + m.s); }
     else { m.u += w * (mt === 'braise' ? 20 : 7) * px; m.v -= (mt === 'braise' ? 46 : mt === 'poussiere' ? 3 : 7) * m.s * py; i.alpha = .4 + .4 * Math.sin(V.t * (mt === 'braise' ? 5 : 2) + m.p); }
     m.u -= Math.floor(m.u); m.v -= Math.floor(m.v); const y = V.y + m.v * V.h; i.setPosition(V.x + m.u * V.w, y).setScale(m.k / V.z * .8 / K); i.visible = y < V.soup;
   }
-  if (rnd() < dt * (L.hi ? 9 : 2)) { const x = V.x + rnd(V.w); if (rnd() < .5) fx('glow', x, V.soup - 4, { vy: rnd(-52, -20), vx: rnd(-9, 9), s: .8, e: L.hi ? 3.4 : 2, l: rnd(1.3, 2.8), a: .38, d: 39 }); else fx('ring', x, V.soup + rnd(6, 40), { s: .02, e: .13, l: .7, c: hex(G.B.soupHi), d: 41 }); }
+  if (rnd() < dt * (L.hi ? 9 : L.rich ? 5 : 2)) { const x = V.x + rnd(V.w); if (rnd() < .5) fx('glow', x, V.soup - 4, { vy: rnd(-52, -20), vx: rnd(-9, 9), s: .8, e: L.hi ? 3.4 : 2, l: rnd(1.3, 2.8), a: .38, d: 39 }); else fx('ring', x, V.soup + rnd(6, 40), { s: .02, e: .13, l: .7, c: hex(G.B.soupHi), d: 41 }); }
   if (G.mode === 'over' && rnd() < dt * 40 * L.fx) fx('leaf', V.x + rnd(V.w), V.y, { vx: rnd(-40, 40), vy: rnd(90, 190), s: rnd(.6, 1.2), e: .8, l: 3.5, c: pick([0xffc12e, 0xff4f86, 0x39c46a, 0xa45cf0, 0xffffff]), vr: rnd(-7, 7), d: 45 });
 }
 
@@ -493,15 +525,19 @@ function next() {
 }
 function plan() {
   show('pass', false); const c = G.sim.chars[G.cur]; let w = G.lastW[G.cur] || 'tomate'; if (!(c.ammo[w] > 0)) w = 'tomate';
-  G.plan = { first: G.lastF[G.cur] || 'jump', jump: null, shot: null, w }; G.mode = 'plan'; G.drag = G.knob = G.reach = null; G.rg = G.sim.reaching(c.x, c.y); G.left = G.full = G.net ? Net.limit() : G.sim.round === 0 || !+set.time ? Infinity : +set.time; $('panel').classList.remove('down'); arms(c); step(G.plan.first === 'jump' ? 1 : 2); hud(); if (G.sim.round) say(`Manche ${G.sim.round + 1}`, 900);
+  G.plan = { first: G.lastF[G.cur] || 'jump', m: 'saut', jump: null, shot: null, w, at: null, high: false }; G.mode = 'plan'; G.drag = G.knob = null; G.gens = {}; travel('saut'); G.left = G.full = G.net ? Net.limit() : G.sim.round === 0 || !+set.time ? Infinity : +set.time; $('panel').classList.remove('down'); step(G.plan.first === 'jump' ? 1 : 2); hud(); if (G.sim.round) say(`Manche ${G.sim.round + 1}`, 900);
 }
-function commit() { if (G.mode !== 'plan') return; const p = G.plan; G.plans[G.cur] = { first: p.first, jump: p.jump, shot: p.shot, w: p.w }; G.lastF[G.cur] = p.first; G.lastW[G.cur] = p.w; G.drag = null; if (set.tut < 2 && p.shot) { set.tut++; save(); } G.mode = 'wait'; next(); }
+function commit() { if (G.mode !== 'plan') return; const p = G.plan; G.plans[G.cur] = { first: p.first, m: p.m, jump: p.jump, shot: p.shot, w: p.w }; G.lastF[G.cur] = p.first; G.lastW[G.cur] = p.w; G.drag = null; if (set.tut < 2 && p.shot) { set.tut++; save(); } G.mode = 'wait'; next(); }
 /** En ligne : tous les plans sont connus, on lance la manche. */
 function fireNow() { if (G.mode === 'plan') { G.drag = null; $('panel').classList.add('down'); } G.mode = 'ready'; G.gen = null; G.think = []; G.wait = .25; }
 function flow(dt) {
   if (G.net && (G.mode === 'await' || G.mode === 'plan')) Net.tick();
   if (G.mode === 'plan') { G.left -= dt; if (G.left <= 0) { say('Temps écoulé !', 700); commit(); } }
-  if (G.rg && G.mode === 'plan') { const end = performance.now() + 4; let q; do q = G.rg.next(); while (!q.done && performance.now() < end); if (q.done) { G.reach = q.value; G.rg = null; } return; }
+  const rg = G.mode === 'plan' && G.gens[G.plan.m];
+  if (rg && !rg.done) { // les endroits atteignables, du plus proche au plus lointain
+    const end = performance.now() + 5; let q; do q = rg.it.next(); while (!q.done && performance.now() < end); if (q.value) G.reach = rg.out = q.value;
+    if (q.done) { rg.done = true; const p = G.plan; if (p.jt && p.jump) { goTo(p.jt.x, p.jt.y); beats(); } else if (G.step === 1) hint(); } return;
+  }
   if (G.think && (G.gen || G.think.length) && (G.mode === 'plan' || G.mode === 'pass' || G.mode === 'ready' || G.mode === 'await')) { // les bots réfléchissent par tranches de quelques ms, pour ne pas faire saccader l'image
     const end = performance.now() + (G.mode === 'ready' || G.mode === 'await' ? 9 : L.hi ? 5 : 3);
     do { if (!G.gen) { if (!G.think.length) break; G.genI = G.think.shift(); G.gen = G.sim.thinking(G.genI, +set.lvl); } const r = G.gen.next(); if (r.done) { G.plans[G.genI] = r.value; G.gen = null; } } while (performance.now() < end);
@@ -538,32 +574,58 @@ function ending() {
 const spot = () => G.plan.jump && G.plan.first === 'jump' ? // d'où partira le tir
   { x: G.plan.land.x, y: G.plan.land.y } : G.sim.chars[G.cur];
 function hint(t) {
-  const p = G.plan, both = p.jump && p.shot;
-  $('hint').textContent = t || (both && !set.swap ? 'Touche ⇄ pour inverser les deux temps' : G.step === 1 ? (p.jump ? 'Touche un autre point pour changer' : 'Touche un point blanc pour sauter') : p.shot ? 'Attrape la poignée pour affiner' : 'Glisse en arrière pour viser'); beats();
+  const p = G.plan, g = G.gens[p.m], none = g && g.done && !g.out.length;
+  $('hint').textContent = t || (G.step === 1 ? none ? p.m === 'grappin' ? 'Rien à accrocher d’ici' : 'Aucun endroit sûr d’ici' : p.jump ? 'Glisse pour ajuster' : p.m === 'grappin' ? 'Touche là où tu veux grimper' : 'Touche là où tu veux aller'
+    : set.aim !== 'cible' ? p.shot ? 'Attrape la poignée pour affiner' : 'Glisse en arrière pour viser' : !p.shot ? 'Touche ta cible' : p.miss > 46 ? WEAPONS[p.w].speed ? 'Un obstacle gêne le tir' : 'Obstacle : essaie une autre arme' : 'Glisse pour ajuster'); beats();
 }
+/** Choisit une façon de se déplacer et cherche où elle mène. */
+function travel(m) { G.plan.m = m; const c = G.sim.chars[G.cur]; if (!G.gens[m]) G.gens[m] = { it: G.sim.reaching(c.x, c.y, m === 'ressort' ? 2 : 1, m), out: [], done: false }; G.reach = G.gens[m].out; }
+const beatOf = n => (G.plan.first === 'shot') === (n === 1) ? 2 : 1, last = () => beatOf(2) === G.step; // étape (1 = saut, 2 = tir) jouée au temps n
 /** Les deux temps du tour : ce qu'on fait d'abord, ce qu'on fait ensuite. */
 function beats() {
   const p = G.plan; for (const n of [1, 2]) {
     const act = (p.first === 'shot') === (n === 1) ? 'shot' : 'jump', el = $('beat' + n), on = !!p[act]; el.dataset.act = act; el.classList.toggle('set', on); el.classList.toggle('now', G.step === (act === 'jump' ? 1 : 2));
-    el.firstElementChild.innerHTML = `<small>${n === 1 ? '1er' : '2e'} temps</small><b>${act === 'jump' ? 'Saut' : 'Tir'}</b>`; el.firstElementChild.setAttribute('aria-label', `${n === 1 ? 'Premier' : 'Deuxième'} temps : ${act === 'jump' ? 'saut' : 'tir'}, ${on ? 'prêt' : 'rien de prévu'}`); el.lastElementChild.hidden = !on;
+    el.firstElementChild.innerHTML = `<i>${n}</i>${on ? `<img alt="" src="${thumb('w', act === 'jump' ? p.m : p.w, '')}">` : `<b>${act === 'jump' ? 'Saut' : 'Tir'}</b>`}`;
+ el.firstElementChild.setAttribute('aria-label', `${n === 1 ? 'Premier' : 'Deuxième'} temps : ${act === 'jump' ? 'saut' : 'tir'}, ${on ? 'prêt' : 'rien de prévu'}`); el.lastElementChild.hidden = !on;
   }
-  const any = p.jump || p.shot; $('ready').textContent = any ? 'Prêt !' : 'Passer'; $('ready').classList.toggle('go', !!any);
+  const act = G.step === 1 ? p.jump : p.shot, any = p.jump || p.shot, r = $('ready'), t = last() ? any ? 'Prêt !' : 'Passer' : act ? 'Suivant' : 'Passer'; if (r.textContent !== t) r.textContent = t; r.classList.toggle('go', !!(last() ? any : act));
+  const arc = $('arc'), on = G.step === 2 && set.aim === 'cible' && !!p.shot && !WEAPONS[p.w].speed; arc.hidden = !on; arc.setAttribute('aria-pressed', !!p.high); arc.lastElementChild.textContent = p.high ? 'Cloche' : 'Tendu';
 }
-function step(n) { G.step = n; autoView(); $('panel').dataset.step = n; hint(); }
-function arms(c) { $('arms').innerHTML = ARSENAL.map(w => `<button data-w="${w}" aria-label="${WEAPONS[w].name}" aria-pressed="${!!G.plan && G.plan.w === w}" ${c.ammo[w] > 0 ? '' : 'disabled'}><img alt="" src="${thumb('w', w, '')}"><span>${c.ammo[w] === Infinity ? '∞' : c.ammo[w] || 0}</span></button>`).join(''); }
-function aimPath() { const p = G.plan; if (!p.shot) { p.path = null; return; } const o = spot(), t = G.sim.trace(p.w, o.x, o.y, p.shot, G.cur, [], 1 / G.sim.slow); p.path = t.pts; p.hit = t.end === 'boom' ? [t.x, t.y] : null; }
+function step(n) { G.step = n; autoView(); $('panel').dataset.step = n; arms(G.sim.chars[G.cur]); hint(); }
+/** Choix de l'étape : les façons de se déplacer, ou les armes. */
+function arms(c) {
+  const go = G.plan && G.step === 1, n = k => c.ammo[k] === Infinity ? '∞' : c.ammo[k] || 0; $('arms').className = go ? 'moves' : '';
+  $('arms').innerHTML = (go ? TRIPS : ARSENAL).map(k => `<button data-k="${k}" aria-label="${(MOVES[k] || WEAPONS[k]).name}" aria-pressed="${!!G.plan && (go ? G.plan.m : G.plan.w) === k}" ${c.ammo[k] > 0 ? '' : 'disabled'}><img alt="" src="${thumb('w', k, '')}">${go ? `<b>${MOVES[k].name}</b>` : ''}<span>${n(k)}</span></button>`).join('');
+}
+/** Refait la trajectoire. En mode « cible », le tir est recalculé pour passer par le viseur, même si le point de départ a changé. */
+function aimPath() {
+  const p = G.plan, o = spot();
+  if (set.aim === 'cible') { if (!p.at) { p.shot = p.path = p.hit = null; p.miss = 0; return; } const q = G.sim.aim(p.w, o, p.at, p.high, G.cur, !(G.drag && G.drag.on)); p.shot = q.shot; p.path = q.t.pts; p.miss = q.miss; p.hit = q.t.end === 'boom' ? [q.t.x, q.t.y] : null; return; }
+  p.at = null; p.miss = 0; if (!p.shot) { p.path = null; return; } const t = G.sim.trace(p.w, o.x, o.y, p.shot, G.cur, [], 1 / G.sim.slow); p.path = t.pts; p.hit = t.end === 'boom' ? [t.x, t.y] : null;
+}
 const pullMax = () => clamp(Math.min(innerWidth, innerHeight) * .42, 130, 230);
-/** Un toucher pendant l'étape du saut : l'endroit atteignable le plus proche du doigt. */
-function pickSpot(x, y) {
-  const p = G.plan; if (!G.reach) return false; const wx = V.x + x / V.z, wy = V.y + y / V.z, c = G.sim.chars[G.cur], far = q => Math.hypot(q.x - wx, (q.y + R * .6 - wy) * .85); let best = null, bd = far(c) * .9;
-  for (const q of G.reach) { const z = far(q); if (z < bd) { bd = z; best = q; } }
-  if (bd * V.z > 90 && bd > 130) return false; // trop loin : c'était pour regarder, pas pour sauter
-  p.jump = best && best.v; p.land = best && best.land; if (best) actors[G.cur].dir = best.x < c.x ? -1 : 1; aimPath(); return true;
+/** Étape du saut : l'endroit atteignable le plus proche du point (x, y) du monde. Toucher son légume annule. */
+function goTo(x, y) {
+  const p = G.plan, c = G.sim.chars[G.cur]; p.jt = { x, y }; let best = null, bd = 1e9;
+  if (Math.hypot(c.x - x, c.y - y) > 26) for (const q of G.reach || []) { const z = Math.hypot(q.x - x, (q.y + R * .6 - y) * .85); if (z < bd) { bd = z; best = q; } }
+  if (p.jump !== (best && best.v)) { p.jump = best && best.v; p.land = best && best.land; if (best) actors[G.cur].dir = best.x < c.x ? -1 : 1; if (p.first === 'jump' && p.shot && !(G.drag && G.drag.on)) aimPath(); }
+}
+/** Étape du tir : pose le viseur, aimanté par les adversaires. */
+function aimTo(x, y, pull) {
+  const p = G.plan, f = G.sim.chars.filter(c => c.alive && c.id !== G.cur).map(c => ({ c, d: Math.hypot(c.x - x, c.y - 6 - y) * V.z })).sort((a, b) => a.d - b.d)[0];
+  p.at = f && f.d < pull ? { x: f.c.x, y: f.c.y - 5 } : { x: clamp(x, -60, G.sim.W + 60), y: clamp(y, -100, G.sim.soup) }; aimPath();
 }
 function drag(e) {
   const d = G.drag, p = G.plan, x = e.clientX, y = e.clientY;
   if (d.kind === 'pan') { const mx = x - d.lx, my = y - d.ly; if (!d.on && Math.hypot(x - d.x, y - d.y) < 9) return; d.on = true; d.lx = x; d.ly = y; panBy(mx, my); return; }
-  if (G.mode !== 'plan') return; const max = pullMax(), top = G.sim.shotMax, k = G.knob;
+  if (G.mode !== 'plan') return;
+  if (d.kind === 'cible') { // le viseur suit le doigt sans être dessous : on glisse où on veut, il avance d'autant
+    if (!d.on) { if (Math.hypot(x - d.x, y - d.y) < (d.touch ? 9 : 3)) return; d.on = true; const t = G.step === 1 ? G.plan.jump && { x: G.plan.land.x, y: G.plan.land.y } : G.plan.at; d.t = t && d.touch ? { ...t } : { x: V.x + d.x / V.z, y: V.y + d.y / V.z - (d.touch ? 46 / V.z : 0) }; }
+    const v = Math.hypot(x - d.lx, y - d.ly), f = (d.touch ? v < 2.5 ? .55 : v > 14 ? 1.35 : 1 : 1) / V.z; d.t.x += (x - d.lx) * f; d.t.y += (y - d.ly) * f; d.lx = x; d.ly = y; // lent = précis, rapide = loin
+    if (!d.touch) d.t = { x: V.x + x / V.z, y: V.y + y / V.z }; d.t.x = clamp(d.t.x, -40, G.sim.W + 40); d.t.y = clamp(d.t.y, -90, G.sim.soup);
+    G.step === 1 ? goTo(d.t.x, d.t.y) : aimTo(d.t.x, d.t.y, 13); return;
+  }
+  const max = pullMax(), top = G.sim.shotMax, k = G.knob;
   if (d.kind === 'fine') { // poignée : même geste, trois fois plus précis
     const f = top / max * .33; let vx = d.base.x - (x - d.x) * f, vy = d.base.y - (y - d.y) * f; const q = Math.hypot(vx, vy) || 1; if (q > top) { vx *= top / q; vy *= top / q; }
     p.shot = { x: vx, y: vy }; k.x1 = x; k.y1 = y; k.k = Math.min(1, q / top); d.on = true; aimPath(); return;
@@ -581,9 +643,9 @@ st.addEventListener('pointerdown', e => {
     if (G.drag && G.drag.on && (G.drag.kind === 'aim' || G.drag.kind === 'fine')) { G.plan.shot = G.drag.before; G.knob = G.drag.knob; aimPath(); hint(); } G.drag = null; const [a, b] = fingers.values(); pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: C.z, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return;
   }
   if (G.drag || fingers.size > 2) return; const ed = (G.edge || []).find(q => Math.hypot(q.x - x, q.y - y) < 25);
-  if (ed && G.mode === 'plan') { fingers.delete(e.pointerId); Snd.tap(); G.view = 'free'; G.look = { x: ed.c.x, y: ed.c.y, z: Math.max(C.z, V.near * .8) }; $('view').textContent = 'Recentrer'; return; }
-  const k = G.knob, plan2 = G.mode === 'plan' && G.step === 2 && e.button !== 2, fine = plan2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
-  G.drag = { id: e.pointerId, kind: !plan2 ? 'pan' : fine ? 'fine' : 'aim', x, y, lx: x, ly: y, base: fine && { ...G.plan.shot }, before: plan2 ? G.plan.shot : null, knob: k && { ...k } };
+  if (ed && G.mode === 'plan') { fingers.delete(e.pointerId); Snd.tap(); if (G.step === 2 && set.aim === 'cible') { aimTo(ed.c.x, ed.c.y, 30); autoView(); hint(); return; } G.view = 'free'; G.look = { x: ed.c.x, y: ed.c.y, z: Math.max(C.z, V.near * .8) }; $('view').textContent = 'Recentrer'; return; }
+  const k = G.knob, point = G.mode === 'plan' && e.button !== 2 && (G.step === 1 || set.aim === 'cible'), plan2 = G.mode === 'plan' && G.step === 2 && e.button !== 2 && !point, fine = plan2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
+  G.drag = { id: e.pointerId, touch: e.pointerType !== 'mouse', kind: point ? 'cible' : !plan2 ? 'pan' : fine ? 'fine' : 'aim', x, y, lx: x, ly: y, base: fine && { ...G.plan.shot }, before: plan2 ? G.plan.shot : null, knob: k && { ...k } };
 });
 st.addEventListener('contextmenu', e => e.preventDefault());
 st.addEventListener('wheel', e => { if (!canPan()) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, C.z * Math.exp(-e.deltaY * .0013)); }, { passive: false });
@@ -597,18 +659,25 @@ const up = e => {
   fingers.delete(e.pointerId); if (pinch && fingers.size < 2) pinch = null;
   const d = G.drag; if (!d || e.pointerId !== d.id) return; if (G.mode === 'plan') {
     if (moved) { drag(moved); moved = null; }
-    if (d.kind === 'pan') { if (!d.on && G.step === 1 && e.type === 'pointerup' && pickSpot(d.x, d.y)) { Snd.tap(); G.plan.shot ? hint() : step(2); } } else { if (d.on) Snd.tap(); const p = G.plan, k = G.knob; if (p.shot && k) { const q = Math.hypot(p.shot.x, p.shot.y) || 1, m = pullMax() * q / G.sim.shotMax; k.x1 = clamp(k.x0 - p.shot.x / q * m, 26, innerWidth - 26); k.y1 = clamp(k.y0 - p.shot.y / q * m, 26, innerHeight - $('panel').offsetHeight - 26); } hint(); }
+    if (d.kind === 'cible') {
+      if (e.type === 'pointerup' && !d.on) { const x = V.x + d.x / V.z, y = V.y + d.y / V.z; G.step === 1 ? goTo(x, y) : aimTo(x, y, 36); }
+      G.drag = null; if (G.step === 2 ? d.on : G.plan.first === 'jump' && G.plan.at) aimPath(); if (G.view === 'all') autoView(); Snd.tap(); hint();
+    } else if (d.kind !== 'pan') { if (d.on) Snd.tap(); const p = G.plan, k = G.knob; if (p.shot && k) { const q = Math.hypot(p.shot.x, p.shot.y) || 1, m = pullMax() * q / G.sim.shotMax; k.x1 = clamp(k.x0 - p.shot.x / q * m, 26, innerWidth - 26); k.y1 = clamp(k.y0 - p.shot.y / q * m, 26, innerHeight - $('panel').offsetHeight - 26); } hint(); }
   } G.drag = null;
 };
 st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
-$('arms').onclick = e => { const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); G.plan.w = b.dataset.w; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b); aimPath(); step(2); hint(`${WEAPONS[b.dataset.w].name} : ${WEAPONS[b.dataset.w].info.toLowerCase()}`); };
+$('arms').onclick = e => {
+  const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
+  if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); autoView(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
+};
+$('arc').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); G.plan.high = !G.plan.high; aimPath(); autoView(); hint(); };
 $('view').onclick = () => { Snd.tap(); if (G.view === 'auto') { G.view = 'all'; $('view').textContent = 'Recentrer'; } else autoView(); };
 for (const n of [1, 2]) $('beat' + n).onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const act = $('beat' + n).dataset.act;
-  if (b.classList.contains('x')) { G.plan[act] = null; if (act === 'shot') G.knob = null; aimPath(); } step(act === 'jump' ? 1 : 2);
+  if (b.classList.contains('x')) { G.plan[act] = null; if (act === 'shot') G.knob = G.plan.at = null; else G.plan.jt = null; aimPath(); } step(act === 'jump' ? 1 : 2);
 };
-$('swap').onclick = () => { if (G.mode !== 'plan') return; Snd.jump(); const p = G.plan; p.first = p.first === 'jump' ? 'shot' : 'jump'; if (!set.swap) { set.swap = 1; save(); } $('turn').classList.remove('flip'); void $('turn').offsetWidth; $('turn').classList.add('flip'); aimPath(); hint(p.first === 'jump' ? 'Tu sautes, puis tu tires' : 'Tu tires, puis tu sautes'); };
-$('ready').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); commit(); }; $('passOk').onclick = () => { Snd.on(); Snd.tap(); plan(); };
+$('swap').onclick = () => { if (G.mode !== 'plan') return; Snd.jump(); const p = G.plan; p.first = p.first === 'jump' ? 'shot' : 'jump'; if (!set.swap) { set.swap = 1; save(); } $('turn').classList.remove('flip'); void $('turn').offsetWidth; $('turn').classList.add('flip'); aimPath(); if (!p.jump && !p.shot) step(beatOf(1)); hint(p.first === 'jump' ? 'Tu sautes, puis tu tires' : 'Tu tires, puis tu sautes'); };
+$('ready').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); if (last()) commit(); else step(beatOf(2)); }; $('passOk').onclick = () => { Snd.on(); Snd.tap(); plan(); };
 
 // ---------- menus ----------
 function counts() {
@@ -628,14 +697,14 @@ function postcard(u) { // petite vue de l'univers, avec un bout de vrai terrain
 $('worlds').onclick = e => { const b = e.target.closest('button'); if (!b) return; Snd.on(); Snd.tap(); set.uni = b.dataset.u; save(); worlds(); newWorld(true, crowd()); };
 function seg(id, key, fn) { const el = $(id), draw = () => { for (const b of el.children) b.setAttribute('aria-pressed', b.dataset.v === String(set[key])); }; el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set[key] = b.dataset.v; save(); draw(); Snd.on(); Snd.tap(); fn && fn(); }; draw(); }
 seg('oLvl', 'lvl'); seg('oTime', 'time'); seg('oSnd', 'snd'); seg('oFps', 'fps', () => { show('fps', !!+set.fps); $('fps').textContent = '…'; });
-seg('oQ', 'q', () => { Q.cut = 0; L = look(); requality(); });
+seg('oAim', 'aim'); seg('oQ', 'q', () => { Q.cut = set.cut = 0; save(); L = look(); requality(); });
 function requality() { // change de rendu en gardant la partie en cours
   const done = G.sim; buildAtlas(); layout(true);
   buildTerrain(); for (const h of G.holes) h.length > 1 ? crater(...h, true) : crumb(h[0]); // on rejoue tous les trous sur le nouveau dessin
   tufts = tufts.filter(u => { if (done.solid(u.x, u.y + 3)) return true; u.im.destroy(); return false; }); buildActors(); applyPost();
 }
 show('fps', !!+set.fps); $('fps').textContent = '…';
-$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Un tour se joue en deux temps : saut puis tir, tir puis saut, ou une seule action. Touche ⇄ pour changer l’ordre.'], ['veg', 'brocoli', 'idle', 'Pour sauter, touche un point blanc. Glisse le doigt pour regarder la carte, pince pour zoomer.'], ['w', 'tomate', '', 'Pour tirer, choisis une arme et glisse en arrière, comme avec un lance-pierre.'], ['w', 'soin', '', 'Tout le monde joue en même temps. Un colis est annoncé à chaque tour : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe brûle, et elle finit par monter. Le dernier légume debout gagne.']].map(([k, i, e, t]) => `<dt><img alt="" src="${k === 'w' ? thumb(k, i, e) : face({ id: i, hat: '' }, e)}"></dt><dd>${t}</dd>`).join('');
+$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Chaque tour a deux temps : saut puis tir, ou l’inverse avec ⇄. Tu peux aussi n’en jouer qu’un.'], ['w', 'grappin', '', 'Pour bouger, touche l’endroit voulu. Le ressort et le grappin montent bien plus haut que le saut.'], ['w', 'tomate', '', 'Pour tirer, touche ta cible. Glisse le doigt pour ajuster, et change la courbe s’il y a un obstacle.'], ['w', 'soin', '', 'Tout le monde joue en même temps. Un colis est annoncé à chaque tour : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe brûle une fois. La deuxième chute est la dernière. Le dernier légume debout gagne.'], ['w', 'saut', '', 'Deux doigts pour déplacer la carte et zoomer.']].map(([k, i, e, t]) => `<dt><img alt="" src="${k === 'w' ? thumb(k, i, e) : face({ id: i, hat: '' }, e)}"></dt><dd>${t}</dd>`).join('');
 // ---------- vestiaire ----------
 let who = 0; const drawn = {};
 const mini = (id, fn) => drawn[id] || (drawn[id] = (() => { const c = Art.cv(150, 130); c.x.scale(1.25, 1.25); fn(c.x); return c.toDataURL(); })());
@@ -655,6 +724,14 @@ $('play').onclick = () => { Snd.tap(); start(); };
 const options = game => { G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; show('quit', game); show('opts', true); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();
 counts(); worlds();
+
+// ---------- plein écran ----------
+const doc = document.documentElement, canFull = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled), isFull = () => document.fullscreenElement || document.webkitFullscreenElement;
+function goFull(on) { try { const p = on ? (doc.requestFullscreen || doc.webkitRequestFullscreen).call(doc, { navigationUI: 'hide' }) : (document.exitFullscreen || document.webkitExitFullscreen).call(document); if (p && p.catch) p.catch(() => {}); } catch (e) { /* refusé par le navigateur */ } }
+const fullIcon = () => { const on = !!isFull(); $('full').innerHTML = `<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="${on ? 'M8 2v6H2M14 2v6h6M8 20v-6H2M14 20v-6h6' : 'M2 8V2h6M14 2h6v6M20 14v6h-6M8 20H2v-6'}"/></svg>`; $('full').setAttribute('aria-label', on ? 'Quitter le plein écran' : 'Plein écran'); };
+show('full', canFull); fullIcon(); $('full').onclick = () => { Snd.on(); Snd.tap(); const on = !isFull(); set.full = on ? 1 : 0; save(); goFull(on); };
+for (const e of ['fullscreenchange', 'webkitfullscreenchange']) document.addEventListener(e, fullIcon);
+$('play').addEventListener('click', () => { if (canFull && +set.full && !isFull()) goFull(true); }); // choisi une fois, repris à chaque partie
 
 // ---------- démarrage ----------
 let rz = 0; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { if (!S || !G.sim) return; if (G.mode === 'menu') return newWorld(true, crowd()); const k = C.z / V.near, c = { ...C }; layout(true); Object.assign(C, c, { z: V.near * k }); }, 160); });
