@@ -26,7 +26,7 @@ Chaque partie tire un nouveau niveau : huit façons de bâtir le relief, cinq un
 
 L'hôte crée une partie et partage un code de cinq lettres. Il reçoit les plans, calcule la manche et envoie le résultat : tout le monde voit la même chose. Si un joueur se déconnecte, un bot joue à sa place, et il peut revenir en cours de partie avec le même code.
 
-Les messages passent par des relais MQTT publics et gratuits (EMQX, HiveMQ, Mosquitto), sans garantie de disponibilité. Ils sont chiffrés avec le code de la partie, et rien n'est enregistré. Pour utiliser un autre relais, change la liste `RELAIS` dans `net.js`.
+Les messages passent par des relais MQTT publics et gratuits (shiftr.io, EMQX, HiveMQ, Mosquitto), sans garantie de disponibilité. Ils sont chiffrés avec le code de la partie, et rien n'est enregistré. Pour utiliser un autre relais, change la liste `RELAIS` dans `net.js`.
 
 ## Lancer en local
 

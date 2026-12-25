@@ -3,16 +3,17 @@
 {
 'use strict';
 const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, clamp } = Patatrac, VERSION = 1, now = () => Date.now();
-const RELAIS = window.__relais || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
+// Le premier passe par le port web standard (443), le moins souvent bloqué. « public » est son accès ouvert à tous.
+const RELAIS = window.__relais || ['wss://public:public@public.cloud.shiftr.io/', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const ABC = 'BCDFGHJKLMNPQRSTVWXZ', enc = new TextEncoder(), dec = new TextDecoder();
 
 // ---------- client MQTT 3.1.1 minimal (publier et s'abonner, sans accusé) ----------
 class Relais {
-  constructor(url, topic, onMsg, onState) { Object.assign(this, { url, topic, onMsg, onState, up: false, dead: false, tries: 0 }); this.open(); }
+  constructor(url, topic, onMsg, onState) { const u = new URL(url); this.auth = u.username ? [u.username, u.password] : null; u.username = u.password = ''; Object.assign(this, { url: u.href, topic, onMsg, onState, up: false, dead: false, tries: 0 }); this.open(); }
   open() {
     if (this.dead) return; let ws; try { ws = this.ws = new WebSocket(this.url, 'mqtt'); } catch (e) { return this.again(); }
     ws.binaryType = 'arraybuffer'; this.buf = new Uint8Array(0); const kill = setTimeout(() => ws.close(), 7000);
-    ws.onopen = () => this.send(0x10, [...this.str('MQTT'), 4, 2, 0, 40, ...this.str('pt' + Math.random().toString(36).slice(2, 14))]);
+    ws.onopen = () => this.send(0x10, [...this.str('MQTT'), 4, this.auth ? 0xC2 : 2, 0, 40, ...this.str('pt' + Math.random().toString(36).slice(2, 14)), ...(this.auth || []).flatMap(s => this.str(s))]);
     ws.onmessage = e => { const a = new Uint8Array(this.buf.length + e.data.byteLength); a.set(this.buf); a.set(new Uint8Array(e.data), this.buf.length); this.buf = a; this.parse(() => clearTimeout(kill)); };
     ws.onclose = () => { clearTimeout(kill); clearInterval(this.ping); const was = this.up; this.up = false; if (was) this.onState(false); this.again(); };
   }
@@ -56,20 +57,27 @@ function open() {
 }
 const fail = t => { leave(true); open(); $('netErr').textContent = t; };
 const takeName = () => { set.name = clean($('netName').value) || names[0]; save(); };
+/** Essaie tous les relais à la fois. Renvoie ceux qui répondent, le premier de la liste d'abord s'il ne traîne pas. */
+function answering() {
+  return new Promise(done => {
+    const up = [], all = RELAIS.map((url, k) => new Relais(url, 'patatrac/essai', () => {}, on => { if (!on || up.includes(k)) return; up.push(k); if (up.includes(0) || up.length === RELAIS.length) end(); else if (up.length === 1) setTimeout(end, 1500); }));
+    const end = () => { clearTimeout(late); all.forEach(r => r.close()); done(up.sort((a, b) => (a !== 0) - (b !== 0))); }, late = setTimeout(end, 8000);
+  });
+}
 const busy = on => { for (const b of ['netNew', 'netJoin']) $(b).disabled = on; };
 async function create() {
   takeName(); leave(true); busy(true); $('netErr').textContent = 'Connexion…';
-  for (let k = 0; k < RELAIS.length; k++) { // le premier caractère du code dit quel relais utiliser
+  for (const k of await answering()) { // le premier caractère du code dit quel relais utiliser
     const first = [...ABC].filter((_, i) => i % RELAIS.length === k), r = a => a[Math.floor(Math.random() * a.length)], code = r(first) + Array.from({ length: 4 }, () => r(ABC)).join('');
     Object.assign(Net, { on: true, host: true, live: false, game: 0, players: [{ id: Net.me, name: set.name, on: true, seen: Infinity }] });
     try { await connect(code); busy(false); room(); return; } catch (e) { leave(true); }
   }
-  busy(false); $('netErr').textContent = 'Aucun relais ne répond. Vérifie ta connexion, puis réessaie.';
+  busy(false); $('netErr').textContent = 'Aucun relais ne répond. Vérifie ta connexion, ou passe du Wi-Fi à la 4G, puis réessaie.';
 }
 async function join(code) {
   code = String(code).toUpperCase().replace(/[^A-Z]/g, ''); if (code.length !== 5 || [...code].some(c => !ABC.includes(c))) { $('netErr').textContent = 'Un code contient 5 lettres, sans voyelle.'; return; }
   takeName(); leave(true); busy(true); $('netErr').textContent = 'Connexion…'; Object.assign(Net, { on: true, host: false, live: false, game: 0, players: [], heard: 0, since: now() });
-  try { await connect(code); } catch (e) { busy(false); return fail('Le relais ne répond pas. Vérifie ta connexion, puis réessaie.'); } busy(false); room();
+  try { await connect(code); } catch (e) { busy(false); return fail('Le relais ne répond pas. Vérifie ta connexion, ou passe du Wi-Fi à la 4G, puis réessaie.'); } busy(false); room();
 }
 function leave(quiet) { if (Net.on && Net.relay) { send(Net.host ? { t: 'bye' } : { t: 'out', id: Net.me }); const r = Net.relay; setTimeout(() => r.close(), 400); } Object.assign(Net, { on: false, relay: null, live: false, go: null, last: null }); G.net = false; wait(''); if (!quiet) $('net').hidden = true; }
 function room() {
