@@ -5,14 +5,15 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 ## Jouer
 
 - Seul contre des bots, à plusieurs en se passant le téléphone, ou en ligne avec un code de partie.
-- Touche l'endroit où sauter, choisis une arme, puis glisse en arrière pour viser. Attrape la poignée pour affiner.
+- Touche un point blanc pour y sauter, choisis une arme, puis glisse en arrière pour viser. Attrape la poignée pour affiner.
+- La caméra suit l'action. Glisse pour regarder la carte pendant l'étape du saut, pince (ou utilise la molette) pour zoomer, touche une vignette au bord de l'écran pour aller voir un adversaire.
 - La soupe fait perdre 35 points, une fois par manche au plus, et finit par monter.
 - Un colis est annoncé à l'avance : soin ou munitions pour qui saute dessus.
 - Le dernier légume debout gagne.
 
 ## Univers
 
-Chaque partie tire un nouveau niveau : huit façons de bâtir le relief, cinq univers et deux ambiances par univers.
+Chaque partie tire un nouveau niveau, bien plus grand que l'écran : huit façons de bâtir le relief, cinq univers et deux ambiances par univers.
 
 | Univers | Particularité |
 | --- | --- |

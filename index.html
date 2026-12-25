@@ -72,6 +72,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 .who.dead{filter:grayscale(1);opacity:.55}.who.on{box-shadow:0 0 0 3px #fff}
 #clock{height:58px;border:3px solid var(--ink);border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:27px}
 #clock.hot{background:var(--red)}
+#view{position:fixed;right:max(60px,calc(50vw - 320px));top:62px;min-height:44px;padding:0 14px;border-radius:14px;font-size:18px;box-shadow:none}#view:active{transform:none;box-shadow:none;background:var(--sun)}
 #pause{position:fixed;right:max(8px,calc(50vw - 372px));top:62px;width:44px;height:44px;border-radius:14px;border:3px solid var(--ink);background:var(--paper);display:grid;place-items:center}
 #msg{position:fixed;left:0;right:0;top:24%;text-align:center;pointer-events:none;font-size:clamp(34px,10vw,68px);line-height:1;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;padding:0 16px;text-wrap:balance}
 #msg.pop{animation:pop .3s cubic-bezier(.3,1.7,.5,1)}@keyframes pop{from{transform:scale(.3) rotate(-6deg);opacity:0}}
@@ -87,10 +88,11 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #arms button{position:relative;height:56px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;place-items:center}
 #arms img{width:42px;height:42px}#arms button[aria-pressed=true]{background:var(--sun)}#arms button:disabled{opacity:.4;filter:grayscale(1)}
 #arms span{position:absolute;right:-3px;bottom:-3px;min-width:22px;padding:0 4px;height:21px;line-height:20px;border-radius:9px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
-@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px)}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms button{height:48px}.row .btn{min-height:44px}#pause,#fps{top:52px}}
+@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px)}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms button{height:48px}.row .btn{min-height:44px}#pause,#fps,#view{top:52px}}
 </style>
 <div id="play-ui" hidden>
   <div id="hud"></div>
+  <button id="view" class="btn">Carte</button>
   <button id="pause" aria-label="Pause"><svg width="18" height="20"><path d="M3 2h4v16H3zM11 2h4v16h-4z" fill="#2c1730"/></svg></button>
   <section id="panel" class="down" aria-label="Ton plan">
     <p id="hint" aria-live="polite"></p><div class="time"><i id="bar"></i></div>

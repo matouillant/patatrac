@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 
-const R = 22, G = 900, DT = 1 / 60, JUMP_MAX = 610, SHOT_MAX = 1080, SOUP_ROUND = 5, SCALD = 35;
+const R = 22, G = 900, DT = 1 / 60, JUMP_MAX = 680, SHOT_MAX = 1080, SOUP_ROUND = 5, SCALD = 35;
 
 const WEAPONS = {
   tomate:    { name: 'Tomate',     ammo: Infinity, r: 56, dmg: 40, info: 'Explose au contact' },
@@ -33,38 +33,38 @@ const CIRC = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), M
 
 // ---------- huit façons de bâtir un niveau ; tout le reste est tiré au hasard ----------
 const LAYOUTS = {
-  collines(s, tall) { s.land(s.W * .02, s.W * .98, s.H * s.between(.76, .83), tall ? 34 : 46, null); s.scatter(tall ? 4 : 5, .2, .6, tall ? 52 : 80, tall ? 95 : 150); },
+  collines(s, tall) { s.land(s.W * .015, s.W * .985, s.H * s.between(.79, .85), tall ? 58 : 66, null); s.scatter(tall ? 13 : 15, .14, .7, 62, tall ? 135 : 165); },
   archipel(s, tall) {
-    const k = tall ? 2 : 3; for (let i = 0; i < k; i++) { const a = s.W * (i + s.between(.04, .16)) / k, b = s.W * (i + s.between(.7, .94)) / k; s.land(a, b, s.H * s.between(.78, .86), 14, null); }
-    s.scatter(tall ? 8 : 9, .16, .66, tall ? 40 : 55, tall ? 84 : 125);
+    const k = tall ? 3 : 5; for (let i = 0; i < k; i++) { const a = s.W * (i + s.between(.04, .16)) / k, b = s.W * (i + s.between(.7, .94)) / k; s.land(a, b, s.H * s.between(.8, .88), 18, null); }
+    s.scatter(tall ? 19 : 22, .13, .73, 50, tall ? 112 : 135);
   },
   canyon(s, tall) {
-    const a = s.between(.24, .34), b = s.between(.66, .76); s.land(s.W * .01, s.W * a, s.H * s.between(.42, .62), 16, null); s.land(s.W * b, s.W * .99, s.H * s.between(.42, .62), 16, null);
-    s.land(s.W * (a - .02), s.W * (b + .02), s.H * s.between(.8, .86), 14, null); s.scatter(tall ? 4 : 5, .17, .62, tall ? 44 : 60, tall ? 76 : 120);
+    const a = s.between(.2, .3), b = s.between(.7, .8); s.land(s.W * .01, s.W * a, s.H * s.between(.42, .6), 20, null); s.land(s.W * b, s.W * .99, s.H * s.between(.42, .6), 20, null);
+    s.land(s.W * (a - .02), s.W * (b + .02), s.H * s.between(.82, .87), 34, null); s.scatter(tall ? 13 : 14, .13, .72, 54, tall ? 110 : 140);
   },
   colonnes(s, tall) {
-    const k = tall ? 3 : s.rand() < .5 ? 5 : 6; let last = .6; for (let i = 0; i < k; i++) { const c = (i + .5) / k, w = s.between(.3, .4) / k; let y; do y = s.between(.42, .82); while (Math.abs(y - last) < .09); last = y; s.land(s.W * (c - w), s.W * (c + w), s.H * y, 9, null); }
-    s.scatter(tall ? 4 : 4, .16, .6, tall ? 42 : 60, tall ? 74 : 110);
+    const k = tall ? 5 : s.rand() < .5 ? 8 : 9; let last = .6; for (let i = 0; i < k; i++) { const c = (i + .5) / k, w = s.between(.32, .42) / k; let y; do y = s.between(.46, .84); while (Math.abs(y - last) < .07 || Math.abs(y - last) > .24); last = y; s.land(s.W * (c - w), s.W * (c + w), s.H * y, 12, null); }
+    s.scatter(tall ? 10 : 11, .13, .56, 54, tall ? 105 : 135);
   },
   montagne(s, tall) {
-    const c = s.between(.3, .7), h = s.H * s.between(.3, .42), w = s.between(.2, .3), step = s.between(40, 56);
-    s.land(s.W * .02, s.W * .98, s.H * .84, 10, null, u => { const v = h * Math.exp(-(((u - c) / w) ** 2)) / step, q = Math.floor(v), t = v - q; return -(q + (t > .8 ? (t - .8) * 5 : 0)) * step; });
-    s.scatter(tall ? 4 : 5, .16, .56, tall ? 44 : 60, tall ? 76 : 115);
+    const c = s.between(.3, .7), h = s.H * s.between(.3, .4), w = tall ? s.between(.28, .36) : s.between(.2, .28), step = s.between(76, 104);
+    s.land(s.W * .015, s.W * .985, s.H * .87, 14, null, u => { const v = h * Math.exp(-(((u - c) / w) ** 2)) / step, q = Math.floor(v), t = v - q; return -(q + (t > .72 ? (t - .72) / .28 : 0)) * step; });
+    s.scatter(tall ? 13 : 14, .12, .74, 54, tall ? 108 : 135);
   },
   escalier(s, tall) {
-    const k = tall ? 4 : 6, up = s.rand() < .5, d = s.H * s.between(.085, .11) * (tall ? 1 : .75);
-    for (let i = 0; i < k; i++) { const j = up ? i : k - 1 - i; s.land(s.W * (i / k + .005) - (i ? 6 : 0), s.W * ((i + 1) / k - .005) + 6, s.H * .85 - j * d, 6, null); }
-    s.scatter(tall ? 4 : 5, .15, .6, tall ? 42 : 60, tall ? 74 : 110);
+    const k = tall ? 6 : 9, up = s.rand() < .5, d = s.H * s.between(.06, .08);
+    for (let i = 0; i < k; i++) { const j = up ? i : k - 1 - i; s.land(s.W * (i / k + .005) - (i ? 6 : 0), s.W * ((i + 1) / k - .005) + 6, s.H * .88 - j * d, 8, null); }
+    s.scatter(tall ? 12 : 13, .12, .74, 54, tall ? 108 : 135);
   },
   gruyere(s, tall) {
-    s.land(s.W * .04, s.W * .96, s.H * s.between(.36, .44), tall ? 18 : 24, null); const done = [], n = tall ? 7 : 9;
-    for (let t = 0; t < 120 && done.length < n; t++) { const rx = s.between(tall ? 58 : 70, tall ? 100 : 130), ry = s.between(46, 66), x = s.between(.05, .95) * s.W, y = s.between(.56, .84) * s.H; if (done.every(o => ((o.x - x) / (o.rx + rx + 4)) ** 2 + ((o.y - y) / (o.ry + ry + 14)) ** 2 > 1)) { done.push({ x, y, rx, ry }); s.hole(x, y, rx, ry); } }
-    s.scatter(2, .14, .26, tall ? 46 : 60, tall ? 80 : 120);
+    s.land(s.W * .03, s.W * .97, s.H * s.between(.38, .46), tall ? 30 : 36, null); const done = [], n = tall ? 17 : 20;
+    for (let t = 0; t < 400 && done.length < n; t++) { const rx = s.between(74, 138), ry = s.between(50, 74), x = s.between(.04, .96) * s.W, y = s.between(.55, .88) * s.H; if (done.every(o => ((o.x - x) / (o.rx + rx + 4)) ** 2 + ((o.y - y) / (o.ry + ry + 14)) ** 2 > 1)) { done.push({ x, y, rx, ry }); s.hole(x, y, rx, ry); } }
+    s.scatter(tall ? 7 : 8, .12, .3, 60, tall ? 120 : 145);
   },
   arche(s, tall) {
-    s.land(s.W * .03, s.W * .97, s.H * s.between(.5, .58), tall ? 16 : 22, null);
-    const k = tall ? 1 : 2; for (let i = 0; i < k; i++) s.hole(s.W * ((i + .5) / k + s.between(-.05, .05)), s.H * s.between(.93, 1), s.W * s.between(.28, .36) / k, s.H * s.between(.26, .32));
-    s.scatter(tall ? 4 : 6, .14, .38, tall ? 44 : 60, tall ? 80 : 120);
+    s.land(s.W * .02, s.W * .98, s.H * s.between(.54, .62), tall ? 34 : 42, null);
+    const k = tall ? 2 : 3; for (let i = 0; i < k; i++) s.hole(s.W * ((i + .5) / k + s.between(-.04, .04)), s.H * s.between(.95, 1.02), s.W * s.between(.3, .38) / k, s.H * s.between(.22, .29));
+    s.scatter(tall ? 11 : 13, .12, .5, 56, tall ? 115 : 145);
   }
 };
 
@@ -94,15 +94,16 @@ class Sim {
   makeLevel(n) {
     if (this.menu) { this.land(this.W * .03, this.W * .97, this.H * .66, 9, null); return this.spawns(n); }
     const names = Object.keys(LAYOUTS).filter(k => !this.avoid.includes(k)); let best = null;
-    for (let t = 0; t < 24; t++) {
-      this.mask.fill(0); this.lands = []; this.cuts = []; this.layout = names[Math.floor(this.rand() * names.length)];
+    for (let t = 0; t < 12; t++) {
+      if (t % 4 === 0) this.layout = names[Math.floor(this.rand() * names.length)]; // quatre essais par relief, pour qu'ils sortent tous aussi souvent
+      this.mask.fill(0); this.lands = []; this.cuts = [];
       LAYOUTS[this.layout](this, this.H > this.W);
-      const sf = this.surfaces().filter(q => q.y < this.soup - 46); if (sf.length < (this.H > this.W ? 20 : 34)) continue;
+      const sf = this.surfaces().filter(q => q.y < this.soup - 46); if (sf.length < 60) continue;
       const spots = this.spawns(n); if (!spots) continue;
       let d = 1e9; spots.forEach((a, i) => spots.slice(i + 1).forEach(b => d = Math.min(d, Math.hypot(a.x - b.x, a.y - b.y))));
-      const span = (Math.max(...sf.map(q => q.x)) - Math.min(...sf.map(q => q.x))) / this.W, free = Math.min(...spots.map(q => this.reachable(q.x, q.y, 3).length)), score = Math.min(d, 230) + span * 100 + Math.min(free, 8) * 25;
+      const span = (Math.max(...sf.map(q => q.x)) - Math.min(...sf.map(q => q.x))) / this.W, free = Math.min(...spots.map(q => this.reachable(q.x, q.y, 5).length)), score = Math.min(d, 460) + span * 100 + Math.min(free, 8) * 25;
       if (!best || score > best.score) best = { score, spots, mask: this.mask.slice(), lands: this.lands, cuts: this.cuts, layout: this.layout };
-      if (d > (this.H > this.W ? 150 : 210) && span > .7 && free >= 6) break;
+      if (d > 330 && span > .8 && free >= 4) break;
     }
     Object.assign(this, { mask: best.mask, lands: best.lands, cuts: best.cuts, layout: best.layout }); return best.spots;
   }
@@ -131,8 +132,8 @@ class Sim {
   }
   /** Îles flottantes placées au hasard, sans se gêner ni coller au sol. */
   scatter(n, y0, y1, w0, w1) {
-    const { W, H } = this, gap = 112;
-    for (let t = 0, k = 0; t < 90 && k < n; t++) {
+    const { W, H } = this, gap = 116;
+    for (let t = 0, k = 0; t < 420 && k < n; t++) {
       const hw = this.between(w0, w1), cx = this.between(hw + W * .02, W * .98 - hw), cy = this.between(y0, y1) * H;
       const bad = this.lands.some(l => l.isle ? cx + hw + 26 > l.x0 && cx - hw - 26 < l.x1 && Math.abs(l.y - cy) < gap : (() => { for (let x = Math.max(l.x0, cx - hw - 12) | 0; x < Math.min(l.x1, cx + hw + 12); x += 8) if (l.top[x - l.x0] < cy + gap + 14) return true; return false; })());
       if (!bad) { this.land(cx - hw, cx + hw, cy, 9, this.between(36, 66)); k++; }
@@ -254,7 +255,7 @@ class Sim {
     return out;
   }
   /** Niveau de la soupe à la manche suivante. */
-  get rise() { return this.H > this.W ? 46 : 36; }
+  get rise() { return Math.round(this.H * .055); }
   get nextSoup() { return this.round + 1 >= this.soupRound - 1 ? this.soup - this.rise : this.soup; }
 
   // ---------- projectiles ----------
@@ -459,21 +460,23 @@ class Sim {
   }
   /** Retire les miettes de terrain qui flottent après les explosions. */
   sweep() {
-    const { W, H, mask } = this, seen = new Uint8Array(W * H), stack = new Int32Array(W * H);
-    for (let i = 0; i < mask.length; i++) {
-      if (!mask[i] || seen[i]) continue;
-      let n = 0, top = 0; stack[top++] = i; seen[i] = 1; const cells = [];
-      while (top) {
-        const p = stack[--top], x = p % W; n++; if (n <= 520) cells.push(p);
-        if (x > 0 && mask[p - 1] && !seen[p - 1]) { seen[p - 1] = 1; stack[top++] = p - 1; }
-        if (x < W - 1 && mask[p + 1] && !seen[p + 1]) { seen[p + 1] = 1; stack[top++] = p + 1; }
-        if (p >= W && mask[p - W] && !seen[p - W]) { seen[p - W] = 1; stack[top++] = p - W; }
-        if (p < W * (H - 1) && mask[p + W] && !seen[p + W]) { seen[p + W] = 1; stack[top++] = p + W; }
+    const { W, H, mask } = this, seen = new Uint8Array(W * H), MAX = 520; // on ne regarde que le bord des trous de la manche
+    const from = (x, y) => {
+      x |= 0; y |= 0; if (x < 0 || y < 0 || x >= W || y >= H) return; const i = y * W + x; if (!mask[i] || seen[i]) return;
+      const cells = [i]; seen[i] = 1; let big = false;
+      for (let k = 0; k < cells.length && !big; k++) {
+        const p = cells[k], a = p % W;
+        for (const q of [a > 0 ? p - 1 : -1, a < W - 1 ? p + 1 : -1, p - W, p + W]) { if (q < 0 || q >= mask.length || !mask[q]) continue; if (seen[q] === 2) { big = true; break; } if (!seen[q]) { seen[q] = 1; cells.push(q); } }
+        if (cells.length > MAX) big = true;
       }
-      if (n > 520) continue;
+      if (big) { for (const p of cells) seen[p] = 2; return; }
       const runs = []; cells.sort((a, b) => a - b);
       for (const p of cells) { mask[p] = 0; const r = runs[runs.length - 1], x = p % W, y = (p / W) | 0; if (r && r[1] === y && r[0] + r[2] === x) r[2]++; else runs.push([x, y, 1]); }
       this.events.push({ t: 'crumb', runs });
+    };
+    for (const c of this.log[this.round]) {
+      if (c.length === 3) { const [x, y, r] = c, n = Math.ceil(r * 8); for (let i = 0; i < n; i++) { const a = i / n * 6.2832, u = Math.cos(a), v = Math.sin(a); from(x + u * (r + .8), y + v * (r + .8)); from(x + u * (r + 1.7), y + v * (r + 1.7)); } }
+      else { const [x0, y0, x1, y1] = c; for (let x = x0 - 1; x <= x1; x++) { from(x, y0 - 1); from(x, y1); } for (let y = y0 - 1; y <= y1; y++) { from(x0 - 1, y); from(x1, y); } }
     }
   }
   after() {
@@ -490,7 +493,7 @@ class Sim {
     const free = this.surfaces().filter(q => q.sky && q.y < soup - 40 && near(q)[0] > 75 && this.crates.every(k => Math.abs(k.x - q.x) > 60));
     if (!free.length) return;
     let best = null, bs = 1e9; // de préférence entre deux joueurs, pour qu'il se dispute
-    for (let i = 0; i < 7; i++) { const q = free[Math.floor(this.rand() * free.length)], s = near(q)[1] || 0; if (s < bs) { bs = s; best = q; } }
+    for (let i = 0; i < 24; i++) { const q = free[Math.floor(this.rand() * free.length)], n = near(q), s = (n[1] || 0) + Math.max(0, n[0] - 300) * 3; if (s < bs) { bs = s; best = q; } }
     const pool = ['soin', 'soin', 'soin', 'citrouille', 'carotte', 'pasteque', 'artichaut'];
     this.nextCrate = { x: best.x, y: best.y, kind: pool[Math.floor(this.rand() * pool.length)] };
   }

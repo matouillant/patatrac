@@ -2,7 +2,7 @@
    Transport : relais MQTT publics, messages chiffrés avec le code de la partie. Rien n'est stocké. */
 {
 'use strict';
-const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, clamp } = Patatrac, VERSION = 1, now = () => Date.now();
+const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, clamp } = Patatrac, VERSION = 2, now = () => Date.now();
 // Le premier passe par le port web standard (443), le moins souvent bloqué. « public » est son accès ouvert à tous.
 const RELAIS = window.__relais || ['wss://public:public@public.cloud.shiftr.io/', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const ABC = 'BCDFGHJKLMNPQRSTVWXZ', enc = new TextEncoder(), dec = new TextDecoder();
@@ -94,8 +94,8 @@ const link = () => location.href.split('#')[0] + '#' + Net.code;
 // ---------- côté hôte ----------
 function launch() {
   const ids = Net.players.filter(p => p.on).slice(0, 4), bots = Math.min(set.bots, 4 - ids.length); if (ids.length + bots < 2) return;
-  const who = [...ids.map(p => ({ id: p.id, name: p.name })), ...Array.from({ length: bots }, () => ({ name: 'Bot' }))], tall = ids.map(p => p.id === Net.me ? ratio() : p.a || 1).filter(a => a >= .95), spec = Jeu.newSpec(false);
-  if (tall.length) { spec.W = 580; spec.H = Math.round(clamp(580 * Math.min(...tall), 700, 1000)); } else if (spec.W < spec.H) { spec.W = 1200; spec.H = 620; }
+  const who = [...ids.map(p => ({ id: p.id, name: p.name })), ...Array.from({ length: bots }, () => ({ name: 'Bot' }))], tall = ids.map(p => p.id === Net.me ? ratio() : p.a || 1).filter(a => a >= .95), spec = Jeu.newSpec(false, ids.length + bots);
+  [spec.W, spec.H] = Jeu.worldSize(tall.length ? Math.min(...tall) : .5, who.length);
   Net.live = true; Net.game = Math.floor(Math.random() * 1e9) + 1; Net.start = { t: 'start', g: Net.game, spec, who, time: +set.time || 60 }; Net.go = null; Net.last = null; Net.plans = {}; enter(Net.start); Net.start.sum = sum(G.sim); send(Net.start); lobby();
 }
 function fromGuest(m) {
