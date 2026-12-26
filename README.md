@@ -5,7 +5,7 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 ## Jouer
 
 - Seul contre des bots, à plusieurs en se passant le téléphone, ou en ligne avec un code de partie.
-- **Catapulte** (à l'essai, contre des bots) : le légume est le projectile. On s'élance tous en même temps, le jeu se fige en plein vol, puis chacun joue une carte : charge, bouclier, grappin (qui se contrent entre elles) ou le pouvoir de son légume. Chaque choc ramollit, et un légume trop mou coule dans la soupe.
+- **Catapulte** (à l'essai, contre des bots) : le légume est le projectile. On s'élance tous en même temps, le jeu se fige en plein vol, puis chacun joue une des quatre cartes de sa main : enclume, bombe, fusée, ballon, ressort, géant, aimant ou échange. Une carte jouée est aussitôt remplacée. **Deux cartes identiques fusionnent** en carte dorée, bien plus forte ; un K.O. ou un colis dore aussi une carte. Les premières parties se jouent avec quatre cartes différentes, puis six, puis huit. Chaque légume a sa carte fétiche dans sa première main. Chaque choc ramollit, et un légume trop mou coule dans la soupe.
 - Deux rythmes avec des armes : **Éclair** (environ 90 secondes, 8 s par tour, petite carte, soupe rapide) ou **Classique** (grandes cartes).
 - Au premier lancement, un tutoriel de deux ou trois tours apprend les gestes. L'arsenal complet arrive après trois parties.
 - Un tour se joue en deux temps, en même temps pour tout le monde : sauter puis tirer, tirer puis sauter, ou une seule action. ⇄ inverse l'ordre.

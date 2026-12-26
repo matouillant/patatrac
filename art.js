@@ -180,11 +180,23 @@ function weapon(c, w) {
     vol(c, D('M20 6L42 4L58 18L61 38L48 58L26 61L7 48L4 26Z'), '#8a6a78', '#472f42', 4.500, -5, -6); c.fillStyle = '#ff9a2a'; for (const [x, y, r] of [[24, 22, 6], [42, 30, 8], [26, 44, 7]]) { c.fillStyle = INK; c.fill(E(x, y, r + 2, r + 1)); c.fillStyle = '#ff9a2a'; c.fill(E(x, y + 1, r, r - 1)); }
   } else if (w === 'fantome') {
     vol(c, D('M8 60V28Q9 6 32 6Q55 6 56 28V60L48 53L40 61L32 53L24 61L16 53Z'), '#ffffff', '#b9c8ee', 4, -4, -5); c.fillStyle = INK; for (const x of [24, 41]) c.fill(E(x, 28, 4.500, 6)); c.fill(E(32.5, 42, 5, 6)); c.fillStyle = 'rgba(255,120,150,.6)'; c.fill(E(15, 37, 4, 3)); c.fill(E(50, 37, 4, 3));
-  } else if (w === 'charge') {
-    c.lineCap = c.lineJoin = 'round'; for (const [q, l] of [[INK, 9], ['#fff', 4]]) { c.strokeStyle = q; c.lineWidth = l; c.stroke(D('M5 20H20M3 33H16M5 46H20')); }
-    vol(c, D('M24 14Q34 8 46 12Q61 18 61 33Q61 48 46 54Q34 58 24 52Q31 33 24 14Z'), '#ff6a4a', '#b8242f', 4, -4, -5); shine(c, 44, 22, 7, 4, .4, .7); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(D('M38 26L46 30M38 40L46 36'));
-  } else if (w === 'bouclier') {
-    vol(c, D('M32 4Q44 12 58 12Q60 46 32 62Q4 46 6 12Q20 12 32 4Z'), '#6cc8f5', '#2a72b8', 4, -4, -5); c.save(); c.clip(D('M32 13Q41 18 50 19Q50 42 32 53Z')); c.fillStyle = 'rgba(255,255,255,.35)'; c.fillRect(0, 0, 64, 66); c.restore(); c.strokeStyle = '#fff'; c.lineWidth = 3.5; c.stroke(D('M32 13Q41 18 50 19Q50 42 32 53Q14 42 14 19Q23 18 32 13Z'));
+  } else if (w === 'enclume') {
+    vol(c, D('M2 16Q14 14 20 12H60V26Q46 28 42 38L44 44H52V58H14V44H22L24 38Q20 30 2 16Z'), '#8b94b8', '#454a6e', 4, -4, -5); c.strokeStyle = 'rgba(255,255,255,.75)'; c.lineWidth = 3.5; c.lineCap = 'round'; c.stroke(D('M24 17H54M20 49H44'));
+  } else if (w === 'bombe' || w === 'petard') {
+    c.lineCap = 'round'; for (const [k, l] of [[INK, 9], ['#e2ac62', 4]]) { c.strokeStyle = k; c.lineWidth = l; c.stroke(D('M38 18Q42 6 52 9')); }
+    vol(c, E(29, 39, 23, 22), '#5a5478', '#26203f', 4, -5, -6); vol(c, D('M29 17L41 13L46 22L35 27Z'), '#9aa3c4', '#565c80', 3, -1, -1); shine(c, 20, 30, 6, 4, -.6, .85); star(53, 10, 11, '#ffe25a', '#ff8a2a');
+  } else if (w === 'fusee') {
+    c.save(); c.translate(32, 32); c.rotate(.7); vol(c, D('M-7 18Q0 38 7 18Z'), '#ffd23c', '#ff6a2a', 3.500, -1, -2); vol(c, D('M-12 4L-22 18L-20 24L-8 17ZM12 4L22 18L20 24L8 17Z'), '#ff5b4a', '#b8242f', 3.500, -2, -2); vol(c, D('M0 -33Q18 -12 11 18H-11Q-18 -12 0 -33Z'), '#ffffff', '#b9c8ee', 4, -4, -3); c.save(); c.clip(D('M0 -33Q18 -12 11 18H-11Q-18 -12 0 -33Z')); c.fillStyle = '#ff5b4a'; c.fillRect(-20, -34, 40, 15); c.restore(); c.strokeStyle = INK; c.lineWidth = 4; c.stroke(D('M0 -33Q18 -12 11 18H-11Q-18 -12 0 -33Z')); c.fillStyle = INK; c.fill(E(0, -6, 7.500, 7.500)); c.fillStyle = '#6cc8f5'; c.fill(E(0, -6, 4.500, 4.500)); c.restore();
+  } else if (w === 'ballon') {
+    c.strokeStyle = INK; c.lineWidth = 3.500; c.lineCap = 'round'; c.stroke(D('M32 47Q26 53 33 57Q38 60 34 65')); vol(c, D('M27 50L32 43L37 50Z'), '#ff5470', '#bf1f48', 3, -1, -1); vol(c, D('M32 3Q55 4 54 25Q51 41 32 46Q13 41 10 25Q9 4 32 3Z'), '#ff5470', '#c01f4c', 4, -5, -6); shine(c, 22, 16, 6, 5, -.6, .9);
+  } else if (w === 'geant') {
+    vol(c, D('M10 60Q0 22 18 9Q32 -1 46 9Q64 22 54 60Z'), '#ffc12e', '#cf7f12', 4, -5, -6); shine(c, 20, 18, 6, 4, -.6, .8); c.fillStyle = '#fff'; c.fill(E(25, 27, 6.500, 8)); c.fill(E(40, 27, 6.500, 8)); c.fillStyle = INK; c.fill(E(26, 30, 3.500, 4.500)); c.fill(E(39, 30, 3.500, 4.500)); c.strokeStyle = INK; c.lineWidth = 4; c.lineCap = 'round'; c.stroke(D('M16 16L27 20M49 16L38 20M24 43Q32 49 41 43')); vol(c, E(32, 58, 7, 6), '#ff4f86', '#b81f57', 3, -1, -1);
+  } else if (w === 'aimant') {
+    c.lineCap = 'butt'; const a = 'M14 14V34Q14 51 32 51Q50 51 50 34V14'; c.strokeStyle = INK; c.lineWidth = 23; c.stroke(D('M14 8V34Q14 51 32 51Q50 51 50 34V8')); c.strokeStyle = '#ff4b45'; c.lineWidth = 14.500; c.stroke(D(a)); c.strokeStyle = '#ff9a86'; c.lineWidth = 3; c.stroke(D('M10 26V34Q11 50 25 53')); c.strokeStyle = '#eef3ff'; c.lineWidth = 14.500; c.stroke(D('M14 12V24M50 12V24')); c.strokeStyle = INK; c.lineWidth = 3; c.stroke(D('M5 24H23M41 24H59'));
+  } else if (w === 'echange') {
+    c.lineJoin = 'round'; vol(c, D('M6 18H36V7L59 23L36 39V29H6Z'), '#6cc8f5', '#2a72b8', 4, -3, -3); vol(c, D('M58 41H28V31L5 46L28 62V52H58Z'), '#ffb03a', '#d2661a', 4, -3, -3);
+  } else if (w === 'or') {
+    c.save(); c.translate(32, 33); c.rotate(-.12); vol(c, D('M-19 -28H19Q23 -28 23 -24V24Q23 28 19 28H-19Q-23 28 -23 24V-24Q-23 -28 -19 -28Z'), '#ffe27a', '#e8981c', 4, -4, -5); c.restore(); star(32, 34, 21, '#ffffff', '#ffd23c');
   } else if (w === 'soin') { vol(c, D('M32 57C2 38 4 10 20 10Q29 10 32 19Q35 10 44 10C60 10 62 38 32 57Z'), '#ff5470', '#bf1f48', 4, -4, -5); shine(c, 18, 22, 5, 4, -.6, .7); }
 }
 function crate(c) { // 64 x 96 : parachute puis cagette
