@@ -6,8 +6,11 @@ const hex = s => parseInt(s.slice(1), 16), rnd = (a = 1, b) => b === undefined ?
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- préférences ----------
-const set = { uni: 'hasard', local: 1, bots: 3, lvl: 1, time: 20, q: 'auto', snd: 1, fps: 0, tut: 0, recent: [], name: '', swap: 0, aim: 'cible', full: 0, cut: 0, skins: [{ v: 'patate', h: '' }, { v: 'aubergine', h: '' }, { v: 'radis', h: '' }, { v: 'brocoli', h: '' }] };
+const set = { uni: 'hasard', local: 1, bots: 3, lvl: 1, time: 20, q: 'auto', snd: 1, fps: 0, tut: 0, recent: [], name: '', swap: 0, aim: 'cible', full: 0, cut: 0, mus: 1, mode: '', games: -1, skins: [{ v: 'patate', h: '' }, { v: 'aubergine', h: '' }, { v: 'radis', h: '' }, { v: 'brocoli', h: '' }] };
 try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-2') || '{}')); } catch (e) { /* stockage indisponible */ }
+if (set.games < 0) set.games = set.tut >= 2 || set.recent.length ? 9 : 0; // qui a déjà joué garde tout son arsenal, sans tutoriel
+if (!set.mode) set.mode = set.games ? 'classique' : 'eclair';
+const DEBUT = ['tomate', 'citrouille', 'carotte', 'pois', 'asperge', 'noix', 'saut', 'ressort', 'grappin'], ECOLE = ['tomate', 'citrouille', 'carotte', 'saut'];
 const save = () => { try { localStorage.setItem('patatrac-2', JSON.stringify(set)); } catch (e) { /* idem */ } };
 
 // ---------- qualité graphique ----------
@@ -31,6 +34,7 @@ const Snd = {
   jump() { this.tone(230, 620, .17, 'sine', .16); }, shoot() { this.tone(520, 130, .12, 'square', .07); this.noise(.09, 2600, .16); }, land() { this.tone(150, 70, .09, 'sine', .2); },
   bounce() { this.tone(330, 190, .08, 'triangle', .16); }, splash() { this.noise(.45, 1500, .32, 260); this.tone(420, 90, .3, 'sine', .12); }, ouch() { this.tone(rnd(620, 820), 330, .16, 'triangle', .13); },
   rope() { this.noise(.22, 3200, .2, 900); this.tone(240, 760, .3, 'triangle', .1); }, spring() { this.tone(170, 900, .24, 'triangle', .2); this.tone(340, 1200, .2, 'sine', .1, .08); }, pop() { [0, .05, .09, .15, .19].forEach(w => this.tone(rnd(500, 900), 200, .06, 'square', .07, w)); },
+  feat(n) { [523, 659, 784, 988, 1175].slice(0, 2 + n).forEach((f, i) => { this.tone(f, f, .16, 'square', .06, i * .055); this.tone(f * 2, f * 2, .12, 'triangle', .1, i * .055); }); }, fatal() { this.tone(90, 40, 1.1, 'sine', .4); this.noise(.9, 300, .25, 2400); }, whoosh() { this.noise(1.1, 400, .28, 2600); },
   tick() { this.tone(880, 880, .06, 'square', .05); }, tap() { this.tone(500, 720, .06, 'triangle', .12); }, pick() { [520, 660, 880].forEach((f, i) => this.tone(f, f, .11, 'triangle', .15, i * .07)); },
   win() { [523, 659, 784, 1047, 784, 1047].forEach((f, i) => this.tone(f, f, .2, 'triangle', .2, i * .12)); }, lose() { [392, 330, 262].forEach((f, i) => this.tone(f, f * .95, .28, 'triangle', .18, i * .2)); }
 };
@@ -81,14 +85,14 @@ if (window.Phaser) Post = class extends Phaser.Renderer.WebGL.Pipelines.PostFXPi
 // ---------- état ----------
 const V = { t: 0, z: 1, x: 0, y: 0, w: 1, h: 1, soup: 0, mx: 0 }; // vue : coin et taille en unités du monde
 const G = { mode: 'menu', sim: null, B: null, step: 1, who: [], plans: [], wins: {}, speed: 1, slow: 0, acc: 0, wait: 0, paused: false };
-let S = null, K = 1, gSoup, gAim, gBar, ghost, hand, lens, mark, nums = []; // scène Phaser
+let S = null, K = 1, gSoup, gAim, gBar, gTalk, ghost, hand, lens, mark, nums = []; // scène Phaser
 
 // ---------- atlas : tous les sprites dans une seule texture ----------
 function buildAtlas() {
-  K = L.atlas; const c = Art.cv(640 * K, 1300 * K), x = c.x, fr = {}; let px = 0, py = 0, rowH = 0;
+  K = L.atlas; const c = Art.cv(640 * K, 1360 * K), x = c.x, fr = {}; let px = 0, py = 0, rowH = 0;
   const put = (n, w, h, draw) => { if (px + w > 640) { px = 0; py += rowH; rowH = 0; } x.save(); x.scale(K, K); x.translate(px, py); draw(x); x.restore(); fr[n] = [px, py, w, h]; px += w + 2; rowH = Math.max(rowH, h + 2); };
   for (const q of G.sim.chars) for (const e of ['idle', 'air', 'hurt', 'win', 'blink']) put('p' + q.id + e, 124, 178, c => Art.look(c, q.veg, e));
-  for (const w of [...ARSENAL, 'pea', 'pepin', 'popcorn', 'grain', 'soin', 'ressort', 'grappin']) put(w, 64, 66, c => Art.weapon(c, w));
+  for (const w of [...ARSENAL, 'pea', 'pepin', 'popcorn', 'grain', 'soin', 'ressort', 'grappin', 'tonneau', 'tremplin', 'meteore', 'fantome']) put(w, 64, 66, c => Art.weapon(c, w));
   put('box', 64, 64, Art.box); put('chute', 64, 66, Art.crate); put('puff', 66, 64, Art.puff); put('glow', 64, 64, c => Art.glow(c, 64));
   put('cloud', 220, 92, Art.cloud); for (let i = 0; i < 3; i++) put('tuft' + i, 42, 40, c => Art.tuft(c, G.B, i));
   put('ring', 128, 128, c => { c.strokeStyle = '#fff'; c.lineWidth = 9; c.beginPath(); c.arc(64, 64, 56, 0, 7); c.stroke(); });
@@ -110,20 +114,20 @@ const face = (k, ex) => { const n = 'look' + k.id + (k.hat || '') + ex; return u
 const thumb = (kind, id, ex) => urls[kind + id + ex] || (urls[kind + id + ex] = (() => { const c = kind === 'veg' ? Art.cv(248, 292) : Art.cv(128, 132); c.x.scale(2, 2); kind === 'veg' ? Art.veg(c.x, id, ex) : Art.weapon(c.x, id); return c.toDataURL(); })());
 
 // ---------- monde ----------
-const T = 200; let tiles = [], TS = 1, dirty = new Set(), tufts = [], actors = [], shots = new Map(), boxes = new Map(), bg = [], clouds = [], floats = [], motes = [];
+const T = 200; let tiles = [], TS = 1, dirty = new Set(), tufts = [], actors = [], shots = new Map(), boxes = new Map(), props = new Map(), bg = [], clouds = [], floats = [], motes = [];
 function region() { // zone libre à l'écran, en px CSS
   const w = innerWidth, h = innerHeight;
   if (G.mode === 'menu') { const a = $('menu').querySelector('header').getBoundingClientRect(), b = $('menu').querySelector('.sheet').getBoundingClientRect(); return b.left > a.right - 4 ? { x: 0, y: a.bottom, w: b.left, h: h - a.bottom } : { x: 0, y: a.bottom, w, h: Math.max(60, b.top - a.bottom + 6) }; }
-  const a = $('hud').getBoundingClientRect().bottom, p = $('panel').offsetHeight; return { x: 0, y: a, w, h: h - a - p + 14 };
+  const a = $('hud').getBoundingClientRect().bottom, p = $('panel').offsetHeight, row = h > 480 ? 46 : 0; return { x: 0, y: a + row, w, h: h - a - row - p + 14 }; // sous la rangée de boutons, sauf en paysage
 }
 /** Fiche d'un niveau : tout ce qu'il faut pour le recréer à l'identique sur un autre appareil. */
 /** Grande carte, en hauteur si quelqu'un joue en portrait, un peu plus petite à deux ou trois. a = hauteur / largeur de l'écran. */
-function worldSize(a, n = 4) { const f = [1, 1, .82, .92, 1][n] || 1; return a >= .95 ? [Math.round(1160 * f), Math.round(clamp(1160 * a, 1350, 1620) * f)] : [Math.round(2100 * f), Math.round(1050 * f)]; }
+function worldSize(a, n = 4, fast = false) { const f = ([1, 1, .82, .92, 1][n] || 1) * (fast ? .77 : 1); return a >= .95 ? [Math.round(1160 * f), Math.round(clamp(1160 * a, 1350, 1620) * f)] : [Math.round(2100 * f), Math.round(1050 * f)]; }
 function newSpec(menu, players = 4) {
   const r = region(); let W, H;
-  if (menu) { H = 260; W = Math.round(clamp(260 * r.w / r.h, 420, 1600)); } else [W, H] = worldSize(r.h / r.w, players);
+  if (menu) { H = 260; W = Math.round(clamp(260 * r.w / r.h, 420, 1600)); } else [W, H] = worldSize(r.h / r.w, players, set.mode === 'eclair');
   const u = set.uni === 'hasard' ? pick(UNI.filter(x => x.id !== G.lastU)).id : set.uni; if (!menu) G.lastU = u;
-  return { seed: Math.floor(Math.random() * 2 ** 31), uni: u, pal: rnd() < .6 ? 0 : 1, W, H, avoid: set.recent };
+  return { seed: Math.floor(Math.random() * 2 ** 31), uni: u, pal: rnd() < .6 ? 0 : 1, W, H, avoid: set.recent, fast: !menu && set.mode === 'eclair' };
 }
 /** Habille les joueurs. list[i] = { v, h } choisi, ou null pour un bot : il prend un légume encore libre et parfois un accessoire. Chacun a sa couleur. */
 function dress(list, seed) {
@@ -139,7 +143,7 @@ function newWorld(menu, players, spec = newSpec(menu, players.length)) {
   G.U = u; G.B = { mote: u.mote, ...pal, world: u.id, seed: spec.seed % 1e6, sx: q() < .5 ? .14 + q() * .22 : .64 + q() * .22, sy: .13 + q() * .13 };
   G.level = `${u.lieu[Math.floor(q() * u.lieu.length)]} ${u.de[Math.floor(q() * u.de.length)]}`;
   G.sim = new Sim({ ...spec, uni: u.phys, players, menu });
-  if (!menu) { set.recent = [G.sim.layout, ...spec.avoid].slice(0, 3); save(); }
+  Musique.joue(u.id); if (!menu && !spec.tuto) { set.recent = [G.sim.layout, ...spec.avoid].slice(0, 3); save(); }
   V.soup = G.sim.soup; G.holes = [];
   buildAtlas(); layout(true); buildTerrain(); buildActors();
 }
@@ -170,6 +174,7 @@ function goal() {
     const hw = V.r.w / C.z / 2, hh = C.rh / C.z / 2, m = .74, ox = d.t.x - C.x, oy = d.t.y - C.y; return { x: C.x + Math.sign(ox) * Math.max(0, Math.abs(ox) - hw * m), y: C.y + Math.sign(oy) * Math.max(0, Math.abs(oy) - hh * m), z: C.z };
   }
   if (d && d.kind !== 'pan') return null; if (G.view === 'free') return G.look || null; if (G.view === 'all') return all;
+  if (G.mode === 'plan' && G.plan.ghost) return all;
   if (G.mode === 'plan') {
     const c = s.chars[G.cur], p = G.plan, foes = alive.filter(q => q !== c).map(at);
     if (G.step === 1) { const q = [[c.x, c.y - 30]]; if (p.jump) q.push([p.land.x, p.land.y]); return p.m === 'saut' ? { x: c.x, y: c.y - 30, z: V.near } : frameOn([...q, [c.x - 200, c.y], [c.x + 200, c.y - 260], ...(G.reach || []).map(at)], 70); } // on voit tout ce qui est à portée
@@ -177,15 +182,18 @@ function goal() {
     for (let i = 0; i < p.path.length; i += 4) pts.push(p.path[i]); if (p.at) pts.push([p.at.x, p.at.y]); pts.push(p.hit || p.path[p.path.length - 1]);
     for (const q of pts) q[1] = Math.max(q[1], -160); return frameOn(pts, 120);
   }
+  if (fatal()) return { x: G.fin.x, y: Math.min(G.fin.y, s.soup) - 30, z: Math.min(1.7, V.near * 1.35) }; // gros plan sur le coup décisif
   if (G.mode === 'resolve') {
     const pts = [...s.projs.map(p => [p.x, Math.max(p.y, -160)]), ...alive.filter(c => !c.ground).map(at), ...hot.map(at)]; return pts.length && s.t > .25 ? frameOn(pts, 190, V.near * .92) : frameOn(alive.map(at), 130);
   }
   if (G.mode === 'over') { const w = s.chars[s.winner]; return w ? { x: w.x, y: w.y - 20, z: V.near } : all; }
   return G.mode === 'intro' || G.mode === 'ready' ? all : null;
 }
+/** Sommes-nous juste avant ou juste après le coup qui termine la partie ? */
+const fatal = () => G.mode === 'resolve' && G.fin && G.n > G.fin.i - 40 && G.n < G.fin.i + 26 && G.view === 'auto';
 function moveCam(dt) {
   const down = $('panel').classList.contains('down'); C.rh += ((V.r.h + (down ? V.pan - 40 : 0)) - C.rh) * Math.min(1, dt * 4); for (let i = hot.length - 1; i >= 0; i--) if ((hot[i].t -= dt) <= 0) hot.splice(i, 1);
-  const g = goal(); if (g) { const k = 1 - Math.exp(-dt * (G.view === 'free' ? 7 : G.mode === 'plan' && G.step === 2 ? 3 : 4)); C.x += (g.x - C.x) * k; C.y += (g.y - C.y) * k; C.z *= Math.exp(Math.log(g.z / C.z) * k); }
+  const g = goal(); if (g) { const k = 1 - Math.exp(-dt * (G.view === 'free' ? 7 : G.mode === 'plan' && G.step === 2 ? 3 : fatal() ? 9 : 4)); C.x += (g.x - C.x) * k; C.y += (g.y - C.y) * k; C.z *= Math.exp(Math.log(g.z / C.z) * k); }
   lookAt();
 }
 /** Retour à la caméra automatique. */
@@ -237,7 +245,8 @@ function crumb(runs) { // efface une miette, contour compris
 }
 function buildActors() {
   actors.forEach(a => { a.im.destroy(); a.sh.destroy(); a.wp.destroy(); a.ed.destroy(); if (a.nm) a.nm.destroy(); }); shots.forEach(o => o.destroy()); shots.clear(); boxes.forEach(o => { o.b.destroy(); o.c.destroy(); }); boxes.clear(); floats.forEach(f => f.im.destroy());
-  actors = G.sim.chars.map(c => ({ c, sh: spr('shade', c.x, c.y, 19), im: spr('p' + c.id + 'idle', c.x, c.y, 21).setOrigin(.5, 114 / 178), wp: spr('tomate', c.x, c.y, 22).setVisible(false), ed: spr('p' + c.id + 'idle', 0, 0, 47).setOrigin(.5, 104 / 178).setVisible(false), sq: 0, sv: 0, hurt: 0, blink: rnd(1, 4), dir: c.x > G.sim.W / 2 ? -1 : 1, rot: 0, frame: '', p: rnd(6), nm: G.names && G.mode !== 'menu' && S.add.text(0, 0, G.names[c.id], { fontFamily: 'Nunito, sans-serif', fontStyle: '900', fontSize: '30px', color: '#ffffff', stroke: INK, strokeThickness: 8 }).setOrigin(.5, 1).setScale(.5).setDepth(25) }));
+  props.forEach(o => o.im.destroy()); props.clear();
+  actors.forEach(a => { if (a.talk) a.talk.destroy(); a.gh.destroy(); }); actors = G.sim.chars.map(c => ({ c, gx: c.x, gh: spr('fantome', 0, 0, 25).setVisible(false), sh: spr('shade', c.x, c.y, 19), im: spr('p' + c.id + 'idle', c.x, c.y, 21).setOrigin(.5, 114 / 178), wp: spr('tomate', c.x, c.y, 22).setVisible(false), ed: spr('p' + c.id + 'idle', 0, 0, 47).setOrigin(.5, 104 / 178).setVisible(false), sq: 0, sv: 0, hurt: 0, blink: rnd(1, 4), dir: c.x > G.sim.W / 2 ? -1 : 1, rot: 0, frame: '', p: rnd(6), nm: G.names && G.mode !== 'menu' && S.add.text(0, 0, G.names[c.id], { fontFamily: 'Nunito, sans-serif', fontStyle: '900', fontSize: '30px', color: '#ffffff', stroke: INK, strokeThickness: 8 }).setOrigin(.5, 1).setScale(.5).setDepth(25) }));
   const deep = Array.from({ length: L.hi ? 26 : L.rich ? 18 : 12 }, (_, i) => ({ im: spr(['carotte', 'pea', 'pea', 'tomate', 'artichaut'][i % 5], 0, 0, 40.5).setTint(hex(G.B.soup)).setAlpha(.34), x: G.sim.W * (1.5 * (i + rnd()) / (L.hi ? 26 : L.rich ? 18 : 12) - .25), s: rnd(.5, 1.15), p: rnd(6), deep: rnd(48, 190) }));
   floats = Array.from({ length: L.hi ? 18 : L.rich ? 12 : 8 }, () => { const im = spr(pick(['pea', 'pea', 'carotte', 'tomate']), 0, 0, 41); return { im, x: rnd(-200, G.sim.W + 200), s: rnd(.22, .42), p: rnd(6) }; }).concat(deep);
 }
@@ -260,8 +269,8 @@ function stepFx(dt) {
     if (p.d === 31 && m.y > V.soup + 4) p.t = p.l;
   }
 }
-const JUICE = { tomate: 0xff4a37, citrouille: 0xff9a2a, pois: 0xa6e84a, pepin: 0xff5d7a, carotte: 0xff8b2e, pasteque: 0xff5170, artichaut: 0x9be060, asperge: 0xb7e86a, banane: 0xffdf4a, mais: 0xffd23c, popcorn: 0xfff0c0, noix: 0xe9d3b0, ail: 0xe3b8ff, haricot: 0xff6a5a, grain: 0xff6a5a };
-const WORDS = { tomate: ['SPLOTCH !', 'PAF !'], citrouille: ['BADABOUM !', 'BOUM !'], carotte: ['KRAC !', 'BROUM !'], pasteque: ['SPLASH !'], artichaut: ['ZBOUM !'], asperge: ['FCHHH… BAM !'], banane: ['BANG !'], noix: ['TCHOC !'], ail: ['SLUUURP !'] };
+const JUICE = { tomate: 0xff4a37, citrouille: 0xff9a2a, pois: 0xa6e84a, pepin: 0xff5d7a, carotte: 0xff8b2e, pasteque: 0xff5170, artichaut: 0x9be060, asperge: 0xb7e86a, banane: 0xffdf4a, mais: 0xffd23c, popcorn: 0xfff0c0, noix: 0xe9d3b0, ail: 0xe3b8ff, haricot: 0xff6a5a, grain: 0xff6a5a, tonneau: 0xff8a3a, meteore: 0xff7a2a, fantome: 0xcfe0ff };
+const WORDS = { tomate: ['SPLOTCH !', 'PAF !'], citrouille: ['BADABOUM !', 'BOUM !'], carotte: ['KRAC !', 'BROUM !'], pasteque: ['SPLASH !'], artichaut: ['ZBOUM !'], asperge: ['FCHHH… BAM !'], banane: ['BANG !'], noix: ['TCHOC !'], ail: ['SLUUURP !'], tonneau: ['KABOUM !'], meteore: ['CRAAAC !'] };
 const N = n => Math.max(1, Math.round(n * L.fx));
 function word(t, x, y, c, size = 34, life = .8) {
   const o = S.add.text(x, y, t, { fontFamily: '"Lilita One", sans-serif', fontSize: size * 2 + 'px', color: c, stroke: INK, strokeThickness: size * .36 }).setOrigin(.5).setDepth(46).setScale(.1 * V.big).setRotation(rnd(-.14, .14));
@@ -285,8 +294,17 @@ function boom(e) {
   if (big || L.post) { const o = waves.reduce((a, b) => b.f < a.f ? b : a); Object.assign(o, { x, y, r: 6, f: clamp(r * .13, 2, 13), v: 520 + r * 2 }); }
   if (w === 'ail') for (let i = 0, n = N(54); i < n; i++) { const a = rnd(6.283), q = rnd(110, 210); fx(i % 3 ? 'drop' : 'puff', x + Math.cos(a) * q, y + Math.sin(a) * q, { vx: -Math.cos(a) * q * 2.4, vy: -Math.sin(a) * q * 2.4, s: rnd(.4, .9), e: .1, l: .42, c: pick([0xffffff, 0xe3b8ff, 0xc28be8]), d: 35 }); } // tout est aspiré
   if (w === 'noix') for (let i = 0; i < 3; i++) fx('ring', x, y, { t: -i * .07, s: .1, e: 2.6 - i * .4, l: .45, a: .9, c: 0xffffff, d: 35 });
-  if (big && WORDS[w]) word(pick(WORDS[w]), x, y - r - 26, w === 'artichaut' ? '#d9ff8a' : '#ffe25a', 26 + r * .16);
+  if (big && WORDS[w] && !e.mute) word(pick(WORDS[w]), x, y - r - 26, w === 'artichaut' ? '#d9ff8a' : '#ffe25a', 26 + r * .16);
 }
+/** Un beau coup : grand mot, éclat et petite fanfare. On garde le meilleur pour l'écran de fin. */
+function feat(t, x, y, n, by) {
+  if (V.t - (G.featT || -9) < .5 && n <= (G.featN || 0)) return; G.featT = V.t; G.featN = n; Snd.feat(n); word(t, x, y - 74 * V.big, ['#ffffff', '#ffe25a', '#ffb03a', '#ff7ad0'][Math.min(3, n)], 34 + n * 6, 1.25);
+  for (let i = 0, k = N(14 + n * 8); i < k; i++) { const a = i / k * 6.283; fx('drop', x, y, { vx: Math.cos(a) * (260 + n * 60), vy: Math.sin(a) * (260 + n * 60), dr: 3, s: .7, e: .1, l: .7, c: pick([0xffe25a, 0xffffff, 0xff7ad0]), d: 45 }); } fx('ring', x, y, { s: .3, e: 2.2 + n * .4, l: .5, a: .9, c: 0xffe25a, d: 45 });
+  if (by >= 0 && (!G.best || n > G.best.n)) G.best = { n, t, by };
+}
+/** Bulle de parole au-dessus d'un légume, ou de son fantôme. */
+function talk(i, t, life = 1.7) { const a = actors[i]; if (!a) return; if (!a.talk) a.talk = S.add.text(0, 0, '', { fontFamily: '"Lilita One", sans-serif', fontSize: '36px', color: INK }).setOrigin(.5).setDepth(49); a.talk.setText(t); a.tt = life; a.tl = life; }
+const boast = ['Haha !', 'Et paf !', 'Trop facile !', 'Oups… pardon !', 'Bon appétit !'], whine = ['Aïe…', 'Tu vas voir !', 'Hé, doucement !', 'Même pas mal !'];
 function splash(x, y, big) {
   Snd.splash(); const c = [hex(G.B.soup), hex(G.B.soupHi)];
   for (let i = 0, n = N(big ? 46 : 16); i < n; i++) { const a = -Math.PI / 2 + rnd(-.7, .7), q = rnd(140, big ? 620 : 330); fx('drop', x + rnd(-14, 14), y - 2, { vx: Math.cos(a) * q, vy: Math.sin(a) * q, g: 1100, s: rnd(.3, big ? 1.1 : .6), e: .15, l: rnd(.5, 1.1), c: pick(c), d: 42 }); }
@@ -301,20 +319,29 @@ function handle(e) {
     case 'carve': { const p = Art.E(e.x, e.y, e.r, e.r); crater(e.x - e.r, e.y - e.r, e.x + e.r, e.y + e.r, p, m => Art.E(e.x, e.y, e.r + m, e.r + m)); if (e.r < 20) fx('clod', e.x, e.y, { vx: rnd(-160, 160), vy: rnd(-260, -60), g: 900, s: rnd(.3, .6), l: .6, c: hex(G.B.dirtHi), vr: 9, d: 31 }); break; }
     case 'carveRect': { const q = m => { const p = new Path2D(); p.roundRect(e.x0 - m, e.y0 - m, e.x1 - e.x0 + 2 * m, e.y1 - e.y0 + 2 * m, 4 + m); return p; }; crater(e.x0, e.y0, e.x1, e.y1, q(0), q); break; }
     case 'crumb': G.holes.push([e.runs]); crumb(e.runs); fx('clod', e.runs[0][0], e.runs[0][1], { vy: -60, g: 900, s: .5, l: .7, c: hex(G.B.dirt), vr: 6, d: 31 }); break;
-    case 'boom': boom(e); break;
+    case 'boom': { const by = e.owner, foes = e.hits.filter(i => i !== by); e.mute = foes.length > 1; boom(e); if (e.w === 'tonneau') { G.kegs++; if (G.kegs === 2) feat('RÉACTION EN CHAÎNE !', e.x, e.y, 2, by); }
+      if (by < 0) break; const shooter = G.sim.chars[by], far = Math.hypot(shooter.x - e.x, shooter.y - e.y), v = foes.length === 1 && G.sim.chars[foes[0]];
+      if (foes.length > 2) feat('TRIPLE TOUCHE !', e.x, e.y, 3, by); else if (foes.length > 1) feat('DOUBLE TOUCHE !', e.x, e.y, 2, by);
+      else if (v && e.air && WEAPONS[e.w].r > 45) feat('AU VOL !', e.x, e.y, 1, by); else if (v && far > 760) feat('TIR DU SIÈCLE !', e.x, e.y, 2, by); else if (v && WEAPONS[e.w].dmg > 38 && Math.hypot(v.x - e.x, v.y - 5 - e.y) < 44) feat('EN PLEINE POIRE !', e.x, e.y, 0, by);
+      else if (!foes.length && e.hits.includes(by) && e.w !== 'tonneau') word('Auto-purée !', e.x, e.y - 70, '#ffffff', 26); break; }
     case 'jump': if (!e.ok) { word('Raté !', e.x, e.y - 50, '#ffffff', 24); break; }
-      if (e.m === 'grappin') { Snd.rope(); a.sv = -4; break; } if (e.m === 'ressort') { Snd.spring(); word('BOING !', e.x, e.y - 60, '#9fe0ff', 28); fx('ressort', e.x, e.y + R, { s: .5, e: .9, vy: 60, g: 500, vr: 5, l: .8, d: 22 }); } else Snd.jump(); a.sv = -7; for (let i = 0; i < N(8); i++) fx('puff', e.x + rnd(-12, 12), e.y + R, { vx: rnd(-90, 90), vy: rnd(-30, 0), dr: 4, s: .2, e: .5, l: .4, a: .8, d: 20 }); break;
+      if (e.m === 'grappin') { Snd.rope(); a.sv = -4; break; } if (e.m === 'ressort') { Snd.spring(); word('BOING !', e.x, e.y - 60, '#9fe0ff', 28); fx('ressort', e.x, e.y + R, { s: .5, e: .9, vy: 60, g: 500, vr: 5, l: .8, d: 22 }); } else Snd.jump(); Voix.dit('hop', a.c.veg.id, .12); a.sv = -7; for (let i = 0; i < N(8); i++) fx('puff', e.x + rnd(-12, 12), e.y + R, { vx: rnd(-90, 90), vy: rnd(-30, 0), dr: 4, s: .2, e: .5, l: .4, a: .8, d: 20 }); break;
     case 'land': a.sv = clamp(e.v / 55, 2, 9); if (e.v > 260) { Snd.land(); for (let i = 0; i < N(8); i++) fx('puff', e.x, e.y, { vx: rnd(-130, 130), vy: rnd(-40, 0), dr: 5, s: .15, e: .45, l: .35, a: .8, d: 20 }); } break;
     case 'shoot': { Snd.shoot(); a.sv = 5; a.dir = e.v.x < 0 ? -1 : 1; const q = Math.atan2(e.v.y, e.v.x); for (let i = 0; i < N(9); i++) fx('puff', e.x + Math.cos(q) * 34, e.y + Math.sin(q) * 34, { vx: Math.cos(q + rnd(-.6, .6)) * rnd(60, 240), vy: Math.sin(q + rnd(-.6, .6)) * rnd(60, 240), dr: 5, s: .15, e: .5, l: .35, d: 24 }); break; }
     case 'pop': Snd.pop(); word('POP !', e.x, e.y - 30, '#ffe25a', 30); for (let i = 0; i < N(22); i++) { const q = rnd(6.283), z = rnd(60, 320); fx('puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .2, e: .6, l: .5, c: pick([0xffffff, 0xffe9a0]), d: 33 }); } break;
+    case 'boing': { Snd.spring(); word('BOING !', e.x, e.y - 60, '#9fe0ff', 28); a.sv = -9; const o = props.get(G.sim.props[e.i]); if (o) o.sq = 1; Voix.dit('youpi', a.c.veg.id, .12); break; }
+    case 'meteors': Snd.whoosh(); word('Météorites !', V.x + V.w / 2, V.y + V.h * .28, '#ffb03a', 34); break;
+    case 'haunt': a.gx = e.x; talk(e.id, 'Bouh !', 1); Voix.dit('bouh', a.c.veg.id, .2); break;
     case 'bounce': case 'thud': Snd.bounce(); break;
     case 'bump': Snd.bounce(); word('Pousse-toi !', e.x, e.y - 50, '#ffffff', 20, .5); break;
     case 'clash': word('Collision !', e.x, e.y - 60, '#ffffff', 24); break;
     case 'dig': Snd.noise(.45, 500, .3, 300); break;
     case 'splash': splash(e.x, e.y, e.big); if (e.id !== undefined) word('Chaud !', e.x, e.y - 90, '#ffd05a', 28); break;
-    case 'hurt': a.hurt = .8; Snd.ouch(); word('-' + e.n, e.x, e.y - 48, '#ff6b5e', 20 + Math.min(18, e.n * .4)); if (e.n > 25 && rnd() < .4) word(pick(ouch), e.x, e.y + 44, '#ffffff', 19); hud(); break;
-    case 'die': { if (e.how !== 'soup') G.slow = .45; hud(); const d = G.sim.chars[e.id], v = d.veg; say(e.how === 'soup' ? `${called(d)} finit dans la soupe !` : `${called(d)} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
-    case 'beat': say(e.n === 1 ? '1er temps' : '2e temps', 750); break;
+    case 'hurt': a.hurt = .8; Snd.ouch(); if (V.t - (G.cry || 0) > .16) { G.cry = V.t; Voix.dit(e.n > 25 ? 'aie' : 'oh', a.c.veg.id, .22); } word('-' + e.n, e.x, e.y - 48, '#ff6b5e', 20 + Math.min(18, e.n * .4)); if (e.n > 25 && rnd() < .4) word(pick(ouch), e.x, e.y + 44, '#ffffff', 19); hud(); break;
+    case 'die': { if (e.how !== 'soup' && !G.fin) G.slow = .45; hud(); const d = G.sim.chars[e.id], v = d.veg; a.gx = clamp(e.x, 60, G.sim.W - 60); Voix.dit('chute', v.id, .26);
+      G.dead.push(V.t); if (G.dead.length > 1 && V.t - G.dead[G.dead.length - 2] < 2.2) feat(G.dead.length > 2 ? 'TRIPLE K.O. !' : 'DOUBLE K.O. !', e.x, e.y - 40, 3, e.by); else if (e.how === 'soup' && e.by >= 0 && e.by !== e.id) feat('BON BAIN !', e.x, e.y - 40, 1, e.by);
+      if (e.by >= 0 && e.by !== e.id && G.who[e.by] === 'bot') setTimeout(() => talk(e.by, pick(boast)), 500); say(e.how === 'soup' ? `${called(d)} finit dans la soupe !` : `${called(d)} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
+    case 'beat': if (G.game && !G.sim.fast || e.n === 2) say(e.n === 1 ? '1er temps' : '2e temps', 700); break;
     case 'warn': say('Attention, la soupe va monter !', 1400); break;
     case 'pick': Snd.pick(); word(e.kind === 'soin' ? '+35 PV' : '+1 ' + (WEAPONS[e.kind] || MOVES[e.kind]).name, e.x, e.y - 40, '#b9ff6b', 24); fx('glow', e.x, e.y, { s: 2, e: .3, l: .4, c: 0xb9ff6b, add: true, d: 36 }); hud(); break;
     case 'rise': say('La soupe monte !', 1200); break;
@@ -335,9 +362,16 @@ function rope(g, x, y, h, t = 1) {
   const x1 = x + (h.x - x) * t, y1 = y + (h.y - y) * t; g.lineStyle(7, hex(INK), 1).lineBetween(x, y, x1, y1); g.lineStyle(3.5, 0xe2ac62, 1).lineBetween(x, y, x1, y1);
   g.fillStyle(hex(INK), 1).fillCircle(x1, y1, 9); g.fillStyle(0xc3cede, 1).fillCircle(x1, y1, 5.5);
 }
+const mixTint = c => { const m = v => v + (255 - v) * .55 | 0; return m(c >> 16) << 16 | m(c >> 8 & 255) << 8 | m(c & 255); };
 const mix = (o, k) => o['p' + k] === undefined ? o[k] : o['p' + k] + (o[k] - o['p' + k]) * G.al;
 function drawActors(dt) {
-  gBar.clear();
+  gBar.clear(); gTalk.clear();
+  for (const a of actors) { // fantômes des éliminés, et bulles
+    const c = a.c, on = !c.alive && G.mode !== 'menu', b = V.big, me = G.mode === 'plan' && G.cur === c.id; a.gh.visible = on; let x = c.x, y = c.y - 74 * b;
+    if (on) { const tx = me && G.plan.at ? G.plan.at.x : a.gx; a.gy = a.gy || c.y; a.fx = (a.fx ?? c.x) + (tx - (a.fx ?? c.x)) * Math.min(1, dt * 5); a.gy += (Math.max(V.y + (V.r.y + 34) / V.z, -10) + Math.sin(V.t * 2 + a.p) * 7 - a.gy) * Math.min(1, dt * 2.2); x = a.fx; y = a.gy + 46 * b; a.gh.setPosition(x, a.gy).setScale((me ? .72 : .56) * b / K).setAlpha(me ? .95 : .68).setTint(mixTint(hex(c.veg.col))).setRotation(Math.sin(V.t * 1.7 + a.p) * .12); }
+    if (!a.talk) continue; a.tt -= dt; const t = a.talk; t.visible = a.tt > 0; if (a.tt <= 0) continue; const u = Math.min(1, (a.tl - a.tt) * 8, a.tt * 6), z = .5 * Math.max(b, .55 / V.z) * u, w = t.width * z / 2 + 11 * z * 2, h = 26 * z * 1.25, yy = on ? y + 10 : y - h; x = clamp(x, V.x + w + 6, V.x + V.w - w - 6);
+    t.setPosition(x, yy).setScale(z); const k = on ? -1 : 1; gTalk.fillStyle(hex(INK), 1).fillRoundedRect(x - w - 4, yy - h - 4, 2 * w + 8, 2 * h + 8, h * .8).fillTriangle(x - 13, yy + k * h * .8, x + 13, yy + k * h * .8, x, yy + k * (h + 19)); gTalk.fillStyle(0xffffff, 1).fillRoundedRect(x - w, yy - h, 2 * w, 2 * h, h * .7).fillTriangle(x - 8, yy + k * h * .8, x + 8, yy + k * h * .8, x, yy + k * (h + 11));
+  }
   for (const a of actors) {
     const c = a.c, on = c.alive; a.im.visible = a.sh.visible = on; a.wp.visible = false; if (a.nm) a.nm.visible = on; if (!on) continue;
     const x = mix(c, 'x'), y = mix(c, 'y'), air = !c.ground, won = G.mode === 'over' && G.sim.winner === c.id, b = V.big, foot = y + R;
@@ -357,16 +391,25 @@ function drawShots() {
   const sim = G.sim, seen = new Set(sim.projs);
   shots.forEach((im, p) => { if (!seen.has(p)) { im.destroy(); shots.delete(p); } });
   for (const p of sim.projs) {
-    let im = shots.get(p); const w = p.w === 'pois' ? 'pea' : p.w, zs = { pea: .26, pepin: .32, popcorn: .36, grain: .34 }[w] || .56; if (!im) { im = spr(w, p.x, p.y, 26); im.setScale(zs / K); shots.set(p, im); p.tr = []; }
+    let im = shots.get(p); const w = p.w === 'pois' ? 'pea' : p.w, zs = { pea: .26, pepin: .32, popcorn: .36, grain: .34, meteore: .95, fantome: .5 }[w] || .56; if (!im) { im = spr(w === 'fantome' ? 'tomate' : w, p.x, p.y, 26); im.setScale(zs / K); shots.set(p, im); p.tr = []; }
     const x = mix(p, 'x'), y = mix(p, 'y'); im.setScale(zs * V.big / K).setPosition(x, y).setRotation(p.w === 'carotte' || p.w === 'asperge' ? Math.atan2(p.vy, p.vx) : p.stuck ? 0 : V.t * (p.vx < 0 ? -9 : 9));
     if (WEAPONS[p.w].fuse && WEAPONS[p.w].fuse - p.age < .7) im.setScale((.56 + Math.sin(V.t * 34) * .09) * V.big / K);
     p.tr.push(x, y); if (p.tr.length > 26) p.tr.splice(0, 2);
-    const col = hex(sim.chars[p.owner].veg.col), n = p.tr.length / 2, k = (p.r > 6 ? 1 : .55) * V.big; // traînée à la couleur du tireur
+    const col = p.owner < 0 ? 0xff8a2a : p.w === 'fantome' ? 0xe6eeff : hex(sim.chars[p.owner].veg.col), n = p.tr.length / 2, k = (p.r > 12 ? 2 : p.r > 6 ? 1 : .55) * V.big; if (p.owner < 0 && rnd() < .6) fx('glow', x + rnd(-8, 8), y + rnd(-8, 8), { vx: rnd(-40, 40), vy: rnd(-90, -10), s: rnd(.5, 1.1), e: .1, l: rnd(.3, .7), c: pick([0xff7a20, 0xffd050]), add: true, d: 25 }); // traînée à la couleur du tireur
     for (let i = 1; i < n; i++) { gBar.lineStyle(12 * k * i / n + 1, col, .75 * i / n); gBar.lineBetween(p.tr[i * 2 - 2], p.tr[i * 2 - 1], p.tr[i * 2], p.tr[i * 2 + 1]); }
     if (rnd() < (L.hi ? .8 : L.rich ? .45 : .16)) fx('puff', x, y, { s: .22 * k, e: .5 * k, l: .5, a: .55, vr: 2, r: rnd(6), d: 24 }); if (L.rich) fx('glow', x, y, { s: .9 * k, e: .1, l: .25, c: col, add: true, a: .5, d: 25 });
   }
   const now = new Set(sim.crates); boxes.forEach((o, k) => { if (!now.has(k)) { o.b.destroy(); o.c.destroy(); boxes.delete(k); } });
   for (const k of sim.crates) { let o = boxes.get(k); if (!o) boxes.set(k, o = { c: spr('chute', 0, 0, 17), b: spr('box', 0, 0, 18) }); const y = mix(k, 'y'); o.b.setPosition(k.x, y + 18 - 18 * V.big).setScale(.56 * V.big / K); o.c.setPosition(k.x, y + 18 - 52 * V.big).setScale(.85 * V.big / K).setVisible(!k.ground); }
+}
+/** Tonneaux et trampolines. */
+function drawProps(dt) {
+  const now = new Set(G.sim.props); props.forEach((o, k) => { if (!now.has(k)) { o.im.destroy(); props.delete(k); } });
+  for (const k of G.sim.props) {
+    let o = props.get(k); if (!o) props.set(k, o = { im: spr(k.k, 0, 0, k.k === 'tremplin' ? 16 : 18).setOrigin(.5, 1), sq: 0, p: rnd(6) }); o.sq = Math.max(0, o.sq - dt * 2.4); const b = 1 + (V.big - 1) * .7, y = mix(k, 'y') + 17;
+    if (k.k === 'tremplin') { const q = o.sq ? Math.sin(o.sq * 18) * o.sq * .35 : 0; o.im.setPosition(k.x, y).setScale(.86 * b / K * (1 - q * .4), .5 * b / K * (1 + q)); }
+    else { const h = k.fuse ? .12 : 0; o.im.setPosition(k.x + (h ? rnd(-3, 3) : 0), y).setScale((.62 + h + Math.sin(V.t * 2.4 + o.p) * .008) * b / K).setTint(h && V.t * 20 % 2 < 1 ? 0xffb0a0 : 0xffffff); }
+  }
 }
 /** Ce qui arrive : colis de la prochaine manche et niveau futur de la soupe. */
 function drawSoon() {
@@ -375,6 +418,11 @@ function drawSoon() {
     const u = V.t * 1.1 % 1, b = Math.sin(V.t * 4) * 3; gAim.lineStyle(3, 0xffffff, .8 * (1 - u)).strokeCircle(k.x, k.y + 4, 18 + u * 26);
     gAim.fillStyle(0xffffff, .5); for (let y = k.y - 100; y < k.y - 58; y += 14) gAim.fillTriangle(k.x - 8, y + V.t * 30 % 14, k.x + 8, y + V.t * 30 % 14, k.x, y + 8 + V.t * 30 % 14);
     mark.box.setPosition(k.x, k.y + 22 - 17 * V.big).setScale(.5 * V.big / K).setAlpha(.6); mark.ic.setFrame(k.kind).setPosition(k.x, k.y + 22 - 54 * V.big + b).setScale(.5 * V.big / K);
+  }
+  if (G.mode === 'plan' || G.mode === 'ready' || G.mode === 'resolve') for (const m of sim.meteors) { // points de chute annoncés
+    const u = V.t * 1.4 % 1, r = 78, z = 1 / V.z; gAim.fillStyle(0xff3b2a, .16 + .08 * Math.sin(V.t * 7)).fillCircle(m.x, m.y, r); gAim.lineStyle(4 * z, 0xff4b45, .95).strokeCircle(m.x, m.y, r); gAim.lineStyle(3 * z, 0xffd05a, .9 * (1 - u)).strokeCircle(m.x, m.y, r * (1 - u) + 6);
+    for (let k = 0; k < 7; k++) { const t = (k + u) / 7, x = m.x + m.from * 210 * (1 - t) * .5, y = m.y - 210 * (1 - t); gAim.fillStyle(0xff7a2a, t * .9).fillCircle(x, y, 5 * t + 2); }
+    const s = 1.1 * Math.max(1, .5 * z); gAim.fillStyle(hex(INK), 1).fillTriangle(m.x - 19 * s, m.y + 14 * s, m.x + 19 * s, m.y + 14 * s, m.x, m.y - 20 * s); gAim.fillStyle(0xffc12e, 1).fillTriangle(m.x - 12 * s, m.y + 10 * s, m.x + 12 * s, m.y + 10 * s, m.x, m.y - 12 * s); gAim.fillStyle(hex(INK), 1).fillRect(m.x - 1.6 * s, m.y - 4 * s, 3.2 * s, 8 * s).fillCircle(m.x, m.y + 7 * s, 1.9 * s);
   }
   if (on && sim.nextSoup < sim.soup) for (let x = V.x - 20 + V.t * 14 % 30; x < V.x + V.w; x += 30) { gAim.lineStyle(8, hex(INK), .8).lineBetween(x, sim.nextSoup, x + 15, sim.nextSoup); gAim.lineStyle(4, 0xff4b45, 1).lineBetween(x, sim.nextSoup, x + 15, sim.nextSoup); }
 }
@@ -395,7 +443,7 @@ function drawEdges() {
   G.edge = []; const on = G.mode === 'plan' && !G.paused, r = V.r, z = 1 / V.z;
   for (const a of actors) {
     const c = a.c; a.ed.visible = false; if (!on || !c.alive || c.id === G.cur && G.view === 'auto') continue; const sx = (c.x - V.x) * V.z, sy = (c.y - V.y) * V.z; if (sx > 6 && sx < r.w - 6 && sy > r.y + 4 && sy < r.y + r.h - 20) continue;
-    const x = clamp(sx, 25, r.w - 25), y = clamp(sy, r.y + 74, r.y + r.h - 66), q = Math.atan2(sy - y, sx - x), wx = V.x + x * z, wy = V.y + y * z, p = (d, t) => [wx + Math.cos(q + t) * d * z, wy + Math.sin(q + t) * d * z];
+    const x = clamp(sx, 25, r.w - 25), y = clamp(sy, r.y + (innerHeight > 480 ? 30 : 74), r.y + r.h - 66), q = Math.atan2(sy - y, sx - x), wx = V.x + x * z, wy = V.y + y * z, p = (d, t) => [wx + Math.cos(q + t) * d * z, wy + Math.sin(q + t) * d * z];
     const [ax, ay] = p(28, 0), [bx, by] = p(17, .8), [cx, cy] = p(17, -.8); gAim.fillStyle(hex(INK), 1).fillTriangle(ax, ay, bx, by, cx, cy).fillCircle(wx, wy, 20 * z); gAim.fillStyle(hex(c.veg.col), 1).fillCircle(wx, wy, 17 * z);
     a.ed.setVisible(true).setPosition(wx, wy - 1 * z).setScale(.2 * z / K); G.edge.push({ c, x, y });
   }
@@ -408,13 +456,13 @@ function drawAim() {
     if (G.dotsOf !== G.reach || G.dotsN !== G.reach.length) { G.dotsOf = G.reach; G.dotsN = G.reach.length; G.dots = []; for (const q of G.reach) if (G.dots.every(o => Math.abs(o.x - q.x) + Math.abs(o.y - q.y) > 24)) G.dots.push(q); }
     for (const q of G.dots) { gAim.fillStyle(hex(INK), .9).fillCircle(q.x, q.y + R - 2, 7.5); gAim.fillStyle(q.y > low ? 0xff4b45 : 0xffffff, b).fillCircle(q.x, q.y + R - 2, 5); }
   }
-  coach(c);
+  if (!p.ghost) coach(c); else hand.setVisible(false);
   const dot = (x, y, r, k, al = 1) => { r *= Math.min(1.7, V.big); gAim.fillStyle(hex(INK), al).fillCircle(x, y, r + 2.6); gAim.fillStyle(k, al).fillCircle(x, y, r); };
   if (p.jump) { const l = p.land; if (p.m === 'grappin' && l.hook) rope(gAim, c.x, c.y - 8, l.hook); for (let i = 1 + (V.t * 5 % 2 | 0); i < l.pts.length; i += 2) dot(l.pts[i][0], l.pts[i][1], 2.6, 0xffffff); ghost.setVisible(true).setFrame('p' + c.id + (l.soup ? 'hurt' : 'air')).setPosition(l.x, Math.min(l.y, V.soup) + R - 31 * V.big).setScale(.56 * V.big / K).setAlpha(.62 + Math.sin(V.t * 6) * .12).setFlipX(a.dir < 0).setTint(l.soup ? 0xff6a5a : 0xffffff); }
-  tags(p, c, col); if (p.shot) {
+  if (!p.ghost) tags(p, c, col); if (p.shot) {
     const pts = p.path; for (let i = 0; i < pts.length; i++) dot(pts[i][0], pts[i][1], 5 - i * 3 / pts.length, col, 1 - i / pts.length * .55);
-    if (p.at) reticle(p, col); else if (p.hit) { gAim.lineStyle(7, hex(INK), 1).strokeCircle(p.hit[0], p.hit[1], 13); gAim.lineStyle(3.5, 0xffffff, 1).strokeCircle(p.hit[0], p.hit[1], 13); }
-    const o = spot(), q = Math.atan2(p.shot.y, p.shot.x); a.wp.setVisible(true).setFrame(p.w).setPosition(o.x + Math.cos(q) * 30 * V.big, o.y - 4 + Math.sin(q) * 30 * V.big).setScale(.5 * V.big / K).setRotation(p.w === 'carotte' ? q : 0); a.dir = p.shot.x < 0 ? -1 : 1;
+    if (p.at && (!p.ghost || p.hit)) reticle(p, col); else if (p.hit) { gAim.lineStyle(7, hex(INK), 1).strokeCircle(p.hit[0], p.hit[1], 13); gAim.lineStyle(3.5, 0xffffff, 1).strokeCircle(p.hit[0], p.hit[1], 13); }
+    if (p.ghost) { drawGrip(col); return; } const o = spot(), q = Math.atan2(p.shot.y, p.shot.x); a.wp.setVisible(true).setFrame(p.w).setPosition(o.x + Math.cos(q) * 30 * V.big, o.y - 4 + Math.sin(q) * 30 * V.big).setScale(.5 * V.big / K).setRotation(p.w === 'carotte' ? q : 0); a.dir = p.shot.x < 0 ? -1 : 1;
   }
   drawGrip(col);
   const s = G.step === 2 && G.knob; if (s && (p.shot || G.drag)) {
@@ -433,7 +481,7 @@ function reticle(p, col) {
 }
 /** La poignée du viseur, posée dessous pour que le doigt ne cache rien : c'est elle qu'on attrape pour ajuster. Position à l'écran, ou null. */
 function grip() {
-  if (G.mode !== 'plan' || G.step === 2 && set.aim !== 'cible') return null; const p = G.plan, d = G.drag, on = d && d.on && d.t, t = G.step === 1 ? p.jump && (on ? d.t : p.land) : p.at; if (!t) return null;
+  if (G.mode !== 'plan' || G.step === 2 && !cible()) return null; const p = G.plan, d = G.drag, on = d && d.on && d.t, t = G.step === 1 ? p.jump && (on ? d.t : p.land) : p.at; if (!t) return null;
   const x = (t.x - V.x) * V.z, y = (Math.min(t.y, V.soup) - V.y) * V.z, low = V.r.y + V.r.h - 18, s = y + 62 > low && !(on && d.side > 0) || on && d.side < 0 ? -1 : 1; return { x, y, s, gx: x, gy: y + 62 * s };
 }
 function drawGrip(col) {
@@ -453,9 +501,9 @@ function coach(c) {
   const p = G.plan, on = set.tut < 2 && !G.drag && (G.step === 1 ? G.reach && G.reach.length && !p.jump : !p.shot); hand.setVisible(!!on); if (!on) return;
   const u = V.t * .55 % 1, e = clamp((u - .2) / .45, 0, 1), k = e * e * (3 - 2 * e), z = 1 / V.z;
   if (G.step === 1) {
-    if (!G.demo || G.demoR !== G.reach) { G.demoR = G.reach; G.demo = [...G.reach].filter(q => q.y < G.sim.nextSoup - 40).sort((a, b) => Math.abs(Math.hypot(a.x - c.x, a.y - c.y) - 150) - Math.abs(Math.hypot(b.x - c.x, b.y - c.y) - 150))[0] || G.reach[0]; }
+    if (!G.demo || G.demoR !== G.reach) { G.demoR = G.reach; G.demo = G.tuto && [...G.reach].sort((a, b) => a.y - b.y)[0] || [...G.reach].filter(q => q.y < G.sim.nextSoup - 40).sort((a, b) => Math.abs(Math.hypot(a.x - c.x, a.y - c.y) - 150) - Math.abs(Math.hypot(b.x - c.x, b.y - c.y) - 150))[0] || G.reach[0]; }
     const q = G.demo, tap = u > .65 ? (u - .65) / .35 : 0; if (tap) gAim.lineStyle(4 * z, 0xffffff, 1 - tap).strokeCircle(q.x, q.y + R, (10 + tap * 34) * z); hand.setPosition(c.x + (q.x - c.x) * k + 8 * z, c.y + (q.y + R - c.y) * k + 26 * z).setAlpha(u > .92 ? (1 - u) / .08 : 1);
-  } else if (set.aim === 'cible') {
+  } else if (cible()) {
     const f = G.sim.chars.filter(q => q.alive && q !== c).sort((a, b) => Math.hypot(a.x - c.x, a.y - c.y) - Math.hypot(b.x - c.x, b.y - c.y))[0], tap = u > .65 ? (u - .65) / .35 : 0; if (!f) return; const x0 = V.x + V.w * .5, y0 = V.y + V.h * .6;
     if (tap) gAim.lineStyle(4 * z, 0xffffff, 1 - tap).strokeCircle(f.x, f.y, (10 + tap * 34) * z); hand.setPosition(x0 + (f.x - x0) * k + 8 * z, y0 + (f.y - y0) * k + 26 * z).setAlpha(u > .92 ? (1 - u) / .08 : 1);
   } else { const x0 = V.x + innerWidth * .55 * z, y0 = V.y + innerHeight * .42 * z, x1 = x0 - 74 * z * k, y1 = y0 + 62 * z * k; gAim.lineStyle(5 * z, 0xffffff, .9).lineBetween(x0, y0, x1, y1); gAim.fillStyle(hex(INK), .6).fillCircle(x0, y0, 7 * z); hand.setPosition(x1 + 8 * z, y1 + 26 * z).setAlpha(1); }
@@ -473,25 +521,26 @@ function applyPost() { const c = S.cameras.main; c.resetPostPipeline(); if (L.po
 function frame(time, delta) {
   if (!G.sim) return; meter(delta);
   const dt = Math.min(delta / 1000, .1); V.t += dt; const sim = G.sim; moveCam(dt);
-  if (!G.paused) flow(dt);
+  if (!G.paused) flow(dt); Musique.tension(G.mode === 'menu' || G.mode === 'over' ? 0 : G.mode === 'resolve' ? 2 : 1); const cut = fatal(); if (cut !== G.cine) { G.cine = cut; $('cine').classList.toggle('on', cut); if (cut) Snd.fatal(); }
   if (G.mode === 'resolve' && !G.paused) {
-    const up = sim.chars.filter(c => c.alive && !c.ground), bath = up.length && !sim.projs.length && up.every(c => c.burns); if (G.slow > 0) G.slow -= dt; G.acc += dt * (G.slow > 0 ? .4 : bath ? 1.8 : 1) * G.speed;
+    const up = sim.chars.filter(c => c.alive && !c.ground), bath = up.length && !sim.projs.length && up.every(c => c.burns); if (G.slow > 0) G.slow -= dt; G.acc += dt * (cut ? .32 : G.slow > 0 ? .4 : bath ? 1.8 : 1) * G.speed;
     for (let n = 0; G.acc >= DT && n < 9 && G.mode === 'resolve'; n++) {
-      G.acc -= DT; for (const o of sim.chars) { o.px = o.x; o.py = o.y; } for (const o of sim.projs) { o.px = o.x; o.py = o.y; } for (const o of sim.crates) o.py = o.y;
-      sim.step(); const ev = sim.events; sim.events = []; ev.forEach(handle);
+      G.acc -= DT; for (const o of sim.chars) { o.px = o.x; o.py = o.y; } for (const o of sim.projs) { o.px = o.x; o.py = o.y; } for (const o of sim.crates) o.py = o.y; for (const o of sim.props) o.py = o.y;
+      sim.step(); G.n++; const ev = sim.events; sim.events = []; ev.forEach(handle);
       if (sim.phase === 'plan' || sim.phase === 'over') endRound();
     }
     G.al = clamp(G.acc / DT, 0, 1);
   } else G.al = 1;
   V.soup += (sim.soup - V.soup) * Math.min(1, dt * 2.2);
   for (const w of waves) if (w.f > .05) { w.r += w.v * dt; w.f *= Math.exp(-dt * 5); } else w.f = 0;
-  drawSoup(); drawActors(dt); drawShots(); drawAim(); drawEdges(); stepFx(dt);
+  drawSoup(); drawActors(dt); drawProps(dt); drawShots(); drawAim(); drawEdges(); stepFx(dt);
   for (const t of dirty) t.tx.refresh(); dirty.clear();
   for (const c of clouds) { c.u += c.sp * dt; if (c.u > 1.2) c.u = -.2; c.im.setPosition(V.x + (c.u - V.sh * .03) * V.w, V.y + c.v * V.h).setScale(c.k / V.z / K); }
   V.mx += (V.mt || 0) * dt * 3 - V.mx * dt * 3; placeSky(); const vis = (x, y, m) => x > V.x - m && x < V.x + V.w + m && y > V.y - m && y < V.y + V.h + m;
   for (const t of tiles) t.im.visible = t.im.x < V.x + V.w && t.im.x + T > V.x && t.im.y < V.y + V.h && t.im.y + T > V.y; // seul ce qui est à l'écran est dessiné
   const sway = L.rich && G.B.world === 'potager'; for (const t of tufts) { const on = t.im.visible = vis(t.x, t.y, 40); if (on && sway) t.im.rotation = Math.sin(V.t * 1.6 + t.x * .02 + t.p * .3) * .13; }
   const mt = G.B.mote; for (const m of motes) {
+    m.u += sim.wind * .55 * dt / innerWidth;
     const i = m.im, w = Math.sin(V.t * (mt === 'braise' ? 1.4 : .6) + m.p), px = dt / innerWidth, py = dt / innerHeight;
     if (mt === 'neige' || mt === 'feuille' || mt === 'sucre') { m.u += (w * 18 - (mt === 'sucre' ? 0 : 11)) * px; m.v += (mt === 'neige' ? 36 : mt === 'sucre' ? 17 : 27) * m.s * py; if (mt === 'feuille') i.rotation += dt * (1 + m.s); }
     else { m.u += w * (mt === 'braise' ? 20 : 7) * px; m.v -= (mt === 'braise' ? 46 : mt === 'poussiere' ? 3 : 7) * m.s * py; i.alpha = .4 + .4 * Math.sin(V.t * (mt === 'braise' ? 5 : 2) + m.p); }
@@ -513,34 +562,44 @@ function hud() {
   }
   el.querySelectorAll('.who').forEach((w, i) => { const c = cs[i]; w.style.setProperty('--hp', c.hp + '%'); w.querySelector('b').textContent = c.alive ? c.hp : 'K.O.'; w.classList.toggle('dead', !c.alive); w.classList.toggle('on', G.mode === 'plan' && G.cur === i); });
 }
+/** Le vent de la manche : une à trois flèches. */
+function breeze() { const w = G.sim.wind, n = Math.min(3, Math.ceil(Math.abs(w) / 100)), on = !!w && G.mode !== 'menu' && G.mode !== 'over'; show('vent', on); if (on) $('vent').textContent = 'Vent ' + (w > 0 ? '→' : '←').repeat(n); }
 function clock() {
   const b = G.mode === 'plan' && G.left !== Infinity ? clamp(G.left / (G.full || +set.time || 1), 0, 1) : 1, z = Math.round(b * 200); if (z !== G.bz) { G.bz = z; $('bar').style.transform = `scaleX(${b})`; $('bar').style.background = b < .3 ? 'var(--red)' : ''; }
   const t = G.mode === 'plan' && G.left !== Infinity ? String(Math.max(0, Math.ceil(G.left))) : G.mode === 'plan' ? '∞' : String(G.sim.round + (G.mode === 'resolve' || G.mode === 'over' ? 0 : 1)); const e = $('clock'); if (!e || e.textContent === t) return; e.textContent = t; const hot = G.mode === 'plan' && G.left <= 3; e.classList.toggle('hot', hot); if (hot && G.left > 0) Snd.tick(); }
-function toMenu() { G.mode = 'menu'; G.paused = false; for (const i of ['play-ui', 'end', 'opts', 'pass']) show(i, false); show('menu', true); $('msg').textContent = ''; newWorld(true, crowd()); }
-function start() { Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
+function toMenu() { if (G.tuto && !set.games) { set.games = 1; save(); } G.tuto = false; G.mode = 'menu'; show('vent', false); $('cine').classList.remove('on'); $('panel').classList.remove('ghost'); G.paused = false; for (const i of ['play-ui', 'end', 'opts', 'pass']) show(i, false); show('menu', true); $('msg').textContent = ''; newWorld(true, crowd()); }
+/** Première leçon : un terrain calme, un adversaire qui ne bouge pas, trois armes. */
+function lesson() {
+  Snd.on(); if (G.busy) return; const r = region(), tall = innerHeight > innerWidth; set.tut = 0; begin(['j', 'bot'], { seed: 7, uni: 'potager', pal: 0, W: tall ? 760 : 1000, H: tall ? 900 : 620, avoid: [], tuto: true, arms: ECOLE });
+}
+function start() { if (!set.games && set.local === 1) return lesson(); Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
 /** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
 function begin(who, spec, names, skins) {
   const sig = who.join() + (names || ''); if (sig !== G.sig) { G.sig = sig; G.wins = {}; } let mine = 0; const list = skins || who.map(k => k === 'j' ? set.skins[mine++] : null);
-  G.names = names || null; G.result = null;
+  G.names = names || null; G.result = null; G.best = G.fin = null; G.dead = []; G.kegs = 0; G.n = 0;
   G.game = (G.game || 0) + 1; G.who = who; G.humans = who.filter(k => k === 'j').length; G.paused = false; G.lastW = {}; G.lastF = {}; G.plan = null; G.view = 'auto'; G.look = null; hot.length = 0;
   for (const i of ['menu', 'end', 'pass', 'opts']) show(i, false); show('play-ui', true); $('hud').innerHTML = '<div class="who"></div>'; $('hud').dataset.k = ''; arms({ ammo: {} }); $('panel').classList.add('down'); G.mode = 'intro';
-  spec = spec || newSpec(false, who.length); /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; say(G.level, 2100, `${G.U.note} · soupe de ${G.B.soupName}`); G.wait = 1.9; G.mode = 'intro';
+  spec = spec || newSpec(false, who.length); if (!G.net && !spec.tuto && G.humans === 1 && set.games < 3) spec.arms = DEBUT; /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; G.tuto = !!spec.tuto; breeze(); G.tuto ? say('Première leçon', 1600) : say(G.level, spec.fast ? 1500 : 2100, spec.arms || set.games !== 3 || G.net ? `${G.U.note} · soupe de ${G.B.soupName}` : 'Tout l’arsenal est débloqué !'); if (!spec.arms && set.games === 3) { set.games = 4; save(); } G.wait = spec.fast ? 1.4 : 1.9; G.mode = 'intro';
 }
 function newRound() {
-  const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.think = cs.filter(c => c.alive && G.who[c.id] === 'bot' && (!G.net || Net.host)).map(c => c.id); if (G.net) { Net.round(); document.querySelectorAll('#hud .ok').forEach(e => e.classList.remove('ok')); } G.queue = cs.filter(c => c.alive && G.who[c.id] === 'j').map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0;
+  const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.dead = []; G.kegs = 0; G.fin = null; breeze(); G.think = G.tuto ? [] : cs.filter(c => G.who[c.id] === 'bot' && (!G.net || Net.host)).map(c => c.id); if (G.net) { Net.round(); document.querySelectorAll('#hud .ok').forEach(e => e.classList.remove('ok')); } G.queue = cs.filter(c => G.who[c.id] === 'j').sort((a, b) => b.alive - a.alive).map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0;
   autoView(); G.speed = G.queue.length || G.net ? 1 : 1.5; next();
 }
 function next() {
   if (!G.queue.length && G.net) { G.mode = 'await'; $('panel').classList.add('down'); hud(); Net.mine(G.plans[Net.slot]); return; }
   if (!G.queue.length) { G.mode = 'ready'; G.wait = G.many ? .7 : G.speed > 1 ? .5 : .15; if (G.many) say('Tout le monde regarde !', 900); $('panel').classList.add('down'); hud(); return; }
   G.cur = G.queue.shift(); const v = G.sim.chars[G.cur].veg;
-  if (G.many) { G.mode = 'pass'; $('panel').classList.add('down'); $('pass').style.setProperty('--c', v.col); $('passImg').src = face(v, 'win'); $('passName').textContent = `${v.le} joue`; show('pass', true); } else plan();
+  if (G.many) { G.mode = 'pass'; $('panel').classList.add('down'); $('pass').style.setProperty('--c', v.col); $('passImg').src = face(v, 'win'); $('passName').textContent = G.sim.chars[G.cur].alive ? `${v.le} joue` : `Fantôme : ${v.name.toLowerCase()}`; show('pass', true); } else plan();
 }
 function plan() {
-  show('pass', false); const c = G.sim.chars[G.cur]; let w = G.lastW[G.cur] || 'tomate'; if (!(c.ammo[w] > 0)) w = 'tomate';
-  G.plan = { first: G.lastF[G.cur] || 'jump', m: 'saut', jump: null, shot: null, w, at: null, high: false }; G.mode = 'plan'; G.drag = G.knob = null; G.gens = {}; travel('saut'); G.left = G.full = G.net ? Net.limit() : G.sim.round === 0 || !+set.time ? Infinity : +set.time; $('panel').classList.remove('down'); step(G.plan.first === 'jump' ? 1 : 2); hud(); if (G.sim.round) say(`Manche ${G.sim.round + 1}`, 900);
+  show('pass', false); const c = G.sim.chars[G.cur];
+  if (!c.alive) { // éliminé, mais pas parti : une tomate à lâcher du ciel
+    G.plan = { ghost: true, first: 'jump', m: 'saut', jump: null, shot: null, w: 'tomate', at: null }; G.mode = 'plan'; G.drag = G.knob = null; G.gens = {}; G.reach = []; G.left = G.full = G.net ? Math.min(8, Net.limit()) : +set.time || G.sim.fast ? 8 : Infinity; $('panel').classList.remove('down'); $('panel').classList.add('ghost'); step(2); hud(); return;
+  }
+  $('panel').classList.remove('ghost'); let w = G.lastW[G.cur] || 'tomate'; if (!(c.ammo[w] > 0)) w = 'tomate';
+  G.plan = { first: G.lastF[G.cur] || 'jump', m: 'saut', jump: null, shot: null, w, at: null, high: false }; G.mode = 'plan'; G.drag = G.knob = null; G.gens = {}; travel('saut'); G.left = G.full = G.net ? Net.limit() : G.tuto ? Infinity : G.sim.fast ? (G.sim.round ? 8 : 16) : G.sim.round === 0 || !+set.time ? Infinity : +set.time; $('panel').classList.remove('down'); step(G.plan.first === 'jump' ? 1 : 2); hud(); if (G.tuto) { if (G.sim.round) say(G.sim.round === 1 ? 'Bien joué !' : 'Encore un coup !', 1100, 'Essaie une autre arme'); } else if (G.sim.round) say(`Manche ${G.sim.round + 1}`, 900);
 }
-function commit() { if (G.mode !== 'plan') return; const p = G.plan; G.plans[G.cur] = { first: p.first, m: p.m, jump: p.jump, shot: p.shot, w: p.w }; G.lastF[G.cur] = p.first; G.lastW[G.cur] = p.w; G.drag = null; if (set.tut < 2 && p.shot) { set.tut++; save(); } G.mode = 'wait'; next(); }
+function commit() { if (G.mode !== 'plan') return; const p = G.plan; if (p.ghost) { G.plans[G.cur] = { first: p.first, m: 'saut', jump: null, shot: null, w: 'tomate', drop: p.shot ? { x: p.at.x } : null }; G.drag = null; G.mode = 'wait'; return next(); } G.plans[G.cur] = { first: p.first, m: p.m, jump: p.jump, shot: p.shot, w: p.w }; G.lastF[G.cur] = p.first; G.lastW[G.cur] = p.w; G.drag = null; if (set.tut < 2 && p.shot) { set.tut++; save(); } G.mode = 'wait'; next(); }
 /** En ligne : tous les plans sont connus, on lance la manche. */
 function fireNow() { if (G.mode === 'plan') { G.drag = null; $('panel').classList.add('down'); } G.mode = 'ready'; G.gen = null; G.think = []; G.wait = .25; }
 function flow(dt) {
@@ -558,14 +617,14 @@ function flow(dt) {
   }
   if (G.wait > 0 && (G.wait -= dt) <= 0) {
     if (G.mode === 'intro') newRound();
-    else if (G.mode === 'ready') { G.mode = 'resolve'; autoView(); hot.length = 0; G.acc = 0; G.sim.play(G.plans); }
+    else if (G.mode === 'ready') { G.mode = 'resolve'; autoView(); hot.length = 0; G.acc = 0; G.n = 0; G.fin = G.tuto || calm ? null : G.sim.finale(G.plans); G.sim.play(G.plans); }
     else if (G.mode === 'over') ending();
   }
   if (G.mode !== 'menu') clock();
 }
 function endRound() {
   if (G.net && G.result) { const st = G.result; G.result = null; if (!G.sim.same(st)) { const log = [...G.sim.log.slice(1, -1), st.cuts]; G.sim.load(st); redraw(log); } else G.sim.load(st); hud(); }
-  if (G.sim.phase === 'over') { G.mode = 'over'; G.wait = 1.7; $('msg').textContent = ''; const w = G.sim.winner; if (w >= 0) { G.wins[w] = (G.wins[w] || 0) + 1; } w >= 0 && (G.who[w] === 'j' || !G.humans) ? Snd.win() : Snd.lose(); hud(); }
+  if (G.sim.phase === 'over') { G.mode = 'over'; G.wait = 1.7; $('msg').textContent = ''; show('vent', false); if (!G.net && set.games < 3) { set.games++; save(); } if (G.sim.winner >= 0) Voix.dit('youpi', G.sim.chars[G.sim.winner].veg.id, .3, .25); const w = G.sim.winner; if (w >= 0) { G.wins[w] = (G.wins[w] || 0) + 1; } w >= 0 && (G.who[w] === 'j' || !G.humans) ? Snd.win() : Snd.lose(); hud(); }
   else { G.mode = 'between'; newRound(); }
 }
 /** Remet le terrain et son dessin d'accord avec l'hôte. */
@@ -578,43 +637,54 @@ function restore({ st, log }) { G.sim.load(st); redraw(log); G.sim.load(st); V.s
 /** Le prénom en ligne, sinon le légume. */
 function called(c) { return G.names && G.names[c.id] !== 'Bot' ? G.names[c.id] : c.veg.le; }
 function ending() {
+  $('endS').hidden = G.tuto; $('best').hidden = true; if (G.tuto) { $('endT').textContent = 'Tu sais jouer !'; $('endImg').src = face(G.sim.chars[0].veg, 'win'); $('again').hidden = false; $('again').textContent = 'Vraie partie'; $('toMenu').textContent = 'Menu'; return show('end', true); } $('again').textContent = 'Revanche';
+  if (G.best && G.best.by >= 0) { $('best').hidden = false; $('best').textContent = `Plus beau coup : ${G.best.t.replace(' !', '').toLowerCase().replace('k.o.', 'K.O.')} (${G.names ? G.names[G.best.by] : G.sim.chars[G.best.by].veg.name})`; }
   const w = G.sim.winner, cs = [...G.sim.chars].sort((a, b) => (b.id === w) - (a.id === w) || (b.round || 99) - (a.round || 99) || b.dealt - a.dealt);
   $('endT').textContent = w >= 0 ? `${called(cs[0])} gagne !` : 'Tout le monde en purée !'; $('endImg').src = face(cs[0].veg, w >= 0 ? 'win' : 'hurt');
   $('endS').innerHTML = '<tr><th>Légume</th><th>Dégâts</th><th>K.O.</th><th>Victoires</th></tr>' + cs.map(c => `<tr${c.id === w ? ' class="win"' : ''}><td>${G.names ? G.names[c.id] : c.veg.name}</td><td>${c.dealt}</td><td>${c.kills}</td><td>${G.wins[c.id] || 0}</td></tr>`).join(''); $('again').hidden = false; $('toMenu').textContent = 'Menu'; if (G.net) { Net.over(); Net.endButtons(); } show('end', true);
 }
 
 // ---------- commandes ----------
+/** Viser en touchant la cible (un fantôme n'a que ce geste). */
+function cible() { return set.aim === 'cible' || !!(G.plan && G.plan.ghost); }
 const spot = () => G.plan.jump && G.plan.first === 'jump' ? // d'où partira le tir
   { x: G.plan.land.x, y: G.plan.land.y } : G.sim.chars[G.cur];
 function hint(t) {
+  if (G.plan.ghost) { const p = G.plan; $('hint').textContent = !p.shot ? 'Touche là où lâcher ta tomate' : p.miss ? 'Elle tomberait dans la soupe' : 'Tire la poignée pour ajuster'; return beats(); }
+  if (G.tuto && !t) { const p = G.plan, r = G.sim.round; t = G.step === 1 ? p.jump ? 'Bien ! Touche « Suivant »' : r ? 'Étape 1 : change de place si tu veux' : 'Étape 1 : touche où tu veux sauter' : !p.shot ? r ? 'Étape 2 : choisis une arme et vise' : 'Étape 2 : touche ton adversaire' : p.miss > 46 ? 'Cible cachée : choisis une autre arme' : 'Parfait ! Touche « Prêt ! »'; }
   const p = G.plan, g = G.gens[p.m], none = g && g.done && !g.out.length;
   $('hint').textContent = t || (G.step === 1 ? none ? p.m === 'grappin' ? 'Rien à accrocher d’ici' : 'Aucun endroit sûr d’ici' : p.jump ? 'Tire la poignée pour ajuster' : p.m === 'grappin' ? 'Touche là où tu veux grimper' : 'Touche là où tu veux aller'
-    : set.aim !== 'cible' ? p.shot ? 'Attrape la poignée pour affiner' : 'Glisse en arrière pour viser' : !p.shot ? 'Touche ta cible' : p.miss > 46 ? WEAPONS[p.w].speed ? 'Un obstacle gêne le tir' : 'Obstacle : essaie une autre arme' : 'Tire la poignée pour ajuster'); beats();
+    : !cible() ? p.shot ? 'Attrape la poignée pour affiner' : 'Glisse en arrière pour viser' : !p.shot ? 'Touche ta cible' : p.miss > 46 ? WEAPONS[p.w].speed ? 'Un obstacle gêne le tir' : 'Obstacle : essaie une autre arme' : 'Tire la poignée pour ajuster'); beats();
 }
 /** Choisit une façon de se déplacer et cherche où elle mène. */
 function travel(m) { G.plan.m = m; const c = G.sim.chars[G.cur]; if (!G.gens[m]) G.gens[m] = { it: G.sim.reaching(c.x, c.y, m === 'ressort' ? 2 : 1, m), out: [], done: false }; G.reach = G.gens[m].out; }
 const beatOf = n => (G.plan.first === 'shot') === (n === 1) ? 2 : 1, last = () => beatOf(2) === G.step; // étape (1 = saut, 2 = tir) jouée au temps n
 /** Les deux temps du tour : ce qu'on fait d'abord, ce qu'on fait ensuite. */
 function beats() {
-  const p = G.plan; for (const n of [1, 2]) {
+  const p = G.plan; if (p.ghost) {
+    for (const n of [1, 2]) { const el = $('beat' + n), on = (p.first === 'shot') === (n === 1); el.dataset.act = 'shot'; el.classList.toggle('set', true); el.classList.toggle('now', on); el.lastElementChild.hidden = true; el.firstElementChild.innerHTML = `<b>${n === 1 ? '1er' : '2e'} temps</b>`; el.firstElementChild.setAttribute('aria-label', `Lâcher au ${n === 1 ? 'premier' : 'deuxième'} temps`); }
+    $('ready').textContent = p.shot ? 'Lâcher !' : 'Passer'; $('ready').classList.toggle('go', !!p.shot); $('arc').hidden = true; return;
+  } for (const n of [1, 2]) {
     const act = (p.first === 'shot') === (n === 1) ? 'shot' : 'jump', el = $('beat' + n), on = !!p[act]; el.dataset.act = act; el.classList.toggle('set', on); el.classList.toggle('now', G.step === (act === 'jump' ? 1 : 2));
     el.firstElementChild.innerHTML = `<i>${n}</i>${on ? `<img alt="" src="${thumb('w', act === 'jump' ? p.m : p.w, '')}">` : `<b>${act === 'jump' ? 'Saut' : 'Tir'}</b>`}`;
  el.firstElementChild.setAttribute('aria-label', `${n === 1 ? 'Premier' : 'Deuxième'} temps : ${act === 'jump' ? 'saut' : 'tir'}, ${on ? 'prêt' : 'rien de prévu'}`); el.lastElementChild.hidden = !on;
   }
   const act = G.step === 1 ? p.jump : p.shot, any = p.jump || p.shot, r = $('ready'), t = last() ? any ? 'Prêt !' : 'Passer' : act ? 'Suivant' : 'Passer'; if (r.textContent !== t) r.textContent = t; r.classList.toggle('go', !!(last() ? any : act));
-  const arc = $('arc'), on = G.step === 2 && set.aim === 'cible' && !!p.shot && !WEAPONS[p.w].speed; arc.hidden = !on; arc.setAttribute('aria-pressed', !!p.high); arc.lastElementChild.textContent = p.high ? 'Cloche' : 'Tendu';
+  const arc = $('arc'), on = G.step === 2 && cible() && !!p.shot && !WEAPONS[p.w].speed; arc.hidden = !on; arc.setAttribute('aria-pressed', !!p.high); arc.lastElementChild.textContent = p.high ? 'Cloche' : 'Tendu';
 }
 function step(n) { G.step = n; if (G.view !== 'all') autoView(); // la vue d'ensemble, elle, reste d'une étape à l'autre
   $('panel').dataset.step = n; arms(G.sim.chars[G.cur]); hint(); }
 /** Choix de l'étape : les façons de se déplacer, ou les armes. */
 function arms(c) {
-  const go = G.plan && G.step === 1, n = k => c.ammo[k] === Infinity ? '∞' : c.ammo[k] || 0; $('arms').className = go ? 'moves' : '';
-  $('arms').innerHTML = (go ? TRIPS : ARSENAL).map(k => `<button data-k="${k}" aria-label="${(MOVES[k] || WEAPONS[k]).name}" aria-pressed="${!!G.plan && (go ? G.plan.m : G.plan.w) === k}" ${c.ammo[k] > 0 ? '' : 'disabled'}><img alt="" src="${thumb('w', k, '')}">${go ? `<b>${MOVES[k].name}</b>` : ''}<span>${n(k)}</span></button>`).join('');
+  if (G.plan && G.plan.ghost) { $('arms').className = 'note'; $('arms').innerHTML = `<img alt="" src="${thumb('w', 'fantome', '')}"><p>Tu es éliminé, mais tu hantes la partie : une tomate par tour.</p>`; return; }
+  const go = G.plan && G.step === 1, n = k => c.ammo[k] === Infinity ? '∞' : c.ammo[k] || 0; $('arms').className = go ? 'moves' : G.sim && G.sim.arms ? 'few' : ''; $('arms').style.setProperty('--n', G.sim && G.sim.arms ? G.sim.arms.filter(k => (go ? MOVES : WEAPONS)[k]).length : go ? 3 : 6);
+  $('arms').innerHTML = (go ? TRIPS : ARSENAL).filter(k => !G.sim || !G.sim.arms || G.sim.arms.includes(k)).map(k => `<button data-k="${k}" aria-label="${(MOVES[k] || WEAPONS[k]).name}" aria-pressed="${!!G.plan && (go ? G.plan.m : G.plan.w) === k}" ${c.ammo[k] > 0 ? '' : 'disabled'}><img alt="" src="${thumb('w', k, '')}">${go ? `<b>${MOVES[k].name}</b>` : ''}<span>${n(k)}</span></button>`).join('');
 }
 /** Refait la trajectoire. En mode « cible », le tir est recalculé pour passer par le viseur, même si le point de départ a changé. */
 function aimPath() {
   const p = G.plan, o = spot();
-  if (set.aim === 'cible') { if (!p.at) { p.shot = p.path = p.hit = null; p.miss = 0; return; } const q = G.sim.aim(p.w, o, p.at, p.high, G.cur, !(G.drag && G.drag.on)); p.shot = q.shot; p.path = q.t.pts; p.miss = q.miss; p.hit = q.t.end === 'boom' ? [q.t.x, q.t.y] : null; return; }
+  if (p.ghost) { if (!p.at) { p.shot = p.path = p.hit = null; return; } const q = G.sim.fall(p.at.x); p.at.y = q.y; p.shot = { x: 0, y: 1 }; p.path = []; for (let y = Math.max(-40, V.y); y < q.y; y += 42) p.path.push([p.at.x, y]); p.path.push([q.x, q.y]); p.hit = q.end === 'boom' ? [q.x, q.y] : null; p.miss = q.end === 'boom' ? 0 : 99; return; }
+  if (cible()) { if (!p.at) { p.shot = p.path = p.hit = null; p.miss = 0; return; } const q = G.sim.aim(p.w, o, p.at, p.high, G.cur, !(G.drag && G.drag.on)); p.shot = q.shot; p.path = q.t.pts; p.miss = q.miss; p.hit = q.t.end === 'boom' ? [q.t.x, q.t.y] : null; return; }
   p.at = null; p.miss = 0; if (!p.shot) { p.path = null; return; } const t = G.sim.trace(p.w, o.x, o.y, p.shot, G.cur, [], 1 / G.sim.slow); p.path = t.pts; p.hit = t.end === 'boom' ? [t.x, t.y] : null;
 }
 const pullMax = () => clamp(Math.min(innerWidth, innerHeight) * .42, 130, 230);
@@ -626,7 +696,7 @@ function goTo(x, y) {
 }
 /** Étape du tir : pose le viseur, aimanté par les adversaires. */
 function aimTo(x, y, pull) {
-  const p = G.plan, f = G.sim.chars.filter(c => c.alive && c.id !== G.cur).map(c => ({ c, d: Math.hypot(c.x - x, c.y - 6 - y) * V.z })).sort((a, b) => a.d - b.d)[0];
+  const p = G.plan, f = [...G.sim.chars.filter(c => c.alive && c.id !== G.cur), ...G.sim.props.filter(o => o.k === 'tonneau')].map(c => ({ c, d: Math.hypot(c.x - x, c.y - 6 - y) * V.z })).sort((a, b) => a.d - b.d)[0];
   p.at = f && f.d < pull ? { x: f.c.x, y: f.c.y - 5 } : { x: clamp(x, -60, G.sim.W + 60), y: clamp(y, -100, G.sim.soup) }; aimPath();
 }
 function drag(e) {
@@ -657,8 +727,8 @@ st.addEventListener('pointerdown', e => {
     if (G.drag && G.drag.on && (G.drag.kind === 'aim' || G.drag.kind === 'fine')) { G.plan.shot = G.drag.before; G.knob = G.drag.knob; aimPath(); hint(); } G.drag = null; const [a, b] = fingers.values(); pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: C.z, x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; return;
   }
   if (G.drag || fingers.size > 2) return; const ed = (G.edge || []).find(q => Math.hypot(q.x - x, q.y - y) < 25);
-  if (ed && G.mode === 'plan') { fingers.delete(e.pointerId); Snd.tap(); if (G.step === 2 && set.aim === 'cible') { aimTo(ed.c.x, ed.c.y, 30); if (G.view === 'free') autoView(); hint(); return; } G.view = 'free'; G.look = { x: ed.c.x, y: ed.c.y, z: Math.max(C.z, V.near * .8) }; $('view').textContent = 'Recentrer'; return; }
-  const k = G.knob, point = G.mode === 'plan' && e.button !== 2 && (G.step === 1 || set.aim === 'cible'), g = point && grip(), hold = g && (Math.hypot(g.gx - x, g.gy - y) < 34 || Math.hypot(g.x - x, g.y - y) < 26), plan2 = G.mode === 'plan' && G.step === 2 && e.button !== 2 && !point, fine = plan2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
+  if (ed && G.mode === 'plan') { fingers.delete(e.pointerId); Snd.tap(); if (G.step === 2 && cible()) { aimTo(ed.c.x, ed.c.y, 30); if (G.view === 'free') autoView(); hint(); return; } G.view = 'free'; G.look = { x: ed.c.x, y: ed.c.y, z: Math.max(C.z, V.near * .8) }; $('view').textContent = 'Recentrer'; return; }
+  const k = G.knob, point = G.mode === 'plan' && e.button !== 2 && (G.step === 1 || cible()), g = point && grip(), hold = g && (Math.hypot(g.gx - x, g.gy - y) < 34 || Math.hypot(g.x - x, g.y - y) < 26), plan2 = G.mode === 'plan' && G.step === 2 && e.button !== 2 && !point, fine = plan2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
   G.drag = { id: e.pointerId, touch: e.pointerType !== 'mouse', tap: point, side: g ? g.s : 0, kind: hold ? 'cible' : !plan2 ? 'pan' : fine ? 'fine' : 'aim', x, y, lx: x, ly: y, base: fine && { ...G.plan.shot }, before: plan2 ? G.plan.shot : null, knob: k && { ...k } };
 });
 st.addEventListener('contextmenu', e => e.preventDefault());
@@ -689,17 +759,17 @@ const zoomStep = f => { if (!canPan()) return; Snd.tap(); const z = G.look ? G.l
 $('zoomOut').onclick = () => zoomStep(1 / 1.45); $('zoomIn').onclick = () => zoomStep(1.45);
 $('view').onclick = () => { Snd.tap(); if (G.view === 'auto') { G.view = 'all'; $('view').textContent = 'Recentrer'; } else autoView(); };
 for (const n of [1, 2]) $('beat' + n).onclick = e => {
-  const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const act = $('beat' + n).dataset.act;
+  const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); if (G.plan.ghost) { G.plan.first = n === 1 ? 'shot' : 'jump'; return beats(); } const act = $('beat' + n).dataset.act;
   if (b.classList.contains('x')) { G.plan[act] = null; if (act === 'shot') G.knob = G.plan.at = null; else G.plan.jt = null; aimPath(); } step(act === 'jump' ? 1 : 2);
 };
-$('swap').onclick = () => { if (G.mode !== 'plan') return; Snd.jump(); const p = G.plan; p.first = p.first === 'jump' ? 'shot' : 'jump'; if (!set.swap) { set.swap = 1; save(); } $('turn').classList.remove('flip'); void $('turn').offsetWidth; $('turn').classList.add('flip'); aimPath(); if (!p.jump && !p.shot) step(beatOf(1)); hint(p.first === 'jump' ? 'Tu sautes, puis tu tires' : 'Tu tires, puis tu sautes'); };
-$('ready').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); if (last()) commit(); else step(beatOf(2)); }; $('passOk').onclick = () => { Snd.on(); Snd.tap(); plan(); };
+$('swap').onclick = () => { if (G.mode !== 'plan' || G.plan.ghost) return; Snd.jump(); const p = G.plan; p.first = p.first === 'jump' ? 'shot' : 'jump'; if (!set.swap) { set.swap = 1; save(); } $('turn').classList.remove('flip'); void $('turn').offsetWidth; $('turn').classList.add('flip'); aimPath(); if (!p.jump && !p.shot) step(beatOf(1)); hint(p.first === 'jump' ? 'Tu sautes, puis tu tires' : 'Tu tires, puis tu sautes'); };
+$('ready').onclick = () => { if (G.mode !== 'plan') return; Snd.tap(); if (G.plan.ghost || last()) commit(); else step(beatOf(2)); }; $('passOk').onclick = () => { Snd.on(); Snd.tap(); plan(); };
 
 // ---------- menus ----------
 function counts() {
   $('nLocal').textContent = set.local; $('nBots').textContent = set.bots; $('tLocal').textContent = set.local > 1 ? 'joueurs' : 'joueur'; $('tBots').textContent = set.bots > 1 ? 'bots' : 'bot';
   const n = set.local + set.bots; for (const b of document.querySelectorAll('[data-n]')) { const [k, d] = b.dataset.n.split(','), v = set[k] + +d; b.disabled = v < (k === 'local' ? 1 : 0) || v > (k === 'local' ? 4 : 3); }
-  $('play').disabled = n < 2; $('play').textContent = n < 2 ? 'Ajoute un bot' : 'Jouer'; $('lvlRow').hidden = !set.bots;
+  $('sum').textContent = `${set.uni === 'hasard' ? 'Univers surprise' : UNI.find(u => u.id === set.uni).name} · ${set.local > 1 ? set.local + ' joueurs' : ''}${set.local > 1 && set.bots ? ' et ' : ''}${set.bots ? `${set.bots} bot${set.bots > 1 ? 's' : ''} ${['mous', 'normaux', 'durs'][set.lvl].slice(0, set.bots > 1 ? 9 : -1).replace('normau', set.bots > 1 ? 'normau' : 'normal')}` : ''}`; $('play').disabled = n < 2; $('play').textContent = n < 2 ? 'Ajoute un bot' : 'Jouer'; $('lvlRow').hidden = !set.bots;
 }
 for (const b of document.querySelectorAll('[data-n]')) b.onclick = () => { const [k, d] = b.dataset.n.split(','), o = k === 'local' ? 'bots' : 'local'; set[k] += +d; if (set.local + set.bots > 4) set[o]--; if (set.local < 1) { set.local = 1; set.bots = 3; } save(); counts(); Snd.on(); Snd.tap(); if (k === 'local') newWorld(true, crowd()); };
 function worlds() {
@@ -710,17 +780,19 @@ function postcard(u) { // petite vue de l'univers, avec un bout de vrai terrain
   if (urls['u' + u.id]) return urls['u' + u.id]; const B = { ...u.pal[0], world: u.id, seed: 5, sx: .76, sy: .24 }, w = 220, h = 132, c = Art.cv(w, h); c.x.drawImage(Art.sky(w, h, B), 0, 0); for (const n of [0, 1]) c.x.drawImage(Art.hills(w, h, B, n, false), 0, -h * .06 * (n + 1));
   const s = new Sim({ seed: 9, W: 440, H: 264, uni: u.phys, menu: true, players: [{ veg: VEG[0] }] }); c.x.drawImage(Art.terrain(s, B, 1, false), 0, -16, w, h); c.x.fillStyle = B.soup; c.x.fillRect(0, h * .84, w, h); c.x.fillStyle = B.soupHi; c.x.fillRect(0, h * .84, w, 3); return urls['u' + u.id] = c.toDataURL();
 }
-$('worlds').onclick = e => { const b = e.target.closest('button'); if (!b) return; Snd.on(); Snd.tap(); set.uni = b.dataset.u; save(); worlds(); newWorld(true, crowd()); };
+$('worlds').onclick = e => { const b = e.target.closest('button'); if (!b) return; Snd.on(); Snd.tap(); set.uni = b.dataset.u; save(); worlds(); counts(); newWorld(true, crowd()); };
 function seg(id, key, fn) { const el = $(id), draw = () => { for (const b of el.children) b.setAttribute('aria-pressed', b.dataset.v === String(set[key])); }; el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set[key] = b.dataset.v; save(); draw(); Snd.on(); Snd.tap(); fn && fn(); }; draw(); }
-seg('oLvl', 'lvl'); seg('oTime', 'time'); seg('oSnd', 'snd'); seg('oFps', 'fps', () => { show('fps', !!+set.fps); $('fps').textContent = '…'; });
+seg('oLvl', 'lvl', counts); seg('oMode', 'mode', () => modeNote()); seg('oMus', 'mus'); seg('oTime', 'time'); seg('oSnd', 'snd'); seg('oFps', 'fps', () => { show('fps', !!+set.fps); $('fps').textContent = '…'; });
 seg('oAim', 'aim'); seg('oQ', 'q', () => { Q.cut = set.cut = 0; save(); L = look(); requality(); });
 function requality() { // change de rendu en gardant la partie en cours
   const done = G.sim; buildAtlas(); layout(true);
   buildTerrain(); for (const h of G.holes) h.length > 1 ? crater(...h, true) : crumb(h[0]); // on rejoue tous les trous sur le nouveau dessin
   tufts = tufts.filter(u => { if (done.solid(u.x, u.y + 3)) return true; u.im.destroy(); return false; }); buildActors(); applyPost();
 }
+const modeNote = () => { $('modeNote').textContent = set.mode === 'eclair' ? 'Environ 90 secondes, 8 s par tour' : 'Grandes cartes, on prend son temps'; }; modeNote();
+$('custom').onclick = () => { Snd.on(); Snd.tap(); show('perso', true); }; $('persoOk').onclick = () => { Snd.tap(); show('perso', false); }; $('school').onclick = () => { Snd.tap(); show('rules', false); lesson(); };
 show('fps', !!+set.fps); $('fps').textContent = '…';
-$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Chaque tour a deux temps : saut puis tir, ou l’inverse avec ⇄. Tu peux aussi n’en jouer qu’un.'], ['w', 'grappin', '', 'Pour bouger, touche l’endroit voulu. Le ressort et le grappin montent bien plus haut que le saut.'], ['w', 'tomate', '', 'Pour tirer, touche ta cible. Tire la poignée pour ajuster, et change la courbe s’il y a un obstacle.'], ['w', 'soin', '', 'Tout le monde joue en même temps. Un colis est annoncé à chaque tour : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe brûle une fois. La deuxième chute est la dernière. Le dernier légume debout gagne.'], ['w', 'saut', '', 'Glisse pour déplacer la carte à tout moment. Zoome avec − et +, ou en pinçant.']].map(([k, i, e, t]) => `<dt><img alt="" src="${k === 'w' ? thumb(k, i, e) : face({ id: i, hat: '' }, e)}"></dt><dd>${t}</dd>`).join('');
+$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Chaque tour a deux temps : saut puis tir, ou l’inverse avec ⇄. Tu peux aussi n’en jouer qu’un.'], ['w', 'grappin', '', 'Pour bouger, touche l’endroit voulu. Le ressort et le grappin montent bien plus haut que le saut.'], ['w', 'tomate', '', 'Pour tirer, touche ta cible. Tire la poignée pour ajuster, et change la courbe s’il y a un obstacle.'], ['w', 'soin', '', 'Un colis est annoncé à chaque tour : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe brûle une fois. La deuxième chute est la dernière. Le dernier légume debout gagne.'], ['w', 'tonneau', '', 'Les tonneaux explosent en chaîne, les trampolines font bondir, et les cercles rouges annoncent une météorite.'], ['w', 'fantome', '', 'Éliminé ? Ton fantôme lâche une tomate du ciel à chaque tour.'], ['w', 'saut', '', 'Glisse pour déplacer la carte à tout moment. Zoome avec − et +, ou en pinçant.']].map(([k, i, e, t]) => `<dt><img alt="" src="${k === 'w' ? thumb(k, i, e) : face({ id: i, hat: '' }, e)}"></dt><dd>${t}</dd>`).join('');
 // ---------- vestiaire ----------
 let who = 0; const drawn = {};
 const mini = (id, fn) => drawn[id] || (drawn[id] = (() => { const c = Art.cv(150, 130); c.x.scale(1.25, 1.25); fn(c.x); return c.toDataURL(); })());
@@ -737,8 +809,8 @@ $('lucky').onclick = () => { Snd.pick(); set.skins[who] = { v: pick(VEG).id, h: 
 $('dressOk').onclick = () => { Snd.tap(); show('dress', false); if (G.mode === 'menu') newWorld(true, crowd()); if (Net.on) Net.skin(); };
 $('help').onclick = () => { Snd.on(); Snd.tap(); show('rules', true); }; $('rulesOk').onclick = () => show('rules', false);
 $('play').onclick = () => { Snd.tap(); start(); };
-const options = game => { G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
-$('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : start(); };
+const options = game => { G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
+$('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : G.tuto ? lesson() : start(); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();
 counts(); worlds();
 
@@ -756,8 +828,9 @@ if (!window.Phaser) say('Le jeu n’a pas pu se charger. Vérifie ta connexion.'
 else Promise.race([document.fonts ? document.fonts.load('40px "Lilita One"') : 0, new Promise(r => setTimeout(r, 1800))]).catch(() => 0).then(() => new Phaser.Game({
   type: Phaser.AUTO, parent: 'stage', backgroundColor: '#7fd0ee', banner: false, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false, gamepad: false }, disableContextMenu: true,
   scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * L.dpr), height: Math.round(innerHeight * L.dpr), zoom: 1 / L.dpr }, render: { antialias: true, powerPreference: 'high-performance', desynchronized: false }, fps: { smoothStep: false },
-  scene: { create() { S = this; if (S.game.renderer.type === Phaser.WEBGL) S.game.renderer.pipelines.addPostPipeline('Patatrac', Post); gSoup = S.add.graphics().setDepth(40); gBar = S.add.graphics().setDepth(24); gAim = S.add.graphics().setDepth(44); mark = null; lens = S.cameras.add(0, 0, 8, 8).setVisible(false); toMenu(); mark = { box: spr('box', 0, 0, 17).setVisible(false), ic: spr('soin', 0, 0, 45).setVisible(false) }; nums = [0, 1].map(() => S.add.text(0, 0, '', { fontFamily: '"Lilita One", sans-serif', fontSize: '34px', color: INK }).setOrigin(.5).setDepth(49).setVisible(false)); hand = spr('main', 0, 0, 48).setOrigin(.4, .1).setVisible(false); ghost = spr('p0idle', 0, 0, 43).setOrigin(.5, 114 / 178).setVisible(false); applyPost(); }, update: (t, d) => ghost && frame(t, d) }
+  scene: { create() { S = this; if (S.game.renderer.type === Phaser.WEBGL) S.game.renderer.pipelines.addPostPipeline('Patatrac', Post); gSoup = S.add.graphics().setDepth(40); gBar = S.add.graphics().setDepth(24); gAim = S.add.graphics().setDepth(44); gTalk = S.add.graphics().setDepth(48.5); mark = null; lens = S.cameras.add(0, 0, 8, 8).setVisible(false); toMenu(); mark = { box: spr('box', 0, 0, 17).setVisible(false), ic: spr('soin', 0, 0, 45).setVisible(false) }; nums = [0, 1].map(() => S.add.text(0, 0, '', { fontFamily: '"Lilita One", sans-serif', fontSize: '34px', color: INK }).setOrigin(.5).setDepth(49).setVisible(false)); hand = spr('main', 0, 0, 48).setOrigin(.4, .1).setVisible(false); ghost = spr('p0idle', 0, 0, 43).setOrigin(.5, 114 / 178).setVisible(false); applyPost(); }, update: (t, d) => ghost && frame(t, d) }
 }));
-window.Jeu = { face, dress, cleanSkin, openDress, G, V, C, worldSize, set, save, say, begin, toMenu, newSpec, restore, counts, thumb, Snd, VEG, UNI, fire: fireNow };
-window.PatatracDebug = { C, start, begin, newWorld, get S() { return S; }, G, V, Q, set, fpsM, look: () => L };
+window.Jeu = { face, dress, cleanSkin, openDress, G, V, C, worldSize, set, save, say, begin, toMenu, newSpec, restore, counts, thumb, Snd, VEG, UNI, fire: fireNow, talk };
+Musique.init(Snd, set);
+window.PatatracDebug = { C, lesson, newRound, talk, feat, ending, get props() { return props; }, get actors() { return actors; }, start, begin, newWorld, get S() { return S; }, G, V, Q, set, fpsM, look: () => L };
 }

@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
 <title>Patatrac</title>
-<meta name="claude:search" content="Patatrac est un jeu d'artillerie cartoon jouable au doigt sur téléphone, de 1 à 4 joueurs. Des légumes préparent en secret un saut et un tir, puis tout se déclenche en même temps sur un décor destructible, au-dessus d'une soupe brûlante qui monte. Cinq univers aux niveaux toujours différents : potager, banquise, volcan, lune, bonbons. Contre des bots, à plusieurs sur le même appareil, ou en ligne avec un code de partie. Dans l'esprit de Worms et Bomberman.">
+<meta name="claude:search" content="Patatrac est un jeu d'artillerie cartoon jouable au doigt sur téléphone, de 1 à 4 joueurs. Des légumes préparent en secret un saut et un tir, puis tout se déclenche en même temps sur un décor destructible, au-dessus d'une soupe brûlante qui monte. Tonneaux explosifs, trampolines, vent, météorites et fantômes. Mode Éclair de 90 secondes ou grandes parties. Cinq univers aux niveaux toujours différents : potager, banquise, volcan, lune, bonbons. Contre des bots, à plusieurs sur le même appareil, ou en ligne avec un code de partie. Dans l'esprit de Worms et Bomberman.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#7fd0ee">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-192.png"><link rel="icon" href="icone-192.png">
@@ -43,11 +43,11 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #uNote{margin:-4px 0 -2px;text-align:center;font-size:15px}
 .who2{display:grid;grid-template-columns:1fr 1fr;gap:10px}.num{display:grid;grid-template-columns:46px 1fr 46px;align-items:center;text-align:center;border:3px solid var(--ink);border-radius:16px;background:var(--paper);overflow:hidden}
 .num button{height:46px;font:400 28px/1 "Lilita One",Nunito,sans-serif;background:var(--sun)}.num button:disabled{background:#e8d6b8;opacity:.6}.num span{font-size:16px;line-height:1.1}.num b{font:400 21px/1 "Lilita One",Nunito,sans-serif}
-.last{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:10px}#online{font-size:22px;background:var(--sun)}
-.sheet{position:relative}.float{position:absolute;left:0;bottom:calc(100% + 8px);width:48px;min-height:48px;border-radius:14px}.float.right{left:auto;right:0}.float.mid{left:50%;transform:translateX(-50%);width:auto;padding:0 20px;font-size:21px;white-space:nowrap}.float.mid:active{transform:translateX(-50%) translateY(4px)}.last .go{font-size:28px;min-height:60px}.last .go:disabled{background:#c9a58a}
+.last{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:10px}.last .btn{padding:0 6px}#online{background:var(--sun)}#play{font-size:36px;min-height:76px}#play:disabled{background:#c9a58a;font-size:28px}#sum,#modeNote{margin:0;text-align:center;font-size:15px}#sum{margin-top:-3px}#modeNote{margin-top:6px}#oMode button{font:400 20px/1 "Lilita One",Nunito,sans-serif}
+.sheet{position:relative}.float{position:absolute;left:0;bottom:calc(100% + 8px);width:48px;min-height:48px;border-radius:14px}.float.right{left:auto;right:0}.float.mid{left:50%;transform:translateX(-50%);width:auto;padding:0 20px;font-size:21px;white-space:nowrap}.float.mid:active{transform:translateX(-50%) translateY(4px)}
 .opts .seg button{padding:0 2px;font-size:16px}#fps:empty{display:none}
-@media (max-height:700px){#worlds button{height:56px}.sheet{gap:8px;padding:10px}#uNote{font-size:14px;margin:-3px 0}}
-@media (max-height:480px) and (orientation:landscape){#menu{flex-direction:row;gap:14px;align-items:center}.sheet{max-width:440px}#worlds{grid-template-columns:repeat(6,minmax(0,1fr))}#worlds span{font-size:12.5px;white-space:nowrap}#menu header p{display:none}.float,.float.right{left:-58px;right:auto;bottom:auto;top:0}.float.right{top:58px}.float.mid{left:0;right:auto;top:auto;bottom:calc(100% + 6px);transform:none;min-height:34px;box-shadow:none}.sheet{margin-top:34px}}
+@media (max-height:700px){#worlds button{height:56px}.sheet{gap:9px;padding:11px}#play{min-height:64px;font-size:32px}}
+@media (max-height:480px) and (orientation:landscape){#menu{flex-direction:row;gap:14px;align-items:center}.sheet{max-width:440px}#menu header p{display:none}.float,.float.right{left:-58px;right:auto;bottom:auto;top:0}.float.right{top:58px}.float.mid{left:0;right:auto;top:auto;bottom:calc(100% + 6px);transform:none;min-height:34px;box-shadow:none}.sheet{margin-top:34px}}
 @media (max-width:430px){.num{grid-template-columns:40px 1fr 40px}.num span{font-size:15px;white-space:nowrap}.num b{font-size:18px}}
 </style>
 <section id="menu">
@@ -55,13 +55,9 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <header><h1>Patatrac&nbsp;!</h1><p>Tous les légumes tirent en même temps</p></header>
   <div class="sheet">
     <button class="btn sq fat float" id="help" aria-label="Comment jouer">?</button><button class="btn sq float right" id="cfg" aria-label="Réglages"><svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button><button class="btn float mid" id="skin">Vestiaire</button>
-    <div id="worlds"></div><p id="uNote"></p>
-    <div class="who2">
-      <div class="num"><button data-n="local,-1" aria-label="Un joueur de moins">−</button><span><b id="nLocal"></b> <i id="tLocal" style="font-style:normal"></i></span><button data-n="local,1" aria-label="Un joueur de plus">+</button></div>
-      <div class="num"><button data-n="bots,-1" aria-label="Un bot de moins">−</button><span><b id="nBots"></b> <i id="tBots" style="font-style:normal"></i></span><button data-n="bots,1" aria-label="Un bot de plus">+</button></div>
-    </div>
-    <div class="opts" id="lvlRow"><div class="seg" id="oLvl" style="grid-column:1/-1"><button data-v="0">Bots mous</button><button data-v="1">Normaux</button><button data-v="2">Durs</button></div></div>
-    <div class="last"><button class="btn go" id="play">Jouer</button><button class="btn" id="online">En ligne</button></div>
+    <button class="btn go" id="play">Jouer</button><p id="sum"></p>
+    <div><div class="seg" id="oMode"><button data-v="eclair">Éclair</button><button data-v="classique">Classique</button></div><p id="modeNote"></p></div>
+    <div class="last"><button class="btn" id="custom">Personnaliser</button><button class="btn" id="online">En ligne</button></div>
   </div>
 </section>
 
@@ -77,7 +73,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 .zoom{position:fixed;left:58px;top:62px;width:44px;height:44px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;place-items:center}#zoomIn{left:108px}.zoom:active{background:var(--sun)}
 #view{position:fixed;right:max(60px,calc(50vw - 320px));top:62px;min-height:44px;padding:0 14px;border-radius:14px;font-size:18px;box-shadow:none}#view:active{transform:none;box-shadow:none;background:var(--sun)}
 #pause{position:fixed;right:max(8px,calc(50vw - 372px));top:62px;width:44px;height:44px;border-radius:14px;border:3px solid var(--ink);background:var(--paper);display:grid;place-items:center}
-#msg{position:fixed;left:0;right:0;top:24%;text-align:center;pointer-events:none;font-size:clamp(34px,10vw,68px);line-height:1;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;padding:0 16px;text-wrap:balance}
+#msg{z-index:2;position:fixed;left:0;right:0;top:24%;text-align:center;pointer-events:none;font-size:clamp(34px,10vw,68px);line-height:1;color:#fff;-webkit-text-stroke:10px var(--ink);paint-order:stroke fill;padding:0 16px;text-wrap:balance}
 #msg.pop{animation:pop .3s cubic-bezier(.3,1.7,.5,1)}@keyframes pop{from{transform:scale(.3) rotate(-6deg);opacity:0}}
 #fps{position:fixed;left:8px;top:112px;padding:2px 8px;border-radius:8px;background:var(--ink);color:#b9ff6b;font-size:14px;pointer-events:none}
 #lens{position:fixed;border:6px solid var(--paper);outline:3px solid var(--ink);border-radius:16px;box-shadow:inset 0 0 0 3px var(--ink);pointer-events:none}
@@ -99,12 +95,17 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #arms button[aria-pressed=true]{background:var(--sun)}#arms button:disabled{opacity:.4;filter:grayscale(1)}
 #arms span{position:absolute;right:-3px;bottom:-3px;min-width:22px;padding:0 4px;height:21px;line-height:20px;border-radius:9px;background:var(--ink);color:#fff;font-size:14px;text-align:center}
 @media (min-width:900px) and (min-height:481px){#panel{max-width:880px}#arms{grid-template-columns:repeat(12,minmax(0,1fr));height:62px}#arms.moves button{grid-auto-flow:column;justify-content:center;align-items:center;gap:12px}#arms.moves img{width:44px;height:44px}}
-@media (max-height:480px){#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px);left:8px;transform:none}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms{height:82px}#arms img{width:32px;height:32px}#arms.moves img{width:40px;height:40px}#arms.moves b{font-size:17px}.beat>button:first-child,#turn .btn{height:82px}.beat>button:first-child{flex-wrap:wrap;align-content:center}#arc{bottom:calc(100% + 8px);height:56px}#pause,.zoom,#view,#play-ui:not([hidden])~#full{top:52px}#fps{top:102px}}
+.note{display:grid!important;grid-template-columns:auto 1fr!important;align-items:center;gap:12px!important;padding:0 14px;border:3px solid var(--ink);border-radius:16px;background:#e9eeff}.note p{margin:0;font-size:17px;line-height:1.25}#arms.note img{width:62px;height:62px}#arms.few{grid-template-columns:repeat(var(--n),minmax(0,1fr));height:104px}#arms.few img{width:52px;height:52px}#arms.moves{grid-template-columns:repeat(var(--n),minmax(0,1fr))}#panel.ghost #swap{visibility:hidden}#panel.ghost .beat b{font-size:18px}
+#vent{position:fixed;left:50%;top:112px;transform:translateX(-50%);padding:3px 14px;border-radius:99px;background:var(--ink);color:#bfe6ff;font:400 18px/24px "Lilita One",Nunito,sans-serif;white-space:nowrap;pointer-events:none}
+#cine{position:fixed;inset:0;z-index:1;pointer-events:none}#cine::before,#cine::after{content:"";position:absolute;left:0;right:0;height:11vh;background:#14081a;transition:transform .22s}#cine::before{top:0;transform:translateY(-100%)}#cine::after{bottom:0;transform:translateY(100%)}#cine.on::before,#cine.on::after{transform:none}
+#emo{position:fixed;left:8px;top:112px;width:44px;height:44px;border-radius:14px;border:3px solid var(--ink);background:var(--paper);display:grid;place-items:center}#emo:active{background:var(--sun)}#emos{position:fixed;left:8px;top:162px;display:grid;gap:6px}#emos button{padding:6px 14px;border:3px solid var(--ink);border-radius:14px;background:#fff;font:400 19px/24px "Lilita One",Nunito,sans-serif;text-align:left}#emos button:active{background:var(--sun)}
+@media (max-height:480px){#vent{top:100px}#emo{top:102px}#emos{top:102px;left:60px;grid-template-columns:repeat(3,auto)}#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px);left:8px;transform:none}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms{height:82px}#arms img{width:32px;height:32px}#arms.moves img{width:40px;height:40px}#arms.moves b{font-size:17px}.beat>button:first-child,#turn .btn{height:82px}.beat>button:first-child{flex-wrap:wrap;align-content:center}#arc{bottom:calc(100% + 8px);height:56px}#pause,.zoom,#view,#play-ui:not([hidden])~#full{top:52px}#fps{top:102px}}
 </style>
 <div id="play-ui" hidden>
   <div id="hud"></div>
   <button id="zoomOut" class="zoom" aria-label="Dézoomer"><svg width="20" height="20"><path d="M2 8.200h16v3.600H2z" fill="#2c1730"/></svg></button><button id="zoomIn" class="zoom" aria-label="Zoomer"><svg width="20" height="20"><path d="M2 8.200h6.200V2h3.600v6.200H18v3.600h-6.200V18H8.200v-6.200H2z" fill="#2c1730"/></svg></button>
-  <button id="view" class="btn">Carte</button>
+  <button id="view" class="btn">Carte</button><div id="vent" hidden></div>
+  <button id="emo" hidden aria-label="Dire quelque chose"><svg width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M3 3h18v11H12l-5 5v-5H3z"/><path d="M8 8.500h.1M12 8.500h.1M16 8.500h.1" stroke-linecap="round"/></svg></button><div id="emos" hidden></div>
   <button id="pause" aria-label="Pause"><svg width="18" height="20"><path d="M3 2h4v16H3zM11 2h4v16h-4z" fill="#2c1730"/></svg></button>
   <section id="panel" class="down" aria-label="Ton plan">
     <p id="hint" aria-live="polite"></p><button id="arc" hidden aria-label="Changer la courbe du tir"><svg width="40" height="26" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-dasharray="1 7"><path class="lo" d="M4 20Q20 4 36 18"/><path class="hi" d="M8 22Q10 2 20 2Q30 2 32 22"/></svg><span></span></button><div class="time"><i id="bar"></i></div>
@@ -112,6 +113,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
     <div id="turn"><div class="beat" id="beat1"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button id="swap" aria-label="Inverser les deux temps"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h17M16 4l5 5-5 5M22 18H5M10 13l-5 5 5 5"/></svg></button><div class="beat" id="beat2"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button class="btn go" id="ready"></button></div>
   </section>
 </div>
+<div id="cine"></div>
 <div id="msg" class="fat" aria-live="polite"></div>
 <div id="fps" hidden></div>
 <button id="full" hidden></button>
@@ -119,14 +121,14 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 <div id="wait" hidden aria-live="polite"></div>
 
 <style>
-.over{position:fixed;inset:0;display:grid;place-items:center;padding:18px;background:rgba(44,23,48,.62);overflow:auto;touch-action:pan-y}
+.over{position:fixed;inset:0;z-index:3;display:grid;place-items:center;padding:18px;background:rgba(44,23,48,.62);overflow:auto;touch-action:pan-y}
 .card{width:min(100%,440px);padding:20px;border:4px solid var(--ink);border-radius:26px;background:var(--paper);display:grid;gap:14px;text-align:center}
 .card h2{font-size:36px;line-height:1.05}.card p{margin:0;font-weight:700}
 #pass{background:var(--c)}#pass .card{background:none;border:0;color:var(--ink)}#pass img,#end img{height:min(200px,28vh);margin:auto;display:block}#pass h2{font-size:46px}
 #rules .card{text-align:left}#rules dl{margin:0;display:grid;grid-template-columns:44px 1fr;gap:10px 12px;align-items:center}#rules dd{margin:0;font-weight:700;line-height:1.35}#rules img{width:44px;height:44px;object-fit:contain}
 #end table{width:100%;border-collapse:collapse;font-size:15px}#end td,#end th{padding:6px 4px;border-top:2px solid #e8d6b8;text-align:right}#end th{border:0;font-size:14px}#end td:first-child,#end th:first-child{text-align:left}
 #end .win td{background:#ffe59a}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .btn{padding:0 6px}#redo[hidden]+#quit{grid-column:1/-1}
-.line{display:grid;gap:5px;text-align:left}
+#opts.game h2{order:-3}#opts.game #optsOk{order:-2}#opts.game .acts{order:-1}.line{display:grid;gap:5px;text-align:left}
 #dress .card{gap:11px;padding:16px}.stagey{height:min(168px,24vh);border:3px solid var(--ink);border-radius:20px;background:radial-gradient(circle at 50% 70%,#fff8,transparent 60%),var(--c);position:relative;overflow:hidden}.stagey img{position:absolute;left:50%;bottom:0;height:100%;transform:translateX(-50%)}#lookName{font-size:26px}
 #vegs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}#hats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
 #vegs button,#hats button{height:58px;border:3px solid var(--ink);border-radius:14px;background:var(--c,#fff);display:grid;place-items:center;overflow:hidden}#hats button{background:#fff;height:54px}#vegs img{height:74px;margin-top:-14px;object-fit:contain}#hats img{height:58px}#vegs [aria-pressed=true],#hats [aria-pressed=true]{box-shadow:0 0 0 4px var(--sun)}#hats [aria-pressed=true]{background:#ffe59a}
@@ -150,21 +152,30 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <div id="netB" hidden><p>Code de la partie</p><div id="netCode" class="fat"></div><div class="two"><button class="btn" id="netShare">Inviter</button><button class="btn" id="netSkin">Vestiaire</button></div><ul id="netList"></ul>
     <div class="num" id="netBots"><button id="botLess" aria-label="Un bot de moins">−</button><span><b id="nBots2"></b></span><button id="botMore" aria-label="Un bot de plus">+</button></div>
     <p id="netInfo" aria-live="polite"></p><button class="btn go" id="netGo">Lancer la partie</button><button class="btn" id="netQuit">Quitter le salon</button></div></div></div>
+<div class="over" id="perso" hidden><div class="card"><h2>Personnaliser</h2>
+    <div id="worlds"></div><p id="uNote"></p>
+    <div class="who2">
+      <div class="num"><button data-n="local,-1" aria-label="Un joueur de moins">−</button><span><b id="nLocal"></b> <i id="tLocal" style="font-style:normal"></i></span><button data-n="local,1" aria-label="Un joueur de plus">+</button></div>
+      <div class="num"><button data-n="bots,-1" aria-label="Un bot de moins">−</button><span><b id="nBots"></b> <i id="tBots" style="font-style:normal"></i></span><button data-n="bots,1" aria-label="Un bot de plus">+</button></div>
+    </div>
+    <div class="opts" id="lvlRow"><div class="seg" id="oLvl" style="grid-column:1/-1"><button data-v="0">Bots mous</button><button data-v="1">Normaux</button><button data-v="2">Durs</button></div></div>
+    <button class="btn go" id="persoOk">C’est bon</button></div></div>
 <div class="over" id="dress" hidden><div class="card"><div class="seg" id="tabs"></div><div class="stagey"><img id="look" alt=""></div><h2 id="lookName"></h2><div id="vegs"></div><div id="hats"></div><div class="two"><button class="btn" id="lucky">Au hasard</button><button class="btn go" id="dressOk">C'est moi !</button></div></div></div>
-<div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><button class="btn go" id="rulesOk">Compris</button></div></div>
+<div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><div class="two"><button class="btn" id="school">Tutoriel</button><button class="btn go" id="rulesOk">Compris</button></div></div></div>
 <div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2>
   <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>
   <div class="line"><span>Façon de viser</span><div class="seg" id="oAim"><button data-v="cible">Toucher</button><button data-v="fronde">Lance-pierre</button></div></div>
   <div class="line"><span>Graphismes</span><div class="seg" id="oQ"><button data-v="auto">Auto</button><button data-v="1">Fluides</button><button data-v="2">Sublimes</button></div></div>
-  <div class="line"><span>Son</span><div class="seg" id="oSnd"><button data-v="1">Activé</button><button data-v="0">Coupé</button></div></div>
+  <div class="two"><div class="line"><span>Bruitages</span><div class="seg" id="oSnd"><button data-v="1">Oui</button><button data-v="0">Non</button></div></div><div class="line"><span>Musique</span><div class="seg" id="oMus"><button data-v="1">Oui</button><button data-v="0">Non</button></div></div></div>
   <div class="line"><span>Compteur d'images par seconde</span><div class="seg" id="oFps"><button data-v="1">Affiché</button><button data-v="0">Masqué</button></div></div>
-  <button class="btn go" id="optsOk">Reprendre</button><div class="two"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
-<div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
+  <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
+<div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=8"></script>
-<script src="univers.js?v=8"></script>
-<script src="art.js?v=8"></script>
-<script src="game.js?v=8"></script>
-<script src="net.js?v=8"></script>
+<script src="sim.js?v=9"></script>
+<script src="univers.js?v=9"></script>
+<script src="art.js?v=9"></script>
+<script src="ambiance.js?v=9"></script>
+<script src="game.js?v=9"></script>
+<script src="net.js?v=9"></script>
 </body></html>

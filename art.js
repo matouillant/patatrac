@@ -170,6 +170,16 @@ function weapon(c, w) {
   } else if (w === 'grappin') {
     c.lineCap = c.lineJoin = 'round'; for (const [k, w2] of [[INK, 10], ['#d9a35c', 4.500]]) { c.strokeStyle = k; c.lineWidth = w2; c.stroke(D('M6 60Q22 58 18 46Q14 34 30 34L36 28')); }
     for (const [k, w2] of [[INK, 13], ['#c3cede', 6.500]]) { c.strokeStyle = k; c.lineWidth = w2; c.stroke(D('M35 29L48 16M27 14Q36 2 50 14Q62 28 50 37M27 14L25 22M50 37L42 39')); }
+  } else if (w === 'tonneau') {
+    vol(c, D('M12 6H52Q60 33 52 60H12Q4 33 12 6Z'), '#e8564a', '#8f1f2c', 4, -5, -4); c.strokeStyle = INK; c.lineWidth = 6; c.stroke(D('M8 19H56M8 47H56')); c.strokeStyle = '#ffd05a'; c.lineWidth = 2.5; c.stroke(D('M9 19H55M9 47H55'));
+    c.fillStyle = '#ffd23c'; c.strokeStyle = INK; c.lineWidth = 2.5; const f = D('M32 22Q41 29 40 36Q38 43 32 43Q24 43 24 35Q24 31 28 30Q29 26 32 22Z'); c.fill(f); c.stroke(f); shine(c, 17, 13, 5, 2.5, 0, .7);
+  } else if (w === 'tremplin') {
+    c.lineCap = c.lineJoin = 'round'; for (const [k, l] of [[INK, 9], ['#9fb7d6', 4]]) { c.strokeStyle = k; c.lineWidth = l; c.stroke(D('M14 60L24 50L14 42M50 60L40 50L50 42M27 60L37 50L27 42')); }
+    vol(c, D('M3 32Q32 26 61 32V42Q32 38 3 42Z'), '#4ad0e8', '#1f7fb0', 4, -3, -3); c.strokeStyle = '#fff'; c.lineWidth = 3; c.stroke(D('M10 34Q32 30 54 34')); vol(c, D('M8 58H56V65H8Z'), '#ff8fbe', '#c2437e', 3, -2, -2);
+  } else if (w === 'meteore') {
+    vol(c, D('M20 6L42 4L58 18L61 38L48 58L26 61L7 48L4 26Z'), '#8a6a78', '#472f42', 4.500, -5, -6); c.fillStyle = '#ff9a2a'; for (const [x, y, r] of [[24, 22, 6], [42, 30, 8], [26, 44, 7]]) { c.fillStyle = INK; c.fill(E(x, y, r + 2, r + 1)); c.fillStyle = '#ff9a2a'; c.fill(E(x, y + 1, r, r - 1)); }
+  } else if (w === 'fantome') {
+    vol(c, D('M8 60V28Q9 6 32 6Q55 6 56 28V60L48 53L40 61L32 53L24 61L16 53Z'), '#ffffff', '#b9c8ee', 4, -4, -5); c.fillStyle = INK; for (const x of [24, 41]) c.fill(E(x, 28, 4.500, 6)); c.fill(E(32.5, 42, 5, 6)); c.fillStyle = 'rgba(255,120,150,.6)'; c.fill(E(15, 37, 4, 3)); c.fill(E(50, 37, 4, 3));
   } else if (w === 'soin') { vol(c, D('M32 57C2 38 4 10 20 10Q29 10 32 19Q35 10 44 10C60 10 62 38 32 57Z'), '#ff5470', '#bf1f48', 4, -4, -5); shine(c, 18, 22, 5, 4, -.6, .7); }
 }
 function crate(c) { // 64 x 96 : parachute puis cagette

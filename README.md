@@ -5,6 +5,8 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 ## Jouer
 
 - Seul contre des bots, à plusieurs en se passant le téléphone, ou en ligne avec un code de partie.
+- Deux rythmes : **Éclair** (environ 90 secondes, 8 s par tour, petite carte, soupe rapide) ou **Classique** (grandes cartes).
+- Au premier lancement, un tutoriel de deux ou trois tours apprend les gestes. L'arsenal complet arrive après trois parties.
 - Un tour se joue en deux temps, en même temps pour tout le monde : sauter puis tirer, tirer puis sauter, ou une seule action. ⇄ inverse l'ordre.
 - Le vestiaire propose huit légumes et huit accessoires, visibles aussi en ligne.
 - Pour bouger, touche l'endroit voulu : saut simple, ressort (deux fois plus haut) ou grappin (une corde te hisse sur un rebord).
@@ -12,6 +14,8 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 - La caméra suit l'action. Glisse pour déplacer la carte à tout moment, zoome avec − et +, en pinçant ou à la molette. Pendant le tir, touche une vignette au bord de l'écran pour viser cet adversaire.
 - La soupe brûle une fois par manche (35 points) et finit par monter. Une deuxième chute dans la même manche élimine.
 - Un colis est annoncé à l'avance : soin ou munitions pour qui saute dessus.
+- Le décor joue aussi : tonneaux explosifs, trampolines, vent, et météorites annoncées par des cercles rouges.
+- Un joueur éliminé devient un fantôme : il lâche une tomate du ciel à chaque tour.
 - Le dernier légume debout gagne.
 
 ## Univers
@@ -20,11 +24,11 @@ Chaque partie tire un nouveau niveau, bien plus grand que l'écran : huit façon
 
 | Univers | Particularité |
 | --- | --- |
-| Potager | Le grand classique |
-| Banquise | Ça glisse |
-| Volcan | La soupe monte dès la manche 3 |
-| Lune | Faible gravité |
-| Bonbons | Ça rebondit |
+| Potager | Beaucoup de tonneaux explosifs |
+| Banquise | Ça glisse, et le vent dévie les tirs |
+| Volcan | Météorites, et la soupe monte dès la manche 3 |
+| Lune | Faible gravité et météorites |
+| Bonbons | Ça rebondit, avec des trampolines partout |
 
 ## Jeu en ligne
 
@@ -50,6 +54,7 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 | `univers.js` | Les cinq univers : couleurs, noms et physique |
 | `sim.js` | Règles, physique, terrain destructible et bots, sans affichage |
 | `art.js` | Dessin des personnages, des armes et des décors (Canvas 2D) |
+| `ambiance.js` | Musique de chaque univers et voix des légumes, synthétisées |
 | `game.js` | Rendu Phaser, commandes tactiles, sons et déroulement des parties |
 | `net.js` | Jeu en ligne : salon, relais et synchronisation |
 | `manifest.webmanifest` | Plein écran quand le jeu est ajouté à l'écran d'accueil |
