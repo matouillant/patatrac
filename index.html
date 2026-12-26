@@ -47,7 +47,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 .sheet{position:relative}.float{position:absolute;left:0;bottom:calc(100% + 8px);width:48px;min-height:48px;border-radius:14px}.float.right{left:auto;right:0}.float.mid{left:50%;transform:translateX(-50%);width:auto;padding:0 20px;font-size:21px;white-space:nowrap}.float.mid:active{transform:translateX(-50%) translateY(4px)}
 .opts .seg button{padding:0 2px;font-size:16px}#fps:empty{display:none}
 @media (max-height:700px){#worlds button{height:56px}.sheet{gap:9px;padding:11px}#play{min-height:64px;font-size:32px}}
-@media (max-height:480px) and (orientation:landscape){#menu{flex-direction:row;gap:14px;align-items:center}.sheet{max-width:440px}#menu header p{display:none}.float,.float.right{left:-58px;right:auto;bottom:auto;top:0}.float.right{top:58px}.float.mid{left:0;right:auto;top:auto;bottom:calc(100% + 6px);transform:none;min-height:34px;box-shadow:none}.sheet{margin-top:34px}}
+@media (max-height:480px) and (orientation:landscape){#menu{flex-direction:row;gap:14px;align-items:center}.sheet{max-width:440px}#menu header p{display:none}.float,.float.right{left:-58px;right:auto;bottom:auto;top:0}.float.right{top:58px}.float.mid{left:0;right:auto;top:auto;bottom:calc(100% + 6px);transform:none;min-height:34px;box-shadow:none}.float.mid:active{transform:none;background:var(--sun)}.sheet{margin-top:34px}}
 @media (max-width:430px){.num{grid-template-columns:40px 1fr 40px}.num span{font-size:15px;white-space:nowrap}.num b{font-size:18px}}
 </style>
 <section id="menu">
@@ -56,7 +56,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <div class="sheet">
     <button class="btn sq fat float" id="help" aria-label="Comment jouer">?</button><button class="btn sq float right" id="cfg" aria-label="Réglages"><svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button><button class="btn float mid" id="skin">Vestiaire</button>
     <button class="btn go" id="play">Jouer</button><p id="sum"></p>
-    <div><div class="seg" id="oMode"><button data-v="eclair">Éclair</button><button data-v="classique">Classique</button></div><p id="modeNote"></p></div>
+    <div><div class="seg" id="oMode"><button data-v="catapulte">Catapulte</button><button data-v="eclair">Éclair</button><button data-v="classique">Classique</button></div><p id="modeNote"></p></div>
     <div class="last"><button class="btn" id="custom">Personnaliser</button><button class="btn" id="online">En ligne</button></div>
   </div>
 </section>
@@ -78,7 +78,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #fps{position:fixed;left:8px;top:112px;padding:2px 8px;border-radius:8px;background:var(--ink);color:#b9ff6b;font-size:14px;pointer-events:none}
 #lens{position:fixed;border:6px solid var(--paper);outline:3px solid var(--ink);border-radius:16px;box-shadow:inset 0 0 0 3px var(--ink);pointer-events:none}
 #panel{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:760px;padding:8px 10px 12px;display:grid;gap:9px;transition:transform .28s;background:linear-gradient(#e6a45d,#cf8440);border:3px solid var(--ink);border-bottom:0;border-radius:22px 22px 0 0}
-#panel.down{transform:translateY(105%)}#panel.down #hint{opacity:0}
+#panel.down{transform:translateY(105%)}#panel.down #hint{opacity:0}#hint:empty{display:none}
 #hint{position:absolute;left:50%;bottom:calc(100% + 8px);transform:translateX(-50%);margin:0;padding:5px 16px;width:max-content;max-width:94%;border-radius:99px;background:var(--ink);color:#fff;text-align:center;font-size:17px;line-height:24px;pointer-events:none}
 .time{height:8px;margin:-2px 4px 0;border-radius:4px;background:rgba(44,23,48,.28);overflow:hidden}.time i{display:block;height:100%;border-radius:4px;background:var(--paper);transform-origin:0 50%}
 #msg small{display:block;margin-top:10px;font-size:.42em;-webkit-text-stroke-width:6px}
@@ -97,9 +97,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 @media (min-width:900px) and (min-height:481px){#panel{max-width:880px}#arms{grid-template-columns:repeat(12,minmax(0,1fr));height:62px}#arms.moves button{grid-auto-flow:column;justify-content:center;align-items:center;gap:12px}#arms.moves img{width:44px;height:44px}}
 .note{display:grid!important;grid-template-columns:auto 1fr!important;align-items:center;gap:12px!important;padding:0 14px;border:3px solid var(--ink);border-radius:16px;background:#e9eeff}.note p{margin:0;font-size:17px;line-height:1.25}#arms.note img{width:62px;height:62px}#arms.few{grid-template-columns:repeat(var(--n),minmax(0,1fr));height:104px}#arms.few img{width:52px;height:52px}#arms.moves{grid-template-columns:repeat(var(--n),minmax(0,1fr))}#panel.ghost #swap{visibility:hidden}#panel.ghost .beat b{font-size:18px}
 #vent{position:fixed;left:50%;top:112px;transform:translateX(-50%);padding:3px 14px;border-radius:99px;background:var(--ink);color:#bfe6ff;font:400 18px/24px "Lilita One",Nunito,sans-serif;white-space:nowrap;pointer-events:none}
+#pad{display:none;position:relative;height:150px;border:3px dashed var(--ink);border-radius:20px;background:radial-gradient(circle at 50% 55%,rgba(255,247,230,.95),rgba(255,247,230,.55));touch-action:none;overflow:hidden}#panel.elan #pad{display:block}#panel.elan #arms,#panel.elan #turn,#panel.elan #arc{display:none!important}#pad[data-b="2"]{background:radial-gradient(circle at 50% 55%,#fff,#c9c0f5)}
+#pow{position:absolute;left:12px;top:10px;right:112px;display:grid;grid-template-columns:52px 1fr;gap:10px;align-items:center;pointer-events:none;transition:opacity .12s}#pow img{width:52px;height:60px;object-fit:contain}#pow b{display:block;font:400 25px/1.1 "Lilita One",Nunito,sans-serif}#pow span{font-size:15px;line-height:1.2;display:block}#pad.on #pow,#pad.on #hold{opacity:.18}#hold{position:absolute;right:10px;top:12px;min-height:46px;padding:0 12px;font-size:18px}
+#pad::after{content:"";position:absolute;left:50%;bottom:14px;width:34px;height:34px;margin-left:-60px;border:3px solid var(--ink);border-radius:50%;background:var(--sun);animation:glisse 1.7s infinite}#pad.on::after,#pad.busy::after{display:none}#pad.busy{filter:saturate(.5);opacity:.75}#pad.busy #hold{visibility:hidden}@keyframes glisse{0%{transform:none;opacity:0}15%{opacity:1}70%{transform:translate(96px,-34px);opacity:1}100%{transform:translate(96px,-34px);opacity:0}}
+#ring,#knob{display:none;position:absolute;left:var(--x);top:var(--y);border:3px solid var(--ink);border-radius:50%;pointer-events:none}#pad.on #ring,#pad.on #knob{display:block}#ring{width:64px;height:64px;margin:-32px;background:rgba(44,23,48,.12)}#knob{width:46px;height:46px;margin:-23px;background:var(--red);transform:translate(var(--dx),var(--dy))}
 #cine{position:fixed;inset:0;z-index:1;pointer-events:none}#cine::before,#cine::after{content:"";position:absolute;left:0;right:0;height:11vh;background:#14081a;transition:transform .22s}#cine::before{top:0;transform:translateY(-100%)}#cine::after{bottom:0;transform:translateY(100%)}#cine.on::before,#cine.on::after{transform:none}
 #emo{position:fixed;left:8px;top:112px;width:44px;height:44px;border-radius:14px;border:3px solid var(--ink);background:var(--paper);display:grid;place-items:center}#emo:active{background:var(--sun)}#emos{position:fixed;left:8px;top:162px;display:grid;gap:6px}#emos button{padding:6px 14px;border:3px solid var(--ink);border-radius:14px;background:#fff;font:400 19px/24px "Lilita One",Nunito,sans-serif;text-align:left}#emos button:active{background:var(--sun)}
-@media (max-height:480px){#vent{top:100px}#emo{top:102px}#emos{top:102px;left:60px;grid-template-columns:repeat(3,auto)}#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px);left:8px;transform:none}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms{height:82px}#arms img{width:32px;height:32px}#arms.moves img{width:40px;height:40px}#arms.moves b{font-size:17px}.beat>button:first-child,#turn .btn{height:82px}.beat>button:first-child{flex-wrap:wrap;align-content:center}#arc{bottom:calc(100% + 8px);height:56px}#pause,.zoom,#view,#play-ui:not([hidden])~#full{top:52px}#fps{top:102px}}
+@media (max-height:480px){#panel.elan{grid-template-columns:1fr}#pad{height:96px}#pad::after{bottom:8px;margin-left:60px}#vent{top:100px}#emo{top:102px}#emos{top:102px;left:60px;grid-template-columns:repeat(3,auto)}#hud .who{height:38px;grid-template-rows:32px}.who img{height:36px;margin-top:4px}.who b{line-height:15px;font-size:15px}.who i{height:8px}#clock{height:46px;font-size:22px}#hint{font-size:15px;line-height:20px;bottom:calc(100% + 3px);left:8px;transform:none}.time{grid-column:1/-1}#panel{grid-template-columns:1fr 1fr;max-width:900px;padding:6px 10px 8px}#arms{height:82px}#arms img{width:32px;height:32px}#arms.moves img{width:40px;height:40px}#arms.moves b{font-size:17px}.beat>button:first-child,#turn .btn{height:82px}.beat>button:first-child{flex-wrap:wrap;align-content:center}#arc{bottom:calc(100% + 8px);height:56px}#pause,.zoom,#view,#play-ui:not([hidden])~#full{top:52px}#fps{top:102px}}
 </style>
 <div id="play-ui" hidden>
   <div id="hud"></div>
@@ -110,6 +114,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <section id="panel" class="down" aria-label="Ton plan">
     <p id="hint" aria-live="polite"></p><button id="arc" hidden aria-label="Changer la courbe du tir"><svg width="40" height="26" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-dasharray="1 7"><path class="lo" d="M4 20Q20 4 36 18"/><path class="hi" d="M8 22Q10 2 20 2Q30 2 32 22"/></svg><span></span></button><div class="time"><i id="bar"></i></div>
     <div id="arms"></div>
+    <div id="pad"><div id="pow"><img id="powI" alt=""><div><b id="powN"></b><span id="powT"></span></div></div><button class="btn" id="hold"></button><i id="ring"></i><i id="knob"></i></div>
     <div id="turn"><div class="beat" id="beat1"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button id="swap" aria-label="Inverser les deux temps"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h17M16 4l5 5-5 5M22 18H5M10 13l-5 5 5 5"/></svg></button><div class="beat" id="beat2"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button class="btn go" id="ready"></button></div>
   </section>
 </div>
@@ -128,10 +133,10 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 #rules .card{text-align:left}#rules dl{margin:0;display:grid;grid-template-columns:44px 1fr;gap:10px 12px;align-items:center}#rules dd{margin:0;font-weight:700;line-height:1.35}#rules img{width:44px;height:44px;object-fit:contain}
 #end table{width:100%;border-collapse:collapse;font-size:15px}#end td,#end th{padding:6px 4px;border-top:2px solid #e8d6b8;text-align:right}#end th{border:0;font-size:14px}#end td:first-child,#end th:first-child{text-align:left}
 #end .win td{background:#ffe59a}.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.two .btn{padding:0 6px}#redo[hidden]+#quit{grid-column:1/-1}
-#opts.game h2{order:-3}#opts.game #optsOk{order:-2}#opts.game .acts{order:-1}.line{display:grid;gap:5px;text-align:left}
+#elanSteps{margin:0;padding:0;list-style:none;counter-reset:n;display:grid;gap:12px;text-align:left}#elanSteps li{counter-increment:n;position:relative;padding-left:50px;font-weight:700;line-height:1.35}#elanSteps li::before{content:counter(n);position:absolute;left:0;top:2px;width:38px;height:38px;border-radius:50%;background:var(--sun);border:3px solid var(--ink);display:grid;place-items:center;font:400 21px/1 "Lilita One",Nunito,sans-serif}#elanSteps b{display:block;font:400 21px/1.2 "Lilita One",Nunito,sans-serif}#opts.game h2{order:-3}#opts.game #optsOk{order:-2}#opts.game .acts{order:-1}.line{display:grid;gap:5px;text-align:left}
 #dress .card{gap:11px;padding:16px}.stagey{height:min(168px,24vh);border:3px solid var(--ink);border-radius:20px;background:radial-gradient(circle at 50% 70%,#fff8,transparent 60%),var(--c);position:relative;overflow:hidden}.stagey img{position:absolute;left:50%;bottom:0;height:100%;transform:translateX(-50%)}#lookName{font-size:26px}
 #vegs{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}#hats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px}
-#vegs button,#hats button{height:58px;border:3px solid var(--ink);border-radius:14px;background:var(--c,#fff);display:grid;place-items:center;overflow:hidden}#hats button{background:#fff;height:54px}#vegs img{height:74px;margin-top:-14px;object-fit:contain}#hats img{height:58px}#vegs [aria-pressed=true],#hats [aria-pressed=true]{box-shadow:0 0 0 4px var(--sun)}#hats [aria-pressed=true]{background:#ffe59a}
+#vegs button,#hats button{height:58px;border:3px solid var(--ink);border-radius:14px;background:var(--c,#fff);display:grid;place-items:center;overflow:hidden}#vegs button:disabled{filter:grayscale(1);opacity:.35}#hats button{background:#fff;height:54px}#vegs img{height:74px;margin-top:-14px;object-fit:contain}#hats img{height:58px}#vegs [aria-pressed=true],#hats [aria-pressed=true]{box-shadow:0 0 0 4px var(--sun)}#hats [aria-pressed=true]{background:#ffe59a}
 @media (max-width:460px){#vegs{grid-template-columns:repeat(4,minmax(0,1fr))}#vegs button{height:52px}#vegs img{height:66px}}
 #netA,#netB,#netForm{display:grid;gap:12px}#net input{width:100%;height:52px;padding:0 14px;border:3px solid var(--ink);border-radius:14px;background:#fff;color:var(--ink);font:900 20px Nunito,sans-serif;user-select:text;-webkit-user-select:text}#net input:focus-visible{outline:3px solid var(--sun)}
 .join{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding-top:12px;border-top:3px dashed #e0c9a0}#netIn{text-transform:uppercase;letter-spacing:.18em;text-align:center}#netIn::placeholder{text-transform:none;letter-spacing:0;color:#8d7a72}
@@ -160,7 +165,8 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
     </div>
     <div class="opts" id="lvlRow"><div class="seg" id="oLvl" style="grid-column:1/-1"><button data-v="0">Bots mous</button><button data-v="1">Normaux</button><button data-v="2">Durs</button></div></div>
     <button class="btn go" id="persoOk">C’est bon</button></div></div>
-<div class="over" id="dress" hidden><div class="card"><div class="seg" id="tabs"></div><div class="stagey"><img id="look" alt=""></div><h2 id="lookName"></h2><div id="vegs"></div><div id="hats"></div><div class="two"><button class="btn" id="lucky">Au hasard</button><button class="btn go" id="dressOk">C'est moi !</button></div></div></div>
+<div class="over" id="dress" hidden><div class="card"><div class="seg" id="tabs"></div><div class="stagey"><img id="look" alt=""></div><h2 id="lookName"></h2><p id="lookPow" hidden></p><div id="vegs"></div><div id="hats"></div><div class="two"><button class="btn" id="lucky">Au hasard</button><button class="btn go" id="dressOk">C'est moi !</button></div></div></div>
+<div class="over" id="elanHelp" hidden><div class="card"><h2>C'est toi le projectile</h2><ol id="elanSteps"><li><b>Élance-toi</b> Glisse dans la zone du bas, dans la direction voulue. Tout le monde part en même temps.</li><li><b>Arrêt sur image</b> Le jeu se fige en plein vol. Tu vois où va chacun.</li><li><b>Déclenche ton pouvoir</b> Un nouveau geste, et pousse les autres dans la soupe.</li></ol><p>Chaque choc te ramollit : plus ton chiffre baisse, plus tu voles loin. À moins de 28, tu coules.</p><button class="btn go" id="elanGo">C'est parti</button></div></div>
 <div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><div class="two"><button class="btn" id="school">Tutoriel</button><button class="btn go" id="rulesOk">Compris</button></div></div></div>
 <div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2>
   <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>
@@ -172,10 +178,11 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=9"></script>
-<script src="univers.js?v=9"></script>
-<script src="art.js?v=9"></script>
-<script src="ambiance.js?v=9"></script>
-<script src="game.js?v=9"></script>
-<script src="net.js?v=9"></script>
+<script src="sim.js?v=10"></script>
+<script src="elan.js?v=10"></script>
+<script src="univers.js?v=10"></script>
+<script src="art.js?v=10"></script>
+<script src="ambiance.js?v=10"></script>
+<script src="game.js?v=10"></script>
+<script src="net.js?v=10"></script>
 </body></html>

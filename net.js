@@ -94,7 +94,7 @@ const link = () => location.href.split('#')[0] + '#' + Net.code;
 // ---------- côté hôte ----------
 function launch() {
   const ids = Net.players.filter(p => p.on).slice(0, 4), bots = Math.min(set.bots, 4 - ids.length); if (ids.length + bots < 2) return;
-  const who = [...ids.map(p => ({ id: p.id, name: p.name, skin: p.skin })), ...Array.from({ length: bots }, () => ({ name: 'Bot' }))], tall = ids.map(p => p.id === Net.me ? ratio() : p.a || 1).filter(a => a >= .95), spec = Jeu.newSpec(false, ids.length + bots);
+  const who = [...ids.map(p => ({ id: p.id, name: p.name, skin: p.skin })), ...Array.from({ length: bots }, () => ({ name: 'Bot' }))], tall = ids.map(p => p.id === Net.me ? ratio() : p.a || 1).filter(a => a >= .95), spec = Jeu.newSpec(false, ids.length + bots, true);
   [spec.W, spec.H] = Jeu.worldSize(tall.length ? Math.min(...tall) : .5, who.length, spec.fast);
   Net.live = true; Net.game = Math.floor(Math.random() * 1e9) + 1; Net.start = { t: 'start', g: Net.game, spec, who, time: spec.fast ? 8 : +set.time || 60 }; Net.go = null; Net.last = null; Net.plans = {}; enter(Net.start); Net.start.sum = sum(G.sim); send(Net.start); lobby();
 }

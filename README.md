@@ -5,7 +5,8 @@ Jeu d'artillerie cartoon pour téléphone et PC, de 1 à 4 joueurs, dans l'espri
 ## Jouer
 
 - Seul contre des bots, à plusieurs en se passant le téléphone, ou en ligne avec un code de partie.
-- Deux rythmes : **Éclair** (environ 90 secondes, 8 s par tour, petite carte, soupe rapide) ou **Classique** (grandes cartes).
+- **Catapulte** (à l'essai, contre des bots) : le légume est le projectile. On s'élance tous en même temps, le jeu se fige en plein vol, puis chacun déclenche son pouvoir. Chaque choc ramollit, et un légume trop mou coule dans la soupe.
+- Deux rythmes avec des armes : **Éclair** (environ 90 secondes, 8 s par tour, petite carte, soupe rapide) ou **Classique** (grandes cartes).
 - Au premier lancement, un tutoriel de deux ou trois tours apprend les gestes. L'arsenal complet arrive après trois parties.
 - Un tour se joue en deux temps, en même temps pour tout le monde : sauter puis tirer, tirer puis sauter, ou une seule action. ⇄ inverse l'ordre.
 - Le vestiaire propose huit légumes et huit accessoires, visibles aussi en ligne.
@@ -53,6 +54,7 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 | `index.html` | Structure de la page, menus et styles |
 | `univers.js` | Les cinq univers : couleurs, noms et physique |
 | `sim.js` | Règles, physique, terrain destructible et bots, sans affichage |
+| `elan.js` | Règles et bots du mode Catapulte |
 | `art.js` | Dessin des personnages, des armes et des décors (Canvas 2D) |
 | `ambiance.js` | Musique de chaque univers et voix des légumes, synthétisées |
 | `game.js` | Rendu Phaser, commandes tactiles, sons et déroulement des parties |
