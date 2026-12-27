@@ -59,6 +59,90 @@ class Elan extends Sim {
     const count = clamp(o.cartes || 8, 4, 8), fav = KINDS.includes(o.fav) ? o.fav : 'enclume';
     this.jeu=Elan.deck(fav,o.selection,count);
     for (const c of this.chars) { c.lives = VIES; this.rest(c); c.fav = FAVORI[c.veg.id] || 'enclume'; this.deal(c); }
+    this.arenaKind=o.uni?.arenaKind;
+    this.placeRings();
+  }
+  // Flux séparé pour que le placement ne modifie ni la pioche ni le relief.
+  placeRings(){
+    this.rings=[]; this.routes=[]; this.ices=[]; this.gates=[];
+    for(const c of this.chars) c.ring=-1;
+    if(!this.arenaKind || this.soup<140)return;
+    const random=rng(this.seed ^ Math.imul(this.round+1,0x4ab79));
+    const live=this.chars.filter(c=>c.alive),hero=live[0];
+    if(!hero)return;
+    const clear=(x,y)=>x>52 && x<this.W-52 && y>62 && y<this.soup-60 &&
+      !this.solid(x,y) && !this.touch(x,y,R) && !this.touch(x,y,44) &&
+      live.every(o=>Math.hypot(x-o.x,y-o.y)>106) &&
+      this.rings.every(o=>Math.hypot(x-o.x,y-o.y)>Math.min(245,this.W*.34)) &&
+      this.props.concat(this.crates,this.nextCrate||[]).every(o=>Math.hypot(x-o.x,y-o.y)>76);
+    // Échantillonner des trajectoires réelles afin d'éviter les cibles inaccessibles.
+    for(let i=0;i<2;i++){
+      const origin=i?this.rings[0]:hero;
+      if(!origin) break;
+      const from=i?live.reduce((a,b)=>Math.abs(a.x-origin.x)>Math.abs(b.x-origin.x)?a:b):hero;
+      const sign=from.x<this.W/2?1:-1;
+      let best,score=-Infinity;
+      for(let j=0;j<36;j++){
+        const angle=(.12+random()*.81)*Math.PI,speed=(.45+random()*.52)*this.vMax;
+        const v={x:sign*Math.cos(angle)*speed,y:-Math.sin(angle)*speed};
+        const b={x:from.x,y:from.y,hops:0};
+        this.leave(b,v);
+        const steps=Math.floor((18+random()*19)/this.slow);
+        for(let t=0;t<steps;t++)this.stepBody(b);
+        const {x,y}=b;
+        if(!clear(x,y))continue;
+        const value=(i?Math.abs(x-origin.x)/this.W:1-Math.abs(x/this.W-.5))+.3*random();
+        if(value>score){best={x,y,from:from.id,v};score=value;}
+      }
+      if(!best)for(let j=0;j<72;j++){
+        const x=55+random()*(this.W-110),y=64+random()*(this.soup-130);
+        if(clear(x,y)){best={x,y};break;}
+      }
+      if(best)this.rings.push({...best,dir:best.x<this.W/2?1:-1});
+    }
+    if(this.arenaKind==='lune' && this.rings.length<2)this.rings=[];
+    for(const c of live)this.routes[c.id]=this.rings.map((ring,i)=>this.ringRoute(c,ring,i));
+  }
+  ringRoute(c,ring,index){
+    const hits=v=>this.path(c,{v},this.gel*this.slow).ring===index;
+    if(ring.from===c.id && hits(ring.v))return ring.v;
+    for(const t of [26,35,19,41,13,30,22,38]){
+      const dt=Math.round(t/this.slow)*DT;
+      const v={x:(ring.x-c.x)/dt,y:(ring.y-c.y+1)/dt-this.G*(dt+DT)*.5};
+      const speed=Math.hypot(v.x,v.y);
+      if(speed<=this.vMax && speed>=this.vMax*.12 && hits(v))return v;
+    }
+    return null;
+  }
+  crossRing(c,ghost){
+    if(c.ring>=0 || c.drill>0 || c.fly || c.anchor>0 || c.frozen>0)return;
+    for(let i=0;i<this.rings.length;i++){
+      const r=this.rings[i];
+      if((c.x-r.x)**2+(c.y-r.y)**2>42**2)continue;
+      c.ring=i;
+      const kind=this.arenaKind;
+      let gain=0;
+      if(kind==='potager'){
+        gain=Math.min(18,100-c.hp);
+        if(gain>0)c.hp+=gain;
+        else c.shield=Math.max(1,c.shield);
+      }else if(kind==='bonbons'){
+        if(!ghost)this.gild(c.id,'dragée');
+      }else{
+        c.ground=false; c.rub=0;
+        if(kind==='lune'){
+          const exit=this.rings[1-i];
+          c.x=exit.x;c.y=exit.y;
+        }else if(kind==='volcan'){
+          c.vy=-Math.min(780,Math.sqrt(2*this.G*Math.max(70,c.y-48)));
+          c.vx*=.66;
+        }else if(kind==='banquise'){
+          c.vx=r.dir*740; c.vy=clamp(c.vy-140,-390,-95);
+        }
+      }
+      if(!ghost)this.events.push({t:'ring',kind,id:c.id,i,x:r.x,y:r.y,gain});
+      break;
+    }
   }
   static deck(fav,selection,count) {
     const pool=[...new Set([fav,...(selection||[]),...KINDS].filter(k=>KINDS.includes(k)))].slice(0,count);
@@ -286,6 +370,7 @@ class Elan extends Sim {
       }
     }
     this.bounce = b; this.slide = s;
+    this.crossRing(c,ghost);
     if (c.glide && c.ground) c.glide = false; if (c.tic > 0) c.tic -= DT;
     if (c.boing > 0 && c.or && c.hit > 160 && !(c.tic > 0) && !ghost) { c.tic = .16; this.explode('choc', c.x, c.y + R * .5, c.id); }
     if (c.bigT > 0 && c.hit > 220 && !(c.tic > 0)) { c.tic = .3; if (!ghost) this.explode(c.or ? 'pasor' : 'pas', c.x, c.y + R * .6, c.id); else c.solo = true; }
@@ -313,7 +398,7 @@ class Elan extends Sim {
       if (!far) { c.lives = 0; continue; } this.rest(c); Object.assign(c, { x: far.q.x, y: far.q.y, vx: 0, vy: 0, ground: true, alive: true, hp: 100, rub: 0, burns: 0 }); this.events.push({ t: 'back', id: c.id, x: c.x, y: c.y });
     }
     const end = this.chars.filter(c => c.lives > 0); if (end.length < 2) { this.phase = 'over'; this.winner = (end[0] || [...this.chars].sort((a, b) => (b.fell || 0) - (a.fell || 0))[0]).id; // tous tombés : le dernier à toucher la soupe l'emporte
-      } else this.phase = 'plan';
+      } else { this.phase = 'plan'; this.placeRings(); }
   }
 
   // ---------- chocs ----------
@@ -355,8 +440,14 @@ class Elan extends Sim {
   clone() { const log = [...this.log]; log[this.round] = [...log[this.round]]; const o = Object.assign(Object.create(Elan.prototype), this, { mask: this.mask.slice(), ices:this.ices.slice(), gates:this.gates.slice(), chars: this.chars.map(c => ({ ...c, ammo: {}, bag:c.bag.slice(), bees:c.bees.map(b=>({...b})), boomer:c.boomer && {...c.boomer}, hand: c.hand.map(q => ({ ...q })), fly: c.fly && { ...c.fly }, hook: c.hook && { ...c.hook } })), crates: this.crates.map(k => ({ ...k })), props: this.props.map(k => ({ ...k })), projs: this.projs.map(p => ({ ...p })), events: [], last: { ...this.last }, log, rand: rng(0) }); o.rand.load(this.rand.state()); return o; }
   /** Trajet d'un élan (v) ou d'une carte (k, u) : points tous les 3 pas. */
   path(c, { v, k, or, u }, T = 1.6) {
-    const b = { ...c, fly:c.fly && {...c.fly}, boomer:c.boomer && {...c.boomer}, hook:c.hook && {...c.hook}, id: undefined }, pts = []; if (v) this.leave(b, v); else if (k) { if (k === 'echange') return [[c.x, c.y]]; this.unleash(b, { k, or, u }, true); }
-    for (let i = 0; i < T * 60 / this.slow; i++) { this.drive(b, true); if (i % 3 === 0) pts.push([b.x, b.y]); if (b.boing > 0 && b.y > this.soup - 4) { b.y = this.soup - 5; b.vy = -Math.max(620, Math.abs(b.vy)) * .95; } if (b.y > this.soup - 4 || (b.ground && i > 2) || (k && b.solo && !(b.drill > 0))) { pts.push([b.x, b.y]); break; } } return pts;
+    const b = { ...c, fly:c.fly && {...c.fly}, boomer:c.boomer && {...c.boomer}, hook:c.hook && {...c.hook}, id: undefined }, pts = [];
+    const startRing=c.ring;
+    if (v) { if(this.phase==='plan' && !c.fly) this.rest(b); this.leave(b, v); } else if (k) { if (k === 'echange') return [[c.x, c.y]]; this.unleash(b, { k, or, u }, true); }
+    for (let i = 0; i < T * 60 / this.slow; i++) { this.drive(b, true);
+      if(b.ring!==startRing && pts.ring===undefined){
+        pts.ring=b.ring; pts.contact=i+1;
+      }
+      if (i % 3 === 0) pts.push([b.x, b.y]); if (b.boing > 0 && b.y > this.soup - 4) { b.y = this.soup - 5; b.vy = -Math.max(620, Math.abs(b.vy)) * .95; } if (b.y > this.soup - 4 || (b.ground && i > 2) || (k && b.solo && !(b.drill > 0))) { pts.push([b.x, b.y]); break; } } return pts;
   }
   /** Ce que fera la carte si les autres ne changent rien : trajet, zone touchée, rivaux concernés et sens dans lequel ils partiront. vel[id] = où chacun est en train d'aller. */
   vise(c, q, vel = {}) {
@@ -385,9 +476,11 @@ class Elan extends Sim {
     const me0 = this, me = this.chars[i]; if (!me.alive || me.fly) return null; const S = [{ n: 7, err: .42, pow: .3 }, { n: 15, err: .15, pow: .12 }, { n: 32, err: .03, pow: .03 }][lvl], two = this.phase === 'freeze', foes = this.chars.filter(c => c.alive && c.id !== i), all = [null], rivals = this.chars.map(c => { if (!c.alive || c.id === i || !two) return null; const t = this.chars.filter(o => o.alive && o !== c).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0]; if (!t || rand() > .72) return null; const d = Math.hypot(t.x - c.x, t.y - c.y) || 1; return { i: Math.floor(rand() * 4), u: { x: (t.x - c.x) / d, y: (t.y - c.y) / d } }; }); // ce que les autres feront sans doute
     const rate = function* (plan) { const o = me0.clone(); o.essai = true; const hp = o.chars.map(c => c.hp), lf = o.chars.map(c => c.lives), plans = two && lvl ? rivals.slice() : o.chars.map(() => null); plans[i] = plan; o.play(plans); let near = 1e9;
       for (let k = 0; k < (two ? 105 : 130); k++) { o.step(); if (o.phase === 'freeze') o.play([]); const m = o.chars[i]; for (const c of o.chars) if (c.id !== i && c.alive && m.alive) near = Math.min(near, Math.hypot(c.x - m.x, c.y - m.y)); o.events.length = 0; if (o.phase !== 'act') break; if (k % 12 === 11) yield; }
-      let s = rand() * 6 - Math.min(near, 400) * .03; o.chars.forEach((c, k) => { const fall = lf[k] > c.lives, lost = hp[k] - c.hp, risk = !fall && c.y > o.soup - 130 && !c.ground ? 14 : 0; s += k === i ? -(fall ? 95 : 0) - lost * .6 - risk * 1.6 : (fall ? 80 : 0) + lost + risk; }); if (!plan) s -= 7; if (two && plan && me.hand[plan.i].or) s -= 7; return s; };
+      let s = rand() * 6 - Math.min(near, 400) * .03; o.chars.forEach((c, k) => { const fall = lf[k] > c.lives, lost = hp[k] - c.hp, risk = !fall && c.y > o.soup - 130 && !c.ground ? 14 : 0; s += k === i ? -(fall ? 95 : 0) - lost * .6 - risk * 1.6 : (fall ? 80 : 0) + lost + risk; }); if (o.chars[i].ring>=0 && me.ring<0) s+=({bonbons:12,potager:6,lune:2,banquise:2,volcan:2})[o.arenaKind]||0;
+      if (!plan) s -= 7; if (two && plan && me.hand[plan.i].or) s -= 7; return s; };
     if (two) for (let k = 0; k < S.n; k++) { const f = foes[k % Math.max(1, foes.length)], a = k < S.n * .5 && f ? Math.atan2(f.y + f.vy * .22 - me.y, f.x + f.vx * .22 - me.x) + (rand() - .5) * .5 : rand() * 6.283; all.push({ i: k % 4, u: { x: Math.cos(a), y: Math.sin(a) } }); }
     else for (let k = 0; k < S.n; k++) { const f = foes[k % Math.max(1, foes.length)], v = f && k < S.n * .75 && this.lob(me, { x: f.x + (rand() - .5) * 60, y: f.y - 10 }, .1 + rand() * 1.05, this.vMax), a = -Math.PI * (.08 + .84 * rand()), z = this.vMax * (.4 + .6 * rand()); all.push({ v: v || { x: Math.cos(a) * z, y: Math.sin(a) * z } }); }
+    if(!two) for(const v of this.routes[i]||[]) if(v) all.push({v});
     let best = null, bs = -1e9; for (const p of all) { const s = yield* rate(p); if (s > bs) { bs = s; best = p; } yield; }
     if (!best) return null; const g = () => rand() + rand() - 1, q = best.v || best.u, a = g() * S.err, m = best.v ? 1 + g() * S.pow : 1, w = { x: (q.x * Math.cos(a) - q.y * Math.sin(a)) * m, y: (q.x * Math.sin(a) + q.y * Math.cos(a)) * m }; return best.v ? { v: w } : { i: best.i, u: w };
   }

@@ -150,3 +150,8 @@
 #play-ui.cat #hud .who small{font-size:clamp(9px,2.4vw,11px)}
 #play-ui.cat #hud .who img{margin-left:-3px}
 #panel.elan #hint{max-width:min(99%,600px)}
+
+#ringNote{margin:0;padding:8px 10px;border-radius:12px;background:#ffe9ac;line-height:1.28;font-size:15px}
+#panel.elan #discard{white-space:nowrap;padding-inline:8px}
+#pad[data-b="1"] #hold{background:#fff1b7}
+@media (max-width:380px){#draft #discard{font-size:12px}#nextCard span{display:none}}

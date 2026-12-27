@@ -1,4 +1,4 @@
-# Patatrac ! · 2.2
+# Patatrac ! · 2.3
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -9,6 +9,20 @@
 1. **Élan** — Glisse dans la zone du bas pour régler la direction et la force du saut. Tu peux aussi rester sur place.
 2. **Arrêt sur image** — Regarde les trajectoires. Glisse depuis une des quatre cartes pour viser, puis relâche. Une fois par manche, tu peux défausser une carte pour prendre celle annoncée.
 3. **Cuisson** — Les chocs ramollissent les légumes. À 22 points de fermeté ou moins, la prochaine chute dans la soupe est fatale. Au-dessus, la soupe coûte 20 points et te renvoie sur une plateforme s’il en reste une.
+
+### Les anneaux des arènes
+
+Pendant l’élan, touche un anneau ou **Viser l’anneau** pour prévisualiser le trajet. Appuie sur **Partir** pour valider, sur **Annuler** pour reprendre la main. Le glissement libre fonctionne toujours. La trajectoire tient compte du décor, les autres légumes peuvent la modifier. Le chronomètre continue pendant la visée.
+
+Chaque légume peut activer un anneau par manche, y compris après avoir joué sa carte. Les anneaux se replacent à chaque manche selon le terrain encore disponible. La pause rappelle leur effet.
+
+| Univers | Anneau | Effet |
+| --- | --- | --- |
+| Potager | Rosée | Récupère jusqu’à 18 points de fermeté. À 100, protège d’un choc. |
+| Banquise | Bourrasque | Accélère dans le sens des flèches. |
+| Volcan | Geyser | Relance vers le haut et réduit la vitesse horizontale. |
+| Lune | Trou de ver | Ressort par l’autre anneau en gardant sa vitesse. |
+| Bonbons | Dragée | Dore une carte ordinaire de la main s’il en reste une. |
 
 ### Construire son jeu
 
@@ -73,6 +87,8 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 ## Vérifier Catapulte
 
 Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, la cuisson, les pioches, les contres et les variantes normales et dorées. Ajoute `60` à la commande pour simuler 60 parties dans les cinq univers en portrait et paysage.
+
+Lance `node tests/arenes.cjs` pour vérifier le placement, la prévision et les effets sur 100 arènes.
 
 ## Organisation du code
 

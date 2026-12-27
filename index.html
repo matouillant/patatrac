@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 2.2</title>
+<title>Patatrac ! · Catapulte 2.3</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
@@ -174,7 +174,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 <div class="over" id="elanHelp" hidden><div class="card">
   <h2>C’est toi le projectile !</h2>
   <ol id="elanSteps">
-    <li><b>Vise avec ton doigt</b>Glisse dans la zone du bas vers la cible. Plus tu tires loin, plus tu pars fort.</li>
+    <li><b>Vise avec ton doigt</b>Glisse dans la zone du bas vers la cible. Ou touche un anneau pour voir son effet, puis « Partir » pour le viser.</li>
     <li><b>Choisis ton pouvoir</b>En plein vol, tout se fige. Glisse depuis une carte pour viser. Relâche pour jouer.</li>
     <li><b>Éjecte tes adversaires</b>Les chocs te ramollissent. À 22 ou moins, la prochaine chute te fait couler !</li>
   </ol>
@@ -187,7 +187,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <label id="replaceRow" hidden>Remplacer <select id="replaceCard"></select></label><div class="two"><button class="btn" id="choose"></button><button class="btn go" id="albumOk">Terminer</button></div>
 </div></div>
 <div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><div class="two"><button class="btn" id="school">Tutoriel</button><button class="btn go" id="rulesOk">Compris</button></div></div></div>
-<div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2>
+<div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2><p id="ringNote" hidden></p>
   <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>
   <div class="line"><span>Façon de viser</span><div class="seg" id="oAim"><button data-v="cible">Toucher</button><button data-v="fronde">Lance-pierre</button></div></div>
   <div class="line"><span>Graphismes</span><div class="seg" id="oQ"><button data-v="auto">Auto</button><button data-v="1">Fluides</button><button data-v="2">Sublimes</button></div></div>
@@ -196,13 +196,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=22">
+<link rel="stylesheet" href="patatrac.css?v=23">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=22"></script>
-<script src="elan.js?v=22"></script>
-<script src="univers.js?v=22"></script>
-<script src="art.js?v=22"></script>
-<script src="ambiance.js?v=22"></script>
-<script src="game.js?v=22"></script>
-<script src="net.js?v=22"></script>
+<script src="sim.js?v=23"></script>
+<script src="elan.js?v=23"></script>
+<script src="univers.js?v=23"></script>
+<script src="art.js?v=23"></script>
+<script src="ambiance.js?v=23"></script>
+<script src="game.js?v=23"></script>
+<script src="net.js?v=23"></script>
 </body></html>

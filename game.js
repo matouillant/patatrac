@@ -186,6 +186,7 @@ function goal() {
   if (d && !['pan','elan'].includes(d.kind)) return null; if (G.view === 'free') return G.look || null; if (G.view === 'all') return all;
   if (s.elan && ['plan', 'ready', 'resolve'].includes(G.mode)) {
     if (fatal()) return { x: G.fin.x, y: Math.min(G.fin.y, s.soup) - 60, z: Math.min(1.7, V.near * 1.3) }; const pts=alive.map(at), p=G.plan;
+    if(G.mode==='plan' && !p?.path && s.chars[G.cur]?.ring<0)for(const r of s.rings)pts.push([r.x,r.y]);
     if (G.mode==='plan' && p?.path) {
       const stop=Math.min(p.path.length-1,p.stop??99);
       for(let i=0;i<=stop;i+=3) pts.push(p.path[i]);
@@ -356,6 +357,7 @@ function handle(e) {
     case 'land': a.sv = clamp(e.v / 55, 2, 9); if (e.v > 260) { Snd.land(); for (let i = 0; i < N(8); i++) fx('puff', e.x, e.y, { vx: rnd(-130, 130), vy: rnd(-40, 0), dr: 5, s: .15, e: .45, l: .35, a: .8, d: 20 }); } break;
     case 'shoot': { Snd.shoot(); a.sv = 5; a.dir = e.v.x < 0 ? -1 : 1; const q = Math.atan2(e.v.y, e.v.x); for (let i = 0; i < N(9); i++) fx('puff', e.x + Math.cos(q) * 34, e.y + Math.sin(q) * 34, { vx: Math.cos(q + rnd(-.6, .6)) * rnd(60, 240), vy: Math.sin(q + rnd(-.6, .6)) * rnd(60, 240), dr: 5, s: .15, e: .5, l: .35, d: 24 }); break; }
     case 'pop': Snd.pop(); word('POP !', e.x, e.y - 30, '#ffe25a', 30); for (let i = 0; i < N(22); i++) { const q = rnd(6.283), z = rnd(60, 320); fx('puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .2, e: .6, l: .5, c: pick([0xffffff, 0xffe9a0]), d: 33 }); } break;
+    case 'ring': ringBurst(e); break;
     case 'boing': { Snd.spring(); word('BOING !', e.x, e.y - 60, '#9fe0ff', 28); a.sv = -9; const o = props.get(G.sim.props[e.i]); if (o) o.sq = 1; Voix.dit('youpi', a.c.veg.id, .12); break; }
     case 'parade': word('Paré !',e.x,e.y-70,'#9bffcc',23); Snd.spring(); break;
     case 'warp': for(const [x,y] of [[e.x,e.y],[e.x1,e.y1]]) fx('ring',x,y,{s:.1,e:1.4,l:.42,c:0xe389ff,d:42}); break;
@@ -413,9 +415,110 @@ function rope(g, x, y, h, t = 1) {
 }
 const mixTint = c => { const m = v => v + (255 - v) * .55 | 0; return m(c >> 16) << 16 | m(c >> 8 & 255) << 8 | m(c & 255); };
 const mix = (o, k) => o['p' + k] === undefined ? o[k] : o['p' + k] + (o[k] - o['p' + k]) * G.al;
+// Un pictogramme propre à chaque arène, visible même sans les couleurs.
+const RINGS={
+  potager:{name:'Rosée',note:'Récupère 18 points de fermeté. À 100, tu gagnes un bouclier.',hint:'+18 de fermeté',light:0x68ffbe,dark:0x087d69},
+  banquise:{name:'Bourrasque',note:'Le vent te propulse dans le sens des flèches.',hint:'Accélération',light:0x83edff,dark:0x1362c6},
+  volcan:{name:'Geyser',note:'Le jet te relance vers le haut et ralentit ta course horizontale.',hint:'Propulsion verticale',light:0xffcf48,dark:0xd33818},
+  lune:{name:'Trou de ver',note:'Entre dans un anneau pour ressortir par l’autre avec la même vitesse.',hint:'Téléportation',light:0xdba0ff,dark:0x6432c8},
+  bonbons:{name:'Dragée',note:'Une carte ordinaire de ta main devient dorée.',hint:'Carte dorée',light:0xff9adc,dark:0xc53583}
+};
+function ringEffect(kind,c,r){
+  if(kind==='potager' && c.hp===100)return 'Bouclier';
+  if(kind==='banquise')return r.dir<0?'Vers la gauche':'Vers la droite';
+  if(kind==='bonbons' && c.hand.every(q=>q.or))return 'Main déjà dorée';
+  return RINGS[kind].hint;
+}
+function drawRings(g){
+  const sim=G.sim,kind=sim.arenaKind,style=RINGS[kind];
+  if(!style || !sim.rings.length)return;
+  const time=calm?0:V.t,plan=G.mode==='plan'?G.plan:null;
+  const chosen=plan?.beat===1 && plan.path?.contact>Math.ceil(sim.gel/DT)?undefined:plan?.path?.ring;
+  const spent=plan && sim.chars[G.cur]?.ring>=0;
+  const ink=0x291937,white=0xfff9df;
+  for(let i=0;i<sim.rings.length;i++){
+    const r=sim.rings[i],{x,y}=r,on=i===chosen;
+    const a=spent ? .38 : 1,z=clamp(1/V.z,.78,1.58),t=time*2+i*Math.PI;
+    const {light,dark}=style;
+    const line=(w,col,x1,y1,x2,y2)=>g.lineStyle(w*z,col,a).lineBetween(x+x1*z,y+y1*z,x+x2*z,y+y2*z);
+    const disc=(col,dx,dy,k)=>g.fillStyle(col,a).fillCircle(x+dx*z,y+dy*z,k*z);
+    const tri=(col,x1,y1,x2,y2,x3,y3)=>g.fillStyle(col,a).fillTriangle(x+x1*z,y+y1*z,x+x2*z,y+y2*z,x+x3*z,y+y3*z);
+    const rad=30*z;
+    g.fillStyle(light,.16*a).fillCircle(x,y,rad*1.25);
+    g.lineStyle((on?5:3)*z,on?white:light,a*.65).strokeCircle(x,y,rad+(on?6:2)*z);
+    disc(ink,0,2,27);disc(white,0,0,24);disc(light,0,0,22);disc(dark,0,1,18);
+    g.fillStyle(ink,.3*a).fillCircle(x,y+3*z,15*z);
+    if(kind==='potager'){
+      tri(white,-10,2,0,-15,10,2);disc(white,0,4,10);
+      line(4,dark,-6,4,6,4);line(4,dark,0,-2,0,10);
+    }else if(kind==='volcan'||kind==='banquise'){
+      for(const h of [-6,5]){
+        const d=h+2*Math.sin(t*2),col=h===5?white:light;
+        for(const m of [-1,1]){
+          if(kind==='volcan')line(5,col,0,-d-4,m*10,-d+3);
+          else line(5,col,r.dir*(d+4),0,r.dir*(d-3),m*10);
+        }
+      }
+    }else if(kind==='bonbons'){
+      for(const m of [-1,1])tri(light,m*6,0,m*14,-8,m*14,8);
+      disc(white,0,0,9);disc(0xffc326,0,0,7);disc(white,-2,-3,2.4);
+    }else{
+      disc(ink,0,0,13);
+      for(let j=0;j<3;j++){
+        const angle=t+j*2.0944;
+        for(let l=0;l<6;l++){
+          const d=6+l*1.55,u=angle+l*.22;
+          disc(l<2?white:light,Math.cos(u)*d,Math.sin(u)*d,2.4-l*.23);
+        }
+      }
+    }
+    for(let j=0;j<3;j++){
+      const u=t+j*2.0944,m=on?36:31;
+      disc(j===0?white:light,Math.cos(u)*m,Math.sin(u)*m,3);
+    }
+    if(on || (kind==='lune' && chosen!==undefined)){
+      g.lineStyle(2*z,white,.85).strokeCircle(x,y,(39+Math.cos(t*3)*3)*z);
+    }
+  }
+}
+function ringBurst(e){
+  const style=RINGS[e.kind],c=G.sim.chars[e.id];
+  const label=e.kind==='potager'?(e.gain?'+'+e.gain+' !':'Bouclier !'):style.name+' !';
+  if(G.who[e.id]==='j'){
+    if(e.kind==='volcan')Snd.spring();
+    else if(e.kind!=='bonbons')Snd.tone(330,910,.23,'sine',.13);
+  }
+  if(e.kind!=='bonbons')word(label,e.x,e.y-50,'#fff5b5',26);
+  for(const r of e.kind==='lune'?[e,c]:[e]){
+    fx('ring',r.x,r.y,{s:.35,e:1.75,l:.38,c:style.light,d:37});
+    if(!calm)for(let j=0;j<(L.hi?12:6);j++){
+      const a=j*2.4;
+      fx('glow',r.x,r.y,{vx:Math.cos(a)*150,vy:Math.sin(a)*150,s:.52,e:.06,l:.42,c:style.light,d:37});
+    }
+  }
+}
+function ringAssist(index){
+  const p=G.plan,c=G.sim.chars[G.cur],sim=G.sim;
+  if(G.mode!=='plan'||G.paused||!p.elan||p.beat!==1||hold)return;
+  const routes=sim.routes[G.cur];
+  const i=index??routes.findIndex(Boolean), v=routes[i];
+  Snd.tap();
+  if(p.assist===i){
+    pull(0,0); $('hint').textContent='1 · Glisse pour t’élancer';return;
+  }
+  if(!v){pull(0,0); $('hint').textContent='Anneau hors de portée';return;}
+  pull(v.x*PULL/sim.vMax,v.y*PULL/sim.vMax);
+  p.assist=i;
+  $('hold').textContent='Partir';
+  $('discard').textContent='Annuler';
+  $('discard').classList.add('active');
+  $('hint').textContent=ringEffect(sim.arenaKind,c,sim.rings[i])+' · Confirme avec Partir';
+}
+
 function drawActors(dt) {
   gBar.clear(); gTalk.clear();
   if(G.sim.elan){
+    drawRings(gBar);
     for(const ice of G.sim.ices) iceBar(gBar,ice,1);
     for(const g of G.sim.gates) for(const [x,y] of [[g.x,g.y],[g.x1,g.y1]]) portal(gBar,x,y);
   }
@@ -714,7 +817,7 @@ function begin(who, spec, names, skins) {
   G.names = names || null; G.result = null; G.best = G.fin = null; G.dead = []; G.kegs = 0; G.n = 0;
   G.game = (G.game || 0) + 1; G.who = who; G.humans = who.filter(k => k === 'j').length; G.paused = false; G.lastW = {}; G.lastF = {}; G.plan = null; G.view = 'auto'; G.look = null; hot.length = 0;
   for (const i of ['menu', 'end', 'pass', 'opts']) show(i, false); show('play-ui', true); $('hud').innerHTML = '<div class="who"></div>'; $('hud').dataset.k = ''; arms({ ammo: {} }); $('panel').classList.add('down'); $('panel').classList.toggle('elan', spec ? !!spec.elan : set.mode === 'catapulte' && !G.net); G.mode = 'intro'; G.fz = G.stop = 0; G.vel = null;
-  spec = spec || newSpec(false, who.length); if (!G.net && !spec.tuto && G.humans === 1 && set.games < 3) spec.arms = DEBUT; /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; G.tuto = !!spec.tuto; breeze(); G.tuto ? say('Première leçon', 1600) : spec.elan ? say(G.level, 1500, set.neuf ? 'Deux places de plus dans ton jeu !' : 'Pousse-les dans la soupe !') : say(G.level, spec.fast ? 1500 : 2100, spec.arms || set.games !== 3 || G.net ? `${G.U.note} · soupe de ${G.B.soupName}` : 'Tout l’arsenal est débloqué !'); if (!spec.elan && !spec.arms && set.games === 3) { set.games = 4; save(); } G.wait = spec.elan ? 1.2 : spec.fast ? 1.4 : 1.9; G.mode = 'intro';
+  spec = spec || newSpec(false, who.length); if (!G.net && !spec.tuto && G.humans === 1 && set.games < 3) spec.arms = DEBUT; /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; G.tuto = !!spec.tuto; breeze(); G.tuto ? say('Première leçon', 1600) : spec.elan ? say(G.level, 1500, set.neuf ? 'Deux places de plus dans ton jeu !' : 'Anneaux · '+RINGS[G.sim.arenaKind].name) : say(G.level, spec.fast ? 1500 : 2100, spec.arms || set.games !== 3 || G.net ? `${G.U.note} · soupe de ${G.B.soupName}` : 'Tout l’arsenal est débloqué !'); if (!spec.elan && !spec.arms && set.games === 3) { set.games = 4; save(); } G.wait = spec.elan ? 1.2 : spec.fast ? 1.4 : 1.9; G.mode = 'intro';
 }
 function newRound() {
   const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.dead = []; G.kegs = 0; G.fin = null; breeze(); G.think = G.tuto ? [] : cs.filter(c => G.who[c.id] === 'bot' && (!G.net || Net.host)).map(c => c.id); if (G.net) { Net.round(); document.querySelectorAll('#hud .ok').forEach(e => e.classList.remove('ok')); } G.queue = cs.filter(c => G.who[c.id] === 'j' && (c.alive || !G.sim.elan)).sort((a, b) => b.alive - a.alive).map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0 && !G.sim.elan;
@@ -736,13 +839,21 @@ const pic = q => thumb('power', q.k, '');
 function draft(c) {
   const b=$('discard'), p=G.plan, used=c.discarded===G.sim.round;
   $('nextCard').innerHTML=`<span>Pioche</span><img src="${pic({k:c.next})}" alt="">${CARTES[c.next].name}`;
-  b.disabled=p.beat===1 || used;
-  b.textContent=p.beat===1?'1 / 2 · Élan':used?'Déjà utilisée':p.trash?'Annuler':'Défausser';
+  if(p.beat===1){
+    const ready=G.sim.routes[c.id]?.some(Boolean);
+    b.disabled=!ready;
+    b.textContent=ready?'Viser l’anneau':'1 / 2 · Élan';
+    b.classList.remove('active'); pad.classList.remove('trash');
+    return;
+  }
+  b.disabled=used;
+  b.textContent=used?'Déjà utilisée':p.trash?'Annuler':'Défausser';
   b.classList.toggle('active',!!p.trash); pad.classList.toggle('trash',!!p.trash);
 }
 $('discard').onclick=()=>{
   const p=G.plan;
-  if(G.mode!=='plan'||hold||!p.elan||p.beat!==2)return;
+  if(G.mode!=='plan'||hold||!p.elan)return;
+  if(p.beat===1)return ringAssist(p.assist);
   p.trash=!p.trash; pull(0,0); draft(G.sim.chars[G.cur]);
   $('hint').textContent=p.trash?'Touche la carte à remplacer':'Glisse depuis une carte';
 };
@@ -768,12 +879,21 @@ const cardInfo = () => { const p = G.plan; return p.k ? `${p.or ? dore(p.k) : CA
 const PULL = 105;
 /** Glissement en cours, en pixels depuis le point de départ. */
 function pull(dx, dy) {
-  const p = G.plan, c = G.sim.chars[G.cur], l = Math.hypot(dx, dy); p.wait = 0; if (l < 12) { p.v = p.u = p.path = p.vise = null; return; }
+  const p = G.plan, c = G.sim.chars[G.cur], l = Math.hypot(dx, dy);
+  if(p.assist!==undefined){
+    delete p.assist; $('hold').textContent='Rester'; draft(c);
+  }
+  p.wait = 0; if (l < 12) { p.v = p.u = p.path = p.vise = null; return; }
   const q = Math.min(1, l / PULL), x = dx / l, y = dy / l, k = G.sim.vMax * q; Object.assign(p, { dx: x, dy: y, q: p.beat === 1 ? q : .8 }); if (p.beat === 1) { p.v = { x: x * k, y: y * k }; p.path = G.sim.path(c, { v: p.v }); p.stop = Math.round(G.sim.gel * 20); } else { if (!p.k) return; p.u = { x, y }; p.vise = G.sim.vise(c, { k: p.k, or: p.or, u: p.u }, G.velOf); p.path = p.vise.pts; p.stop = 99;
     const end=p.path[p.path.length-1], danger=end[1]>G.sim.soup-8;
     const n=p.vise.foes.length;
     const hint=danger ? (c.hp<=22?'Chute fatale !':'Risque de bain') : n ? n+' cible'+(n>1?'s':'')+' possible'+(n>1?'s':'') : (p.or?CARTES[p.k].or:CARTES[p.k].info);
     $('hint').textContent=CARTES[p.k].name+' · '+hint; }
+  const i=p.path.ring, kind=G.sim.arenaKind;
+  if(i!==undefined && (p.beat===2 || p.path.contact<=Math.ceil(G.sim.gel/DT))){
+    const warn=p.beat===2 && p.path.at(-1)[1]>G.sim.soup-8?' · Bain !':'';
+    $('hint').textContent=RINGS[kind].name+' · '+ringEffect(kind,c,G.sim.rings[i])+warn;
+  }else if(p.beat===1)$('hint').textContent='Élan · '+Math.round(q*100)+' %';
 }
 /** Doigt levé : on part après un court instant, sauf si on retouche. */
 function release() { const p = G.plan; p.pull = false; if (!p.path) { $('hint').textContent = p.beat === 1 ? '1 · Glisse pour t’élancer' : cardInfo(); return; } p.wait = p.wait0 = set.essai < 3 ? 1.1 : .7; $('hint').textContent = 'Ça part ! Retouche pour corriger'; }
@@ -929,8 +1049,13 @@ st.addEventListener('pointerdown', e => {
   }
   if (G.drag || fingers.size > 2) return; const ed = (G.edge || []).find(q => Math.hypot(q.x - x, q.y - y) < 25);
   if (ed && G.mode === 'plan') { fingers.delete(e.pointerId); Snd.tap(); if (G.step === 2 && cible()) { aimTo(ed.c.x, ed.c.y, 30); if (G.view === 'free') autoView(); hint(); return; } G.view = 'free'; G.look = { x: ed.c.x, y: ed.c.y, z: Math.max(C.z, V.near * .8) }; $('view').textContent = 'Recentrer'; return; }
-  const k = G.knob, mine = G.mode === 'plan' && G.plan.elan && e.button !== 2 && (() => { const c = G.sim.chars[G.cur]; return Math.hypot((c.x - V.x) * V.z - x, (c.y - V.y) * V.z - y) < 48; })(), point = G.mode === 'plan' && !G.plan.elan && e.button !== 2 && (G.step === 1 || cible()), g = point && grip(), hold = g && (Math.hypot(g.gx - x, g.gy - y) < 34 || Math.hypot(g.x - x, g.y - y) < 26), plan2 = G.mode === 'plan' && G.step === 2 && e.button !== 2 && !point, fine = plan2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
-  G.drag = { id: e.pointerId, touch: e.pointerType !== 'mouse', tap: point, side: g ? g.s : 0, kind: mine ? 'elan' : hold ? 'cible' : !plan2 ? 'pan' : fine ? 'fine' : 'aim', x, y, lx: x, ly: y, base: fine && { ...G.plan.shot }, before: plan2 ? G.plan.shot : null, knob: k && { ...k } }; if (mine) { G.plan.pull = true; pull(0, 0); }
+  // Sur petit écran, privilégier la cible la plus proche du doigt au début du geste.
+  const dist=o=>Math.hypot((o.x-V.x)*V.z-x,(o.y-V.y)*V.z-y);
+  const cat=G.mode==='plan' && G.plan.elan && e.button!==2;
+  const mineDist=cat?dist(G.sim.chars[G.cur]):Infinity;
+  const target=cat && G.plan.beat===1?G.sim.rings.findIndex(r=>dist(r)<Math.min(34,mineDist)):-1;
+  const k = G.knob, mine = target<0 && mineDist<48, point = G.mode === 'plan' && !G.plan.elan && e.button !== 2 && (G.step === 1 || cible()), g = point && grip(), hold = g && (Math.hypot(g.gx - x, g.gy - y) < 34 || Math.hypot(g.x - x, g.y - y) < 26), plan2 = G.mode === 'plan' && G.step === 2 && e.button !== 2 && !point, fine = plan2 && G.plan.shot && k && Math.hypot(k.x1 - x, k.y1 - y) < 42;
+  G.drag = { target, id: e.pointerId, touch: e.pointerType !== 'mouse', tap: point, side: g ? g.s : 0, kind: mine ? 'elan' : hold ? 'cible' : !plan2 ? 'pan' : fine ? 'fine' : 'aim', x, y, lx: x, ly: y, base: fine && { ...G.plan.shot }, before: plan2 ? G.plan.shot : null, knob: k && { ...k } }; if (mine) { G.plan.pull = true; pull(0, 0); }
 });
 st.addEventListener('contextmenu', e => e.preventDefault());
 st.addEventListener('wheel', e => { if (!canPan()) return; e.preventDefault(); zoomAt(e.clientX, e.clientY, C.z * Math.exp(-e.deltaY * .0013)); }, { passive: false });
@@ -944,6 +1069,10 @@ const up = e => {
   fingers.delete(e.pointerId); if (pinch && fingers.size < 2) pinch = null;
   const d = G.drag; if (!d || e.pointerId !== d.id) return; if (G.mode === 'plan') {
     if (moved) { drag(moved); moved = null; } if (d.kind === 'elan') { G.drag = null; if(e.type==='pointercancel') pull(0,0); return release(); }
+    if(!d.on && d.kind==='pan' && e.type==='pointerup' && G.plan.elan && G.plan.beat===1){
+      const idx=d.target;
+      if(idx>=0){ G.drag=null; return ringAssist(idx); }
+    }
     if (d.tap && !d.on && d.kind === 'pan' && e.type === 'pointerup') { // simple toucher : c'est là qu'on va, ou qu'on tire
       const x = V.x + d.x / V.z, y = V.y + d.y / V.z; G.drag = null; G.step === 1 ? goTo(x, y) : aimTo(x, y, 36); if (G.step === 1 && G.plan.first === 'jump' && G.plan.at) aimPath(); Snd.tap(); hint();
     } else if (d.kind === 'cible') { G.drag = null; if (d.on && G.plan.at) aimPath(); hint();
@@ -959,7 +1088,7 @@ function knobAt(dx, dy) { const l = Math.hypot(dx, dy) || 1, k = Math.min(1, PUL
 let padMove = null; pad.addEventListener('pointermove', e => { if (!hold || e.pointerId !== hold.id) return; if (!padMove) requestAnimationFrame(() => { const m = padMove; padMove = null; if (!m || !hold || hold.p !== G.plan || G.mode !== 'plan') return; pull(m[0], m[1]); knobAt(m[0], m[1]); }); padMove = [e.clientX - hold.x, e.clientY - hold.y]; });
 const padUp = e => { if (!hold || e.pointerId !== hold.id) return; const same = hold.p === G.plan && G.mode === 'plan', d = [e.clientX - hold.x, e.clientY - hold.y]; hold = padMove = null; knobAt(0, 0); if (same) { if (e.type === 'pointerup') pull(...d); else pull(0,0); release(); } };
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
-$('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); G.plan.v = G.plan.u = null; commit(); };
+$('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); if(G.plan.assist===undefined) G.plan.v = G.plan.u = null; commit(); };
 $('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 22; save(); show('elanHelp', false); launchElan(); };
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
@@ -993,6 +1122,11 @@ function counts() {
 for (const b of document.querySelectorAll('[data-n]')) b.onclick = () => { const [k, d] = b.dataset.n.split(','), o = k === 'local' ? 'bots' : 'local'; if(set.mode==='catapulte' && k==='bots')set.bots=clamp(set.bots,1,3); set[k] += +d; if (set.local + set.bots > 4) set[o]--; if (set.local < 1) { set.local = 1; set.bots = 3; } save(); counts(); Snd.on(); Snd.tap(); if (k === 'local') newWorld(true, crowd()); };
 function worlds() {
   $('worlds').innerHTML = [{ id: 'hasard', name: 'Surprise' }, ...UNI].map(u => `<button data-u="${u.id}" aria-pressed="${set.uni === u.id}">${u.pal ? `<img alt="" src="${postcard(u)}">` : '<b class="fat">?</b>'}<span>${u.name}</span></button>`).join('');
+  if(set.mode==='catapulte'){
+    const a=RINGS[set.uni];
+    $('uNote').textContent=a?a.name+' · '+a.note:'Chaque univers a ses propres anneaux.';
+    return;
+  }
   $('uNote').textContent = set.uni === 'hasard' ? 'Un univers surprise à chaque partie' : UNI.find(u => u.id === set.uni).note;
 }
 function postcard(u) { // petite vue de l'univers, avec un bout de vrai terrain
@@ -1050,7 +1184,11 @@ $('collection').onclick=()=>{selected=favorite();album();show('album',true);};
 $('powers').onclick=e=>{const b=e.target.closest('button');if(b){selected=b.dataset.k;album();}};
 $('albumOk').onclick=()=>show('album',false);
 $('play').onclick = () => { Snd.tap(); start(); };
-const options = game => { G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
+const options = game => {
+  const ring=game && G.sim.elan && RINGS[G.sim.arenaKind];
+  show('ringNote',!!ring);
+  if(ring)$('ringNote').textContent=ring.name+' · '+ring.note+' Un passage par manche et par légume.';
+  G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
 $('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : G.tuto ? lesson() : start(); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();
 counts(); worlds();
