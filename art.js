@@ -44,7 +44,73 @@ function face(c, ex, y, look) {
   else c.stroke(D(`M54 ${y + 19}q11 7 19 -4`));
 }
 /** Boîte 124 x 144, centre du corps en (62, 82). */
+// Les corps sont des textures. Les yeux, les gestes, les chaussures et les accessoires restent indépendants.
+const jouets = new Image(), pouvoirs = new Image();
+jouets.src='legumes.webp?v=22'; pouvoirs.src='cartes.webp?v=22';
+const panoramas=new Image();
+panoramas.src='paysages.webp?v=22';
+const ready = Promise.allSettled([jouets.decode(),pouvoirs.decode(),panoramas.decode()]);
+function panorama(w,h,B) {
+  if(!panoramas.naturalWidth) return null;
+  const n=B.world==='potager' && B.alt?5:['potager','banquise','volcan','lune','bonbons'].indexOf(B.world);
+  const out=cv(w,h), c=out.x;
+  // Conserver les proportions et recentrer la vue portrait sur un repère du paysage.
+  const scale=Math.max(w/617,h/408), sw=w/scale, sh=h/scale;
+  const x=(n%2)*627+5+(617-sw)*[.79,.24,.64,.78,.74,.57][n],y=Math.floor(n/2)*418+5+(408-sh)*.47;
+  c.drawImage(panoramas,x,y,sw,sh,0,0,w,h);
+  c.fillStyle=B.night?'rgba(26,22,93,.38)':B.alt && n!==5?'rgba(119,49,133,.18)':'rgba(242,243,255,.12)';
+  c.fillRect(0,0,w,h);
+  const g=c.createRadialGradient(w*.5,h*.43,0,w*.5,h*.43,Math.max(w,h)*.61);
+  g.addColorStop(0,'rgba(255,255,255,.12)');g.addColorStop(.63,'rgba(255,255,255,0)');g.addColorStop(1,'rgba(45,12,65,.35)');
+  c.fillStyle=g;c.fillRect(0,0,w,h);
+  return out;
+}
+function power(c,k,x=0,y=0,w=64,h=64){
+  const n=Elan.KINDS.indexOf(k);
+  if(!pouvoirs.naturalWidth || n<0) return weapon(c,k);
+  // L'aile de l'abeille déborde sur la case du boomerang dans la planche.
+  if(k==='essaim') return c.drawImage(pouvoirs,456,480,184,160,x,y+h*.065,w,h*.87);
+  if(k==='retour') {
+    c.save(); c.beginPath(); c.moveTo(x,y); c.lineTo(x+w,y); c.lineTo(x+w*.75,y+h);
+    c.lineTo(x,y+h); c.closePath(); c.clip();
+  }
+  const inset=k==='fusee'||k==='tornade'?6:0;
+  c.drawImage(pouvoirs,160*(n%4),Math.floor(n/4)*160+inset,160,160-inset,x,y,w,h);
+  if(k==='retour') c.restore();
+}
+function puppet(c,id,ex) {
+  const n=VEG.findIndex(o=>o.id===id), air=ex==='air'||ex==='hurt', win=ex==='win';
+  const [offset,width,top,eye,span]=[
+    [-7,121,7,78,43],[0,123,4,78,40],[0,124,0,85,40],[0,116,3,88,31],
+    [0,122,1,77,32],[0,119,5,58,40],[0,118,-3,94,34],[0,116,15,73,46]
+  ][n];
+  c.save();
+  for(const d of [-1,1]){
+    const x=62+d*(air?25:17),y=air?126:132;
+    vol(c,E(x,y,15,9,d*(air?.48:.12)),'#bd6036','#602032',3.3,-1,-4);
+    shine(c,x-4,y-4,5,2,-.25);
+  }
+  // Ombre de contour précalculée dans l’atlas, aucune opération de filtre pendant le jeu.
+  c.save(); c.shadowColor='#210f36'; c.shadowBlur=4;c.shadowOffsetY=3;
+  const draw=()=>c.drawImage(jouets,(n%4)*256+1,Math.floor(n/4)*256+1,254,254,62-width/2+offset,top,width,131-top);
+  draw(); c.shadowOffsetY=-1; draw(); c.restore();
+  for(const d of [-1,1]){
+    const x=62+d*span,y=win?58:air?(d>0?51:95):id==='piment'?85:104;
+    c.lineWidth=7; c.lineCap='round'; c.strokeStyle='#572234';
+    c.beginPath(); c.moveTo(62+d*(span-10),94); c.lineTo(x,y); c.stroke();
+    vol(c,E(x,y,air?12:10,11,d*.5),'#d67738','#823025',3,-2,-4);
+    shine(c,x-3,y-5,4,2,-.4);
+  }
+  c.translate(62,eye);c.scale(1.09,id==='champignon'?.89:1.04);c.translate(-62,-eye);
+  face(c,ex==='idle' && id==='brocoli'?'air':ex,eye);
+  if(id==='avocat' && ex==='idle'){
+    c.fillStyle='#45233e'; c.beginPath(); c.roundRect(35,eye-8,54,14,7); c.fill();
+    shine(c,51,eye-4,6,2,-.3); shine(c,74,eye-4,6,2,-.3);
+  }
+  c.restore();
+}
 function veg(c, id, ex) {
+  if(jouets.naturalWidth && VEG.some(v=>v.id===id)) return puppet(c,id,ex);
   const air = ex === 'air' || ex === 'hurt';
   for (const s of [-1, 1]) vol(c, E(62 + s * (air ? 24 : 17), air ? 131 : 133, 14, 8, air ? s * .5 : 0), '#8a4a32', '#5b2c26', 4, -2, -4);
   if (id === 'patate') {
@@ -114,7 +180,7 @@ function hat(c, h) {
 /** Personnage complet dans une boîte 124 x 178 : le corps est décalé de 32 vers le bas pour laisser la place au chapeau. */
 function look(c, k, ex) {
   const V = VEG.find(v => v.id === k.id) || VEG[0]; c.save(); c.translate(0, 32); veg(c, V.id, ex);
-  if (k.hat) { const [x, y, w] = V.top; if (k.hat === 'lunettes') c.translate(62, V.eye); else if (k.hat === 'noeud') { c.translate(x + w * .3, y - 1); c.rotate(.25); } else { c.translate(x, y); c.scale(w / 60, Math.min(1, w / 60)); } hat(c, k.hat); }
+  if (k.hat) { const [x, y, w] = V.top; if (k.hat === 'lunettes') c.translate(62, jouets.naturalWidth ? [78,78,85,88,77,58,94,73][VEG.indexOf(V)] : V.eye); else if (k.hat === 'noeud') { c.translate(x + w * .3, y - 1); c.rotate(.25); } else { c.translate(x, y); c.scale(w / 60, Math.min(1, w / 60)); } hat(c, k.hat); }
   c.restore();
 }
 /** Arme dans une boîte 64 x 64. */
@@ -255,6 +321,14 @@ function terrain(sim, B, k, rich) {
     else { c.scale(.45, .45); c.translate(-32, -32); weapon(c, r() < .6 ? 'carotte' : 'pea'); }
     c.restore();
   }
+  // Grain et éclats de matière, une seule fois à la construction du terrain.
+  const grain=Patatrac.rng(B.seed ^ 32517);
+  for(let i=0;i<W*H/(rich?50:145);i++){
+    const x=grain()*W, y=grain()*H;
+    if(!sim.solid(x,y)) continue;
+    c.fillStyle=i%3?'#230f3440':'#fff9cf60';
+    c.fill(E(x,y,grain()*2.2+.4,grain()*1.5+.4,grain()*3));
+  }
   // bord intérieur ombré
   c.strokeStyle = B.edge; for (const [w, a] of rich ? [[46, .07], [32, .09], [20, .12], [11, .2]] : [[34, .12], [16, .2]]) { c.lineWidth = w; c.globalAlpha = a; c.stroke(shape); }
   c.globalAlpha = 1;
@@ -353,5 +427,5 @@ function puff(c) { // 64 x 64, à teinter
 }
 function glow(c, s) { const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, s, s); }
 
-window.Art = { INK, VEG, HATS, look, hat, cv, E, D, veg, weapon, crate, box, terrain, crater, tuft, sky, hills, cloud, puff, glow };
+window.Art = { panorama, ready, power, INK, VEG, HATS, look, hat, cv, E, D, veg, weapon, crate, box, terrain, crater, tuft, sky, hills, cloud, puff, glow };
 })();

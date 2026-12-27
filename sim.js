@@ -626,7 +626,7 @@ class Sim {
       if (k.y > this.soup) { k.gone = true; this.events.push({ t: 'splash', x: k.x, y: this.soup }); continue; }
       for (const c of [...this.chars].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))) if (!k.gone && c.alive && !c.dying && Math.hypot(c.x - k.x, c.y - k.y) < R + 19) {
         k.gone = true;
-        if (k.kind === 'soin') c.hp = Math.min(100, c.hp + 35); else c.ammo[k.kind]++;
+        if (k.kind === 'soin') c.hp = Math.min(100, c.hp + 35); else if (k.kind !== 'or') c.ammo[k.kind]++;
         this.events.push({ t: 'pick', id: c.id, kind: k.kind, x: k.x, y: k.y });
       }
     }
