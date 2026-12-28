@@ -22,16 +22,16 @@ function settle(s,plans) {
 }
 {
   const s=arena();
-  flight(s,s.chars.map(c=>({v:{x:c.x<371?-550:550,y:610}})));
-  const c=s.chars.find(c=>c.fly);
-  assert.ok(c);
+  const c=s.chars[0];
+  c.rescue=true;c.y=s.soup;s.scald(c);
+  assert.ok(c.fly);
   const old=c.fly.t;
   for(const t of [.5,1.6])s.path({...c},{v:{x:c.vx,y:c.vy}},t);
   assert.equal(c.fly.t,old);
 }
-for (const hp of [22,23,100]){
+for (const hp of [0,22,23,100]){
   const s=arena(), c=s.chars[0];c.hp=hp;s.scald(c);
-  assert.equal(c.alive,hp>22);
+  assert.equal(c.alive,false);
 }
 assert.deepEqual([100,76,75,51,50,23,22,0].map(Elan.cooking),[0,0,1,1,2,2,3,3]);
 for(const fav of Object.values(FAVORI))for(const n of [4,6,8]) {

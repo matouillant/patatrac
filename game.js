@@ -376,6 +376,14 @@ function handle(e) {
     case 'bump': Snd.bounce(); word('Pousse-toi !', e.x, e.y - 50, '#ffffff', 20, .5); break;
     case 'clash': word('Collision !', e.x, e.y - 60, '#ffffff', 24); break;
     case 'dig': Snd.noise(.45, 500, .3, 300); break;
+    case 'rail':
+      if(G.who[e.id]==='j')Snd.bounce();
+      fx('ring',e.x,e.y,{s:.16,e:1.02,l:.28,c:0x91ffff,d:35});
+      break;
+    case 'rescue':
+      Snd.rope();hud();
+      word('Grappin de secours !',e.x,e.y-74,'#70ffe1',25,1.1);
+      break;
     case 'splash': splash(e.x, e.y, e.big); if (e.id !== undefined) word('Chaud !', e.x, e.y - 90, '#ffd05a', 28); break;
     case 'hurt':
       if(G.sim.elan && Elan.cooking(a.c.hp)!==a.cook){
@@ -388,7 +396,9 @@ function handle(e) {
       if (e.by >= 0 && e.by !== e.id && G.who[e.by] === 'bot') setTimeout(() => talk(e.by, pick(boast)), 500); say(e.how === 'soup' ? `${called(d)} finit dans la soupe !` : `${called(d)} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
     case 'beat': if (!G.sim.elan && (G.game && !G.sim.fast || e.n === 2)) say(e.n === 1 ? '1er temps' : '2e temps', 700); break;
     case 'warn': say('Attention, la soupe va monter !', 1400); break;
-    case 'pick': Snd.pick(); if (e.kind !== 'or') word(e.kind === 'soin' ? '+35 PV' : '+1 ' + (WEAPONS[e.kind] || MOVES[e.kind]).name, e.x, e.y - 40, '#b9ff6b', 24); fx('glow', e.x, e.y, { s: 2, e: .3, l: .4, c: 0xb9ff6b, add: true, d: 36 }); hud(); break;
+    case 'pick': Snd.pick();
+      if(e.armed && G.who[e.id]==='j')word('Grappin prêt !',e.x,e.y-136,'#70ffe1',25,1.25);
+       if (e.kind !== 'or') word(e.kind === 'soin' ? '+35 PV' : '+1 ' + (WEAPONS[e.kind] || MOVES[e.kind]).name, e.x, e.y - 40, '#b9ff6b', 24); fx('glow', e.x, e.y, { s: 2, e: .3, l: .4, c: 0xb9ff6b, add: true, d: 36 }); hud(); break;
     case 'rise': say('La soupe monte !', 1200); break;
   }
 }
@@ -512,11 +522,40 @@ function ringAssist(index){
   $('hold').textContent='Partir';
   $('discard').textContent='Annuler';
   $('discard').classList.add('active');
-  $('hint').textContent=ringEffect(sim.arenaKind,c,sim.rings[i])+' · Confirme avec Partir';
+  $('hint').textContent=fallsBeforeChoice(p)?waterRisk(c):ringEffect(sim.arenaKind,c,sim.rings[i])+' · Confirme avec Partir';
+}
+
+// Les chevrons montrent le sens du rebond. Sous les embouts, les côtés sont ouverts.
+function drawRails(g){
+  const sim=G.sim, bottom=sim.railBottom;
+  if(G.mode==='menu'||bottom<32)return;
+  const z=clamp(1/V.z,.78,1.8),top=Math.min(0,V.y-20);
+  for(const d of [1,-1]){
+    const x=d>0?0:sim.W;
+    if(x<V.x-30||x>V.x+V.w+30)continue;
+    g.lineStyle(10*z,0x211c42,.76).lineBetween(x,top,x,bottom);
+    g.lineStyle(6*z,0x23aecc,1).lineBetween(x,top,x,bottom);
+    g.lineStyle(2*z,0xbaffff,.92).lineBetween(x+2*d*z,top,x+2*d*z,bottom);
+    for(let y=bottom-32*z;y>Math.max(top,V.y-14);y-=74*z){
+      for(const [w,col] of [[6,0x211c42],[3,0xbbffff]]) {
+        g.lineStyle(w*z,col,.97);
+        for(const m of [-1,1])g.lineBetween(x,y+8*m*z,x+9*d*z,y);
+      }
+    }
+    g.fillStyle(0x211c42,1).fillCircle(x,bottom,8*z);
+    g.fillStyle(0xffcb43,1).fillCircle(x,bottom,5*z);
+  }
+}
+function safetyBadge(g,x,y,z){
+  g.fillStyle(0x211c42,1).fillCircle(x,y,12*z);
+  g.fillStyle(0x68ffdc,1).fillCircle(x,y,10*z);
+  g.lineStyle(2.5*z,0x211c42,1).lineBetween(x,y-6*z,x,y+2*z);
+  g.beginPath();g.arc(x-3*z,y+2*z,3*z,0,Math.PI);g.strokePath();
+  g.lineStyle(2*z,0x211c42,1).strokeCircle(x,y-5*z,2*z);
 }
 
 function drawActors(dt) {
-  gBar.clear(); gTalk.clear();
+  gBar.clear(); gTalk.clear(); drawRails(gBar);
   if(G.sim.elan){
     drawRings(gBar);
     for(const ice of G.sim.ices) iceBar(gBar,ice,1);
@@ -544,8 +583,10 @@ function drawActors(dt) {
       gBar.lineStyle(3/V.z,0xffffff,.88).strokeCircle(x,y-9*b,39*b);
       gBar.lineStyle(1.45/V.z,0x371739,.9).strokeCircle(x,y-9*b,42*b);
     }
-    a.im.setPosition(x, foot - 31 * b * a.big - hop + a.sq * 14 * b).setScale(z * (1 + a.sq * .8 - br), z * (1 - a.sq + br)).setRotation(a.rot + (!calm && (cook===3 || c.veg.id==='brocoli' && y>G.sim.soup-150) ? Math.sin(V.t*38)*.06:0) + (c.dying ? Math.sin(V.t * 50) * .12 : 0) + (c.drill > 0 ? Math.atan2(c.uy, c.ux) - Math.PI / 2 : c.boing > 0 || c.fly ? V.t * 13 : 0)).setFlipX(a.dir < 0); if (G.sim.elan) kit(a, c, x, y, b);
+    a.im.setPosition(x, foot - 31 * b * a.big - hop + a.sq * 14 * b).setScale(z * (1 + a.sq * .8 - br), z * (1 - a.sq + br)).setRotation(a.rot + (!calm && (cook===3 || c.veg.id==='brocoli' && y>G.sim.soup-150) ? Math.sin(V.t*38)*.06:0) + (c.dying ? Math.sin(V.t * 50) * .12 : 0) + (c.drill > 0 ? Math.atan2(c.uy, c.ux) - Math.PI / 2 : c.boing > 0 ? V.t * 13 : 0)).setFlipX(a.dir < 0); if (G.sim.elan) kit(a, c, x, y, b);
     if (G.mode === 'resolve' && (c.anvil || c.drill > 0 || c.boing > 0 || c.fly || G.sim.elan && air && Math.hypot(c.vx, c.vy) > 520)) { const k = c.drill > 0 ? 0xffb0d0 : c.anvil ? 0xffd05a : c.boing > 0 ? 0xffffff : hex(c.veg.col); if (rnd() < (L.rich ? .9 : .45)) fx('puff', x + rnd(-8, 8), y + rnd(-8, 8), { s: .42 * b, e: .1, l: .38, a: .7, c: k, d: 19 }); if (L.rich) fx('glow', x, y, { s: 1.5 * b, e: .3, l: .22, a: .5, c: k, add: true, d: 19 }); }
+    if(c.fly)rope(gBar,x,y-8,{x:c.fly.x1,y:c.fly.y1+R},Math.min(1,c.fly.t/.08));
+    if(c.rescue)safetyBadge(gBar,x+36*b,foot-80*b*(.3+.7*a.big),b);
     if (c.hook && c.hook.x !== undefined) { rope(gBar, x, y - 8, c.hook, Math.min(1, c.hook.t / .12)); if (Math.abs(c.hook.x - x) > 8) a.dir = c.hook.x < x ? -1 : 1; }
     if (a.nm) a.nm.setPosition(x, foot - 86 * b).setScale(.5 * b); a.sh.visible = !air; if (!air) a.sh.setPosition(x, y + R - 1).setScale(.8 * b / K);
     if (G.mode !== 'menu' && G.mode !== 'over') { const w = 46 * b, yy = foot - 84 * b * (.3 + .7 * a.big); gBar.fillStyle(hex(INK), 1).fillRoundedRect(x - w / 2 - 3 * b, yy - 3 * b, w + 6 * b, 13 * b, 5 * b); if (c.hp > 0) gBar.fillStyle(c.hand ? hex(heat[cook]) : hex(c.veg.col), 1).fillRoundedRect(x - w / 2, yy, Math.max(7 * b, w * c.hp / 100), 7 * b, 3 * b); if (c.hand) for (let i = 0, n = c.hand.filter(q => q.or).length; i < n; i++) { const X = x + (i - (n - 1) / 2) * 13 * b, Y = yy - 10 * b; gBar.fillStyle(hex(INK), 1).fillRoundedRect(X - 5.5 * b, Y - 7 * b, 11 * b, 14 * b, 3 * b); gBar.fillStyle(0xffd23c, 1).fillRoundedRect(X - 3.5 * b, Y - 5 * b, 7 * b, 10 * b, 2 * b); } }
@@ -680,6 +721,11 @@ function drawElan(p, c, col, a) {
   if (!p.path) { const t = V.t * 1.2 % 1; gAim.lineStyle(4 * z, 0xffffff, .8 * (1 - t)).strokeCircle(c.x, c.y, (26 + t * 26) * b); return; }
   const pts = p.path, stop = Math.min(p.stop || 99, pts.length - 1), dx = p.dx, dy = p.dy; a.dir = dx < 0 ? -1 : 1;
   let lx = 1e9, ly = 0; for (let i = 1; i < pts.length; i++) { if (p.beat === 2) { if (Math.hypot(pts[i][0] - lx, pts[i][1] - ly) < 17) continue; [lx, ly] = pts[i]; } const late = i > stop, k = late ? .35 * (1 - (i - stop) / (pts.length - stop)) : 1, r = (late ? 2.6 : 5 - 2 * i / (stop || 1)) * Math.min(1.6, b); if (k < .04) continue; gAim.fillStyle(hex(INK), k).fillCircle(pts[i][0], pts[i][1], r + 2.6); gAim.fillStyle(late ? 0xffffff : col, k).fillCircle(pts[i][0], pts[i][1], r); }
+  if(fallsBeforeChoice(p)){
+    const [tx,ty]=pts[pts.length-1];
+    gAim.lineStyle(4*z,c.rescue?0x68ffdc:0xff3559,1).strokeCircle(tx,ty,21*z);
+    for(const d of [-1,1])gAim.lineBetween(tx-10*z,ty+d*10*z,tx+10*z,ty-d*10*z);
+  }
   if (p.beat === 2) drawCard(p, c, col); if (p.k === 'echange') return;
   const q = 34 * b, len = (26 + 46 * p.q) * b, x0 = c.x + dx * q, y0 = c.y + dy * q, x1 = x0 + dx * len, y1 = y0 + dy * len, w = 13 * b; // flèche de puissance
   for (const [e, k] of [[4.5 * b, hex(INK)], [0, p.q > .97 ? 0xff4b45 : 0xffffff]]) { gAim.lineStyle(9 * b + e * 2, k, 1).lineBetween(x0, y0, x1, y1); gAim.fillStyle(k, 1).fillTriangle(x1 + dx * (16 * b + e * 1.4), y1 + dy * (16 * b + e * 1.4), x1 - dy * (w + e), y1 + dx * (w + e), x1 + dy * (w + e), y1 - dx * (w + e)); }
@@ -787,7 +833,7 @@ const show = (id, on) => $(id).hidden = !on;
 function hud() {
   const cs = G.sim.chars, el = $('hud'); $('play-ui').classList.toggle('cat',!!G.sim.elan);
   if (el.dataset.k !== String(G.game)) {
-    el.dataset.k = String(G.game); const h = cs.map(c => `<div class="who" style="--c:${c.veg.col}"><img alt="${c.veg.name}" src="${face(c.veg, 'idle')}"><div><b></b><i></i>${c.hand?'<small></small>':''}</div></div>`);
+    el.dataset.k = String(G.game); const h = cs.map(c => `<div class="who" style="--c:${c.veg.col}"><img alt="${c.veg.name}" src="${face(c.veg, 'idle')}"><em class="hookBadge" hidden title="Grappin de secours prêt" aria-label="Grappin de secours prêt"></em><div><b></b><i></i>${c.hand?'<small></small>':''}</div></div>`);
     const n = Math.ceil(cs.length / 2), pad = '<span></span>'; el.innerHTML = (cs.length < 3 ? pad : '') + h.slice(0, n).join('') + '<div id="clock" class="fat"></div>' + h.slice(n).join('');
   }
   el.querySelectorAll('.who').forEach((w, i) => { const c = cs[i]; if(c.hand) {
@@ -796,6 +842,7 @@ function hud() {
       w.classList.toggle('critical',state===3 && c.alive);
       w.querySelector('small').textContent=c.alive?cookingLabels[state]:'';
     }
+    w.querySelector('.hookBadge').hidden=!(c.rescue && c.alive);
     w.style.setProperty('--hp', c.hp + '%'); w.querySelector('b').textContent = c.alive ? c.hp : 'K.O.'; w.classList.toggle('dead', !c.alive); w.classList.toggle('on', G.mode === 'plan' && G.cur === i); });
 }
 /** Le vent de la manche : une à trois flèches. */
@@ -809,7 +856,7 @@ function lesson() {
   Snd.on(); if (G.busy) return; const r = region(), tall = innerHeight > innerWidth; set.tut = 0; begin(['j', 'bot'], { seed: 7, uni: 'potager', pal: 0, W: tall ? 760 : 1000, H: tall ? 900 : 620, avoid: [], tuto: true, arms: ECOLE });
 }
 /** Mode Catapulte : seul contre des bots pour l'instant. */
-function launchElan() { if (set.vu !== 22) return show('elanHelp', true); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
+function launchElan() { if (set.vu !== 231) return show('elanHelp', true); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
 function start() { if (set.mode === 'catapulte') { Snd.on(); return launchElan(); } if (!set.games && set.local === 1) return lesson(); Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
 /** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
 function begin(who, spec, names, skins) {
@@ -826,7 +873,7 @@ function newRound() {
 /** Arrêt sur image : chacun choisit la direction de son pouvoir en voyant où sont les autres. */
 function frozen() {
   G.snapView=true; C.rh=V.r.h;
-  const me=G.sim.chars[0]; if(me.fly && me.alive) word('Repêché !',me.x,me.y-78,'#fff0a8',23);
+  const me=G.sim.chars[0]; if(me.fly && me.alive) word('Sauvé !',me.x,me.y-78,'#70ffe1',23);
   const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.think = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'bot').map(c => c.id); G.queue = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'j').map(c => c.id); G.vel = cs.filter(c => c.alive && !c.ground).map(c => ({ id: c.id, pts: G.sim.path({ ...c }, { v: { x: c.vx, y: c.vy } }, .5) })); G.velOf = {}; for (const c of cs) if (c.alive && !c.ground) G.velOf[c.id] = G.sim.path({ ...c }, { v: { x: c.vx, y: c.vy } }, 1.6); autoView(); next();
 }
 function planElan() {
@@ -885,18 +932,22 @@ function pull(dx, dy) {
   }
   p.wait = 0; if (l < 12) { p.v = p.u = p.path = p.vise = null; return; }
   const q = Math.min(1, l / PULL), x = dx / l, y = dy / l, k = G.sim.vMax * q; Object.assign(p, { dx: x, dy: y, q: p.beat === 1 ? q : .8 }); if (p.beat === 1) { p.v = { x: x * k, y: y * k }; p.path = G.sim.path(c, { v: p.v }); p.stop = Math.round(G.sim.gel * 20); } else { if (!p.k) return; p.u = { x, y }; p.vise = G.sim.vise(c, { k: p.k, or: p.or, u: p.u }, G.velOf); p.path = p.vise.pts; p.stop = 99;
-    const end=p.path[p.path.length-1], danger=end[1]>G.sim.soup-8;
+    const danger=!!p.path.fall;
     const n=p.vise.foes.length;
-    const hint=danger ? (c.hp<=22?'Chute fatale !':'Risque de bain') : n ? n+' cible'+(n>1?'s':'')+' possible'+(n>1?'s':'') : (p.or?CARTES[p.k].or:CARTES[p.k].info);
+    const hint=danger ? (c.rescue?'Grappin utilisé si chute':'Chute fatale !') : n ? n+' cible'+(n>1?'s':'')+' possible'+(n>1?'s':'') : (p.or?CARTES[p.k].or:CARTES[p.k].info);
     $('hint').textContent=CARTES[p.k].name+' · '+hint; }
   const i=p.path.ring, kind=G.sim.arenaKind;
   if(i!==undefined && (p.beat===2 || p.path.contact<=Math.ceil(G.sim.gel/DT))){
-    const warn=p.beat===2 && p.path.at(-1)[1]>G.sim.soup-8?' · Bain !':'';
+    const warn=p.beat===2 && p.path.fall?(c.rescue?' · Grappin':' · Chute fatale !'):'';
     $('hint').textContent=RINGS[kind].name+' · '+ringEffect(kind,c,G.sim.rings[i])+warn;
   }else if(p.beat===1)$('hint').textContent='Élan · '+Math.round(q*100)+' %';
+  if(fallsBeforeChoice(p))$('hint').textContent=waterRisk(c);
+
 }
 /** Doigt levé : on part après un court instant, sauf si on retouche. */
-function release() { const p = G.plan; p.pull = false; if (!p.path) { $('hint').textContent = p.beat === 1 ? '1 · Glisse pour t’élancer' : cardInfo(); return; } p.wait = p.wait0 = set.essai < 3 ? 1.1 : .7; $('hint').textContent = 'Ça part ! Retouche pour corriger'; }
+const fallsBeforeChoice=p=>p.path?.fall && (p.beat===2 || p.path.fall<=Math.ceil(G.sim.gel/DT));
+const waterRisk=c=>c.rescue?'Chute · Grappin de secours':'Chute fatale !';
+function release() { const p = G.plan; p.pull = false; if (!p.path) { $('hint').textContent = p.beat === 1 ? '1 · Glisse pour t’élancer' : cardInfo(); return; } p.wait = p.wait0 = set.essai < 3 ? 1.1 : .7; $('hint').textContent = fallsBeforeChoice(p)?waterRisk(G.sim.chars[G.cur])+' · Retouche !':'Ça part ! Retouche pour corriger'; }
 function next() {
   if (!G.queue.length && G.net) { G.mode = 'await'; $('panel').classList.add('down'); hud(); Net.mine(G.plans[Net.slot]); return; }
   if (!G.queue.length && G.sim.elan) { G.mode = 'ready'; G.wait = .12; hud(); return; }
@@ -972,7 +1023,7 @@ function hint(t) {
   if (G.plan.ghost) { const p = G.plan; $('hint').textContent = !p.shot ? 'Touche là où lâcher ta tomate' : p.miss ? 'Elle tomberait dans la soupe' : 'Tire la poignée pour ajuster'; return beats(); }
   if (G.tuto && !t) { const p = G.plan, r = G.sim.round; t = G.step === 1 ? p.jump ? 'Bien ! Touche « Suivant »' : r ? 'Étape 1 : change de place si tu veux' : 'Étape 1 : touche où tu veux sauter' : !p.shot ? r ? 'Étape 2 : choisis une arme et vise' : 'Étape 2 : touche ton adversaire' : p.miss > 46 ? 'Cible cachée : choisis une autre arme' : 'Parfait ! Touche « Prêt ! »'; }
   const p = G.plan, g = G.gens[p.m], none = g && g.done && !g.out.length;
-  $('hint').textContent = t || (G.step === 1 ? none ? p.m === 'grappin' ? 'Rien à accrocher d’ici' : 'Aucun endroit sûr d’ici' : p.jump ? 'Tire la poignée pour ajuster' : p.m === 'grappin' ? 'Touche là où tu veux grimper' : 'Touche là où tu veux aller'
+  $('hint').textContent = t || (G.step === 1 ? none ? p.m === 'grappin' ? 'Rien à accrocher d’ici' : 'Aucun endroit sûr d’ici' : p.jump ? p.land?.soup ? waterRisk(G.sim.chars[G.cur]) : 'Tire la poignée pour ajuster' : p.m === 'grappin' ? 'Touche là où tu veux grimper' : 'Touche là où tu veux aller'
     : !cible() ? p.shot ? 'Attrape la poignée pour affiner' : 'Glisse en arrière pour viser' : !p.shot ? 'Touche ta cible' : p.miss > 46 ? G.sim.chars[G.cur].ammo.carotte && p.w!=='carotte' ? 'Obstacle · la carotte perce la terre' : WEAPONS[p.w].speed ? 'Un obstacle gêne le tir' : 'Obstacle : essaie une autre arme' : 'Tire la poignée pour ajuster'); beats();
 }
 /** Choisit une façon de se déplacer et cherche où elle mène. */
@@ -1089,7 +1140,7 @@ let padMove = null; pad.addEventListener('pointermove', e => { if (!hold || e.po
 const padUp = e => { if (!hold || e.pointerId !== hold.id) return; const same = hold.p === G.plan && G.mode === 'plan', d = [e.clientX - hold.x, e.clientY - hold.y]; hold = padMove = null; knobAt(0, 0); if (same) { if (e.type === 'pointerup') pull(...d); else pull(0,0); release(); } };
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
 $('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); if(G.plan.assist===undefined) G.plan.v = G.plan.u = null; commit(); };
-$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 22; save(); show('elanHelp', false); launchElan(); };
+$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 231; save(); show('elanHelp', false); launchElan(); };
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
   if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
@@ -1145,7 +1196,7 @@ function requality() { // change de rendu en gardant la partie en cours
 const modeNote = () => { $('modeNote').textContent = set.mode === 'catapulte' ? 'Solo contre les bots · Tu es le projectile !' : set.mode === 'eclair' ? 'Environ 90 secondes, 8 s par tour' : 'Grandes cartes, on prend son temps'; }; modeNote();
 $('custom').onclick = () => { Snd.on(); Snd.tap(); show('perso', true); }; $('persoOk').onclick = () => { Snd.tap(); show('perso', false); }; $('school').onclick = () => { Snd.tap(); show('rules', false); lesson(); };
 show('fps', !!+set.fps); $('fps').textContent = '…';
-$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Chaque tour a deux temps : saut puis tir, ou l’inverse avec ⇄. Tu peux aussi n’en jouer qu’un.'], ['w', 'grappin', '', 'Pour bouger, touche l’endroit voulu. Le ressort et le grappin montent bien plus haut que le saut.'], ['w', 'tomate', '', 'Pour tirer, touche ta cible. Tire la poignée pour ajuster, et change la courbe s’il y a un obstacle.'], ['w', 'soin', '', 'Un colis est annoncé à chaque tour : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe brûle une fois. La deuxième chute est la dernière. Le dernier légume debout gagne.'], ['w', 'tonneau', '', 'Les tonneaux explosent en chaîne, les trampolines font bondir, et les cercles rouges annoncent une météorite.'], ['w', 'fantome', '', 'Éliminé ? Ton fantôme lâche une tomate du ciel à chaque tour.'], ['w', 'saut', '', 'Glisse pour déplacer la carte à tout moment. Zoome avec − et +, ou en pinçant.']].map(([k, i, e, t]) => `<dt><img alt="" src="${k === 'w' ? thumb(k, i, e) : face({ id: i, hat: '' }, e)}"></dt><dd>${t}</dd>`).join('');
+$('rulesList').innerHTML = [['veg', 'radis', 'air', 'Chaque tour a deux temps : saut puis tir, ou l’inverse avec ⇄. Tu peux aussi n’en jouer qu’un.'], ['w', 'grappin', '', 'Pour bouger, touche l’endroit voulu. Le ressort et le grappin montent bien plus haut que le saut.'], ['w', 'tomate', '', 'Pour tirer, touche ta cible. Tire la poignée pour ajuster, et change la courbe s’il y a un obstacle.'], ['w', 'soin', '', 'Un colis est annoncé à chaque tour : saute dessus pour l’attraper.'], ['veg', 'patate', 'hurt', 'La soupe élimine au premier contact. Chaque colis donne un grappin de secours automatique à usage unique. Les bandes bleues te renvoient vers le terrain.'], ['w', 'tonneau', '', 'Les tonneaux explosent en chaîne, les trampolines font bondir, et les cercles rouges annoncent une météorite.'], ['w', 'fantome', '', 'Éliminé ? Ton fantôme lâche une tomate du ciel à chaque tour.'], ['w', 'saut', '', 'Glisse pour déplacer la carte à tout moment. Zoome avec − et +, ou en pinçant.']].map(([k, i, e, t]) => `<dt><img alt="" src="${k === 'w' ? thumb(k, i, e) : face({ id: i, hat: '' }, e)}"></dt><dd>${t}</dd>`).join('');
 // ---------- vestiaire ----------
 let who = 0; const drawn = {};
 const mini = (id, fn) => drawn[id] || (drawn[id] = (() => { const c = Art.cv(150, 130); c.x.scale(1.25, 1.25); fn(c.x); return c.toDataURL(); })());
@@ -1188,6 +1239,8 @@ const options = game => {
   const ring=game && G.sim.elan && RINGS[G.sim.arenaKind];
   show('ringNote',!!ring);
   if(ring)$('ringNote').textContent=ring.name+' · '+ring.note+' Un passage par manche et par légume.';
+  show('waterNote',!!game);
+  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':'Chute fatale ! Un colis donne un grappin de secours. ')+'Les bandes bleues renvoient vers le terrain.';
   G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
 $('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : G.tuto ? lesson() : start(); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();

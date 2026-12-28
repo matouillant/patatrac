@@ -1,4 +1,4 @@
-# Patatrac ! · 2.3
+# Patatrac ! · 2.3.1
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -8,7 +8,13 @@
 
 1. **Élan** — Glisse dans la zone du bas pour régler la direction et la force du saut. Tu peux aussi rester sur place.
 2. **Arrêt sur image** — Regarde les trajectoires. Glisse depuis une des quatre cartes pour viser, puis relâche. Une fois par manche, tu peux défausser une carte pour prendre celle annoncée.
-3. **Cuisson** — Les chocs ramollissent les légumes. À 22 points de fermeté ou moins, la prochaine chute dans la soupe est fatale. Au-dessus, la soupe coûte 20 points et te renvoie sur une plateforme s’il en reste une.
+3. **Cuisson** — Les chocs ramollissent les légumes et les font voler plus loin. La soupe élimine au premier contact, même à 100 points.
+
+### Éviter la soupe dans les trois modes
+
+Les bandes bleues des côtés renvoient les légumes vers le centre. Sous les embouts jaunes, une éjection reste possible. Les plateformes sont plus larges et certaines arènes ont des îlots de rattrapage. En Catapulte, une croix signale le risque de chute pendant la visée.
+
+Chaque colis ramassé donne aussi un **grappin de secours**. Le crochet turquoise près du portrait et du légume indique qu'il est prêt. Il s'active automatiquement lors d'une chute et se consomme en te ramenant sur le terrain, s’il reste un point d’accroche hors de l’eau. Les charges ne se cumulent pas. Tu peux reprendre un colis après utilisation. Le grappin de déplacement, le Ressort et le Bouclier ne protègent pas de la soupe.
 
 ### Les anneaux des arènes
 
@@ -50,7 +56,7 @@ Joue contre des bots, à plusieurs sur le même appareil ou en ligne avec un cod
 - Pour bouger, touche l'endroit voulu : saut simple, ressort (deux fois plus haut) ou grappin (une corde te hisse sur un rebord).
 - Pour tirer, choisis une des douze armes et touche ta cible : le jeu calcule la courbe. Tire la poignée pour ajuster, et choisis entre tir tendu et tir en cloche. Le lance-pierre reste disponible dans les réglages.
 - La caméra suit l'action. Glisse pour déplacer la carte à tout moment, zoome avec − et +, en pinçant ou à la molette. Pendant le tir, touche une vignette au bord de l'écran pour viser cet adversaire.
-- La soupe brûle une fois par manche (35 points) et finit par monter. Une deuxième chute dans la même manche élimine.
+- La soupe monte. Sans grappin de secours, tomber dans la soupe élimine immédiatement.
 - Un colis est annoncé à l'avance : soin ou munitions pour qui saute dessus.
 - Le décor joue aussi : tonneaux explosifs, trampolines, vent, et météorites annoncées par des cercles rouges.
 - Un joueur éliminé devient un fantôme : il lâche une tomate du ciel à chaque tour.
@@ -89,6 +95,8 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, la cuisson, les pioches, les contres et les variantes normales et dorées. Ajoute `60` à la commande pour simuler 60 parties dans les cinq univers en portrait et paysage.
 
 Lance `node tests/arenes.cjs` pour vérifier le placement, la prévision et les effets sur 100 arènes.
+
+Lance `node tests/soupe.cjs` pour contrôler les chutes, les rebonds latéraux, le sauvetage et la synchronisation de la charge dans les modes d’artillerie.
 
 ## Organisation du code
 

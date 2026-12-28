@@ -2,7 +2,7 @@
    Transport : relais MQTT publics, messages chiffrés avec le code de la partie. Rien n'est stocké. */
 {
 'use strict';
-const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, MOVES, clamp } = Patatrac, VERSION = 5, now = () => Date.now();
+const $ = i => document.getElementById(i), { G, set, save, say, V } = Jeu, { ARSENAL, MOVES, clamp } = Patatrac, VERSION = 6, now = () => Date.now();
 // Le premier passe par le port web standard (443), le moins souvent bloqué. « public » est son accès ouvert à tous.
 const RELAIS = window.__relais || ['wss://public:public@public.cloud.shiftr.io/', 'wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt', 'wss://test.mosquitto.org:8081/mqtt'];
 const ABC = 'BCDFGHJKLMNPQRSTVWXZ', enc = new TextEncoder(), dec = new TextDecoder();

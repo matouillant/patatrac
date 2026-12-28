@@ -4,7 +4,7 @@
 (function (root) {
 'use strict';
 
-const R = 22, G = 900, DT = 1 / 60, JUMP_MAX = 680, SHOT_MAX = 1080, SOUP_ROUND = 5, SCALD = 35;
+const R = 22, G = 900, DT = 1 / 60, JUMP_MAX = 680, SHOT_MAX = 1080, SOUP_ROUND = 5, WATER = 2;
 
 const WEAPONS = {
   tomate:    { name: 'Tomate',     ammo: Infinity, r: 56, dmg: 40, info: 'Explose au contact' },
@@ -55,7 +55,7 @@ const CIRC = Array.from({ length: 24 }, (_, i) => [Math.cos(i * Math.PI / 12), M
 const LAYOUTS = {
   collines(s, tall) { s.land(s.W * .015, s.W * .985, s.H * s.between(.79, .85), tall ? 58 : 66, null); s.scatter(tall ? 13 : 15, .14, .7, 62, tall ? 135 : 165); },
   archipel(s, tall) {
-    const k = tall ? 3 : 5; for (let i = 0; i < k; i++) { const a = s.W * (i + s.between(.04, .16)) / k, b = s.W * (i + s.between(.7, .94)) / k; s.land(a, b, s.H * s.between(.8, .88), 18, null); }
+    const k = tall ? 3 : 5; for (let i = 0; i < k; i++) { const a = s.W * (i + s.between(.025, .09)) / k, b = s.W * (i + s.between(.84, .97)) / k; s.land(a, b, s.H * s.between(.8, .88), 18, null); }
     s.scatter(tall ? 19 : 22, .13, .73, 50, tall ? 112 : 135);
   },
   canyon(s, tall) {
@@ -63,7 +63,7 @@ const LAYOUTS = {
     s.land(s.W * (a - .02), s.W * (b + .02), s.H * s.between(.82, .87), 34, null); s.scatter(tall ? 13 : 14, .13, .72, 54, tall ? 110 : 140);
   },
   colonnes(s, tall) {
-    const k = tall ? 5 : s.rand() < .5 ? 8 : 9; let last = .6; for (let i = 0; i < k; i++) { const c = (i + .5) / k, w = s.between(.32, .42) / k; let y; do y = s.between(.46, .84); while (Math.abs(y - last) < .07 || Math.abs(y - last) > .24); last = y; s.land(s.W * (c - w), s.W * (c + w), s.H * y, 12, null); }
+    const k = tall ? 5 : s.rand() < .5 ? 8 : 9; let last = .6; for (let i = 0; i < k; i++) { const c = (i + .5) / k, w = s.between(.38, .45) / k; let y; do y = s.between(.46, .84); while (Math.abs(y - last) < .07 || Math.abs(y - last) > .24); last = y; s.land(s.W * (c - w), s.W * (c + w), s.H * y, 12, null); }
     s.scatter(tall ? 10 : 11, .13, .56, 54, tall ? 105 : 135);
   },
   montagne(s, tall) {
@@ -104,7 +104,7 @@ class Sim {
     const spots = this.makeLevel(players.length);
     this.chars = players.map((p, i) => ({
       id: i, veg: p.veg, x: spots[i].x, y: spots[i].y, vx: 0, vy: 0, ground: true, rub: 0,
-      hp: 100, alive: true, dying: 0, dealt: 0, kills: 0, lastHit: -1,
+      hp: 100, rescue: false, fly: null, alive: true, dying: 0, dealt: 0, kills: 0, lastHit: -1,
       hook: null, ammo: Object.fromEntries([...ARSENAL.map(w => [w, WEAPONS[w].ammo]), ...TRIPS.map(m => [m, MOVES[m].ammo])])
     }));
     if (arms) for (const c of this.chars) for (const k of STOCK) if (!arms.includes(k)) c.ammo[k] = 0;
@@ -177,7 +177,7 @@ class Sim {
   scatter(n, y0, y1, w0, w1) {
     const { W, H } = this, gap = 116;
     for (let t = 0, k = 0; t < 420 && k < n; t++) {
-      const hw = this.between(w0, w1), cx = this.between(hw + W * .02, W * .98 - hw), cy = this.between(y0, y1) * H;
+      const hw = this.between(w0, w1) * 1.09, cx = this.between(hw + W * .02, W * .98 - hw), cy = this.between(y0, y1) * H;
       const bad = this.lands.some(l => l.isle ? cx + hw + 26 > l.x0 && cx - hw - 26 < l.x1 && Math.abs(l.y - cy) < gap : (() => { for (let x = Math.max(l.x0, cx - hw - 12) | 0; x < Math.min(l.x1, cx + hw + 12); x += 8) if (l.top[x - l.x0] < cy + gap + 14) return true; return false; })());
       if (!bad) { this.land(cx - hw, cx + hw, cy, 9, this.between(36, 66)); k++; }
     }
@@ -212,10 +212,14 @@ class Sim {
       return { x, y: y - 1 };
     });
     const c = this.surfaces().filter(q => { const t = this.touch(q.x, q.y + 2, R); return q.y < this.soup - 52 && q.y > 70 && t && t[1] < -.93; }); if (c.length < n) return null;
-    const out = [c[Math.floor(this.rand() * c.length)]];
+    // Laisser un peu de sol de chaque côté des points de départ.
+    const stable = c.filter(q => q.x>60 && q.x<this.W-60 &&
+      [-1,1].every(d=>this.solid(q.x+38*d,q.y+R+13)));
+    const spots=stable.length>=n*4 ? stable : c;
+    const out = [spots[Math.floor(this.rand() * spots.length)]];
     while (out.length < n) {
       let best = null, bs = -1;
-      for (const p of c) { const s = Math.min(...out.map(o => Math.hypot(o.x - p.x, o.y - p.y))) * (.75 + this.rand() * .25); if (s > bs) { bs = s; best = p; } }
+      for (const p of spots) { const s = Math.min(...out.map(o => Math.hypot(o.x - p.x, o.y - p.y))) * (.75 + this.rand() * .25); if (s > bs) { bs = s; best = p; } }
       out.push(best);
     }
     for (let i = n - 1; i > 0; i--) { const k = Math.floor(this.rand() * (i + 1)); [out[i], out[k]] = [out[k], out[i]]; }
@@ -295,6 +299,17 @@ class Sim {
       let n = this.touch(b.x, b.y, R); for (let q = 0; q < 8 && n; q++) { b.x += n[0]; b.y += n[1]; n = this.touch(b.x, b.y, R); }
     }
   }
+  // Les bandes latérales ne protègent que la partie haute. Les sorties basses restent ouvertes.
+  get railBottom(){ return this.soup - clamp(this.H*.21,130,215); }
+  rails(b){
+    if(b.y>=this.railBottom || b.hook || this.railBottom<32)return;
+    const dir=b.x<R && b.vx<0?1:b.x>this.W-R && b.vx>0?-1:0;
+    if(!dir)return;
+    b.x=dir>0?R:this.W-R;
+    b.vx=dir*clamp(Math.abs(b.vx)*.62,180,740);
+    if(b.drill>0){b.drill=0;b.ux=-b.ux;}
+    if(b.id!==undefined)this.events.push({t:'rail',x:b.x,y:b.y,id:b.id});
+  }
   stepBody(b) {
     if (b.hook) return this.haul(b);
     if (b.ground) {
@@ -306,6 +321,7 @@ class Sim {
     const k = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * DT / 4));
     for (let i = 0; i < k; i++) {
       b.x += b.vx * DT / k; b.y += b.vy * DT / k;
+      this.rails(b);
       let n = this.touch(b.x, b.y, R);
       if (!n) continue;
       const [nx, ny] = n;
@@ -332,7 +348,7 @@ class Sim {
     for (let i = 0; i < 340; i++) {
       this.stepBody(b);
       if (i % 4 === 0) pts.push([b.x, b.y]);
-      if (b.y > this.soup - 6) return { x: b.x, y: b.y, pts, soup: true, hook };
+      if (this.inSoup(b)) return { x: b.x, y: b.y, pts, soup: true, hook };
       if (b.ground) break;
     }
     return { x: b.x, y: b.y, pts, soup: false, ok: b.ground, hook };
@@ -432,7 +448,7 @@ class Sim {
       this.carveRect(x - ARM, y - K.r, x + ARM, y + K.r);
     } else this.carve(x, y, (K.hole || K.r * .82) * scale);
     for (const c of this.chars) {
-      if (!c.alive) continue;
+      if (!c.alive || c.fly) continue;
       const f = this.reach(w, x, y, c), air = !c.ground;
       if (!f) continue;
       const d = Math.hypot(c.x - x, c.y - y) || 1, dx = d < 3 ? 0 : (c.x - x) / d, dy = d < 3 ? -1 : (c.y - y) / d;
@@ -455,22 +471,53 @@ class Sim {
     this.events.push({ t: 'hurt', id: c.id, n, x: c.x, y: c.y });
     if (c.hp <= 0) c.dying = .5;
   }
-  /** La soupe brûle une fois et renvoie sur la terre ferme la plus proche. La seconde chute est la bonne. */
-  scald(c) {
-    c.burns = (c.burns || 0) + 1; c.hook = null; const over = c.dying || c.burns > 1 || c.hp <= SCALD;
-    this.events.push({ t: 'splash', x: c.x, y: this.soup, big: true, id: over ? undefined : c.id });
-    c.y = this.soup - 12; c.ground = false; c.rub = 0;
-    if (!over) {
-      this.hurt(c, SCALD, c.lastHit);
-      const land = this.surfaces().map(q => ({ ...q, d: Math.abs(q.x - c.x) + Math.max(0, c.y - q.y - 230) })).sort((a, b) => a.d - b.d);
-      for (let i = 0; i < land.length && i < 90; i += i < 10 ? 1 : 4) for (const T of [.8, 1, 1.25, 1.55, 1.85].map(t => t / this.slow)) {
-        const v = { x: (land[i].x - c.x) / T, y: (land[i].y - c.y) / T - this.G * T / 2 };
-        if (Math.abs(v.x) > 620 || v.y < -1050) continue;
-        const l = this.landing(c.x, c.y, v);
-        if (l.ok && !l.soup) { c.vx = v.x; c.vy = v.y; return; }
-      }
+  checkSoup(){
+    for(const c of this.chars)if(c.alive && this.inSoup(c))this.scald(c);
+  }
+  inSoup(c){ return !c.fly && c.y >= this.soup-WATER; }
+  // Le grappin de secours est indépendant du grappin de déplacement.
+  rescueSpot(c){
+    let best=null,score=Infinity;
+    for(const q of this.surfaces()){
+      if(q.y>this.soup-48)continue;
+      const t=this.touch(q.x,q.y+2,R);
+      if(!t || t[1]>-.75)continue;
+      const edge=[-1,1].some(d=>!this.solid(q.x+28*d,q.y+R+12));
+      const busy=this.chars.some(o=>o!==c && o.alive && Math.hypot(o.x-q.x,o.y-q.y)<82);
+      const cost=Math.hypot(q.x-c.x,(q.y-c.y)*.65)+(edge?145:0)+(busy?200:0);
+      if(cost<score){score=cost;best=q;}
     }
-    c.hp = 0; c.dying = 0; this.die(c, 'soup'); // rien à atteindre, ou déjà trop cuit
+    return best;
+  }
+  tryRescue(c){
+    if(!c.rescue || c.dying)return false;
+    const dest=this.rescueSpot(c);
+    if(!dest)return false;
+    c.rescue=false;
+    if(this.elan)this.rest(c);
+    c.x=clamp(c.x,20,this.W-20);c.y=this.soup-14;
+    c.hook=null;c.rub=0;c.ground=false;c.vx=c.vy=0;
+    c.fly={x:c.x,y:c.y,x1:dest.x,y1:dest.y,t:0,T:.6+Math.min(.55,Math.hypot(dest.x-c.x,dest.y-c.y)*.0006)};
+    this.events.push({t:'splash',x:c.x,y:this.soup,big:true},{t:'rescue',id:c.id,x:c.x,y:this.soup});
+    return true;
+  }
+  retrieve(c){
+    const f=c.fly,u=Math.min(1,(f.t+=DT)/f.T);
+    c.x=f.x+(f.x1-f.x)*u;
+    c.y=f.y+(f.y1-f.y)*u-4*(70+(f.y-f.y1)*.16)*u*(1-u);
+    if(u<1)return;
+    // Le terrain a pu être détruit pendant le trajet.
+    if(this.touch(c.x,c.y,R) || !this.touch(c.x,c.y+2,R) || c.y>=this.soup-2){
+      const p=this.rescueSpot(c);
+      if(p){c.x=p.x;c.y=p.y;}
+    }
+    c.fly=null;c.vx=0;c.vy=0;c.ground=!!this.touch(c.x,c.y+2,R);
+  }
+  scald(c) {
+    if(!c.alive || c.fly || this.tryRescue(c))return;
+    c.hook=null;c.dying=0;
+    this.events.push({t:'splash',x:c.x,y:this.soup,big:true});
+    this.die(c,'soup');
   }
   die(c, how) {
     if (!c.alive) return;
@@ -487,14 +534,14 @@ class Sim {
   play(plans) {
     this.round++; this.log[this.round] = []; this.plans = plans;
     if (this.nextCrate) { const k = this.nextCrate; this.nextCrate = null; this.crates.push({ x: k.x, y: Math.max(-30, k.y - 430), ground: false, kind: k.kind }); }
-    for (const c of this.chars) { c.lastHit = -1; c.burns = 0; c.hook = null; c.hops = 0; }
+    for (const c of this.chars) { c.lastHit = -1; c.hook = null; c.hops = 0; }
     this.startBeat(1);
   }
   startBeat(n) {
     this.beat = n; this.phase = 'act'; this.t = 0; this.events.push({ t: 'beat', n });
     if (n === 2) { for (const m of this.meteors) { const T = 1.05, x0 = m.x + m.from * 210; this.projs.push({ w: 'meteore', owner: -1, free: true, x: x0, y: -70, vx: (m.x - x0) / T, vy: (m.y + 70) / T - this.G * T / 2, age: 0, r: 15, dig: 0, stuck: false }); } if (this.meteors.length) this.events.push({ t: 'meteors' }); this.meteors = []; }
     for (const c of this.chars) {
-      const p = !c.dying && this.plans[c.id]; c.hops = 0; if (!p) continue;
+      const p = !c.dying && !c.fly && this.plans[c.id]; c.hops = 0; if (!p) continue;
       const act = (p.first === 'shot') === (n === 1) ? 'shot' : 'jump';
       if (!c.alive) { // un éliminé hante la partie : une tomate par tour, lâchée du ciel
         if (act === 'shot' && p.drop) { const x = clamp(p.drop.x, 10, this.W - 10); this.projs.push({ w: 'fantome', owner: c.id, free: true, x, y: -40, vx: 0, vy: 420, age: 0, r: 10, dig: 0, stuck: false }); this.events.push({ t: 'haunt', id: c.id, x }); }
@@ -512,15 +559,17 @@ class Sim {
   step() {
     if (this.phase === 'plan' || this.phase === 'over') return;
     this.t += DT;
+    this.checkSoup();
     const live = this.chars.filter(c => c.alive);
     for (const c of live) {
       c.hit = 0; const air = !c.ground;
-      this.stepBody(c);
+      if(c.fly)this.retrieve(c);else this.stepBody(c);
       if (air && c.hit > 160) this.events.push({ t: 'land', id: c.id, x: c.x, y: c.y + R, v: c.hit });
-      if (c.y > this.soup - 2) this.scald(c);
+      if (this.inSoup(c)) this.scald(c);
       else if (c.dying && (c.dying -= DT) <= 0) { c.dying = 0; this.die(c, 'boom'); }
     }
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) this.bump(live[i], live[j]);
+    this.checkSoup();
     this.stepCrates(); this.stepProps();
     if (this.phase === 'act') {
       this.stepProjs();
@@ -536,7 +585,7 @@ class Sim {
     }
   }
   bump(a, b) {
-    if ((a.ground && b.ground) || !a.alive || !b.alive) return;
+    if (a.fly || b.fly || (a.ground && b.ground) || !a.alive || !b.alive) return;
     let dx = b.x - a.x, dy = b.y - a.y, d = Math.hypot(dx, dy);
     if (d > 2 * R - 4) return;
     if (Math.abs(dx) < 4) { dx = a.id % 2 ? 4 : -4; d = Math.hypot(dx, dy) || 4; }
@@ -604,9 +653,9 @@ class Sim {
   after() {
     this.sweep();
     if (this.chars.filter(c => c.alive).length < 2) return;
-    if (this.round >= this.soupRound - 1) { this.soup -= this.rise; this.events.push({ t: 'rise' }); }
+    if (this.round >= this.soupRound - 1) { this.soup -= this.rise; this.events.push({ t: 'rise' }); this.checkSoup(); }
     else if (this.round === this.soupRound - 2) this.events.push({ t: 'warn' });
-    if (this.tuto) return; if (this.crates.length < 3) this.planCrate(); this.planSky();
+    if (this.tuto || this.chars.filter(c=>c.alive).length<2) return; if (this.crates.length < 3) this.planCrate(); this.planSky();
   }
   /** Choisit le prochain colis : visible dès maintenant, il tombe au début de la manche suivante. */
   planCrate() {
@@ -624,10 +673,12 @@ class Sim {
       if (k.ground && !this.touch(k.x, k.y + 2, 15)) k.ground = false;
       if (!k.ground) for (let i = 0; i < 6; i++) { k.y += 1; if (this.touch(k.x, k.y + 1, 15)) { k.ground = true; break; } }
       if (k.y > this.soup) { k.gone = true; this.events.push({ t: 'splash', x: k.x, y: this.soup }); continue; }
-      for (const c of [...this.chars].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))) if (!k.gone && c.alive && !c.dying && Math.hypot(c.x - k.x, c.y - k.y) < R + 19) {
+      for (const c of [...this.chars].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))) if (!k.gone && c.alive && !c.fly && !c.dying && Math.hypot(c.x - k.x, c.y - k.y) < R + 19) {
         k.gone = true;
         if (k.kind === 'soin') c.hp = Math.min(100, c.hp + 35); else if (k.kind !== 'or') c.ammo[k.kind]++;
-        this.events.push({ t: 'pick', id: c.id, kind: k.kind, x: k.x, y: k.y });
+        const armed=!c.rescue;
+        c.rescue=true;
+        this.events.push({ t: 'pick', armed, id: c.id, kind: k.kind, x: k.x, y: k.y });
       }
     }
     this.crates = this.crates.filter(k => !k.gone);
@@ -651,14 +702,14 @@ class Sim {
   // ---------- jeu en ligne ----------
   /** Joue la manche d'avance sur une copie et renvoie l'état final. */
   forecast(plans, spy) {
-    const o = Object.assign(Object.create(Sim.prototype), this, { mask: this.mask.slice(), chars: this.chars.map(c => ({ ...c, ammo: { ...c.ammo } })), crates: this.crates.map(k => ({ ...k })), props: this.props.map(k => ({ ...k })), projs: [], events: [], log: [...this.log], rand: rng(0) });
+    const o = Object.assign(Object.create(Sim.prototype), this, { mask: this.mask.slice(), chars: this.chars.map(c => ({ ...c, fly:c.fly && {...c.fly}, ammo: { ...c.ammo } })), crates: this.crates.map(k => ({ ...k })), props: this.props.map(k => ({ ...k })), projs: [], events: [], log: [...this.log], rand: rng(0) });
     o.rand.load(this.rand.state()); o.play(plans); for (let i = 0; i < 4000 && o.phase !== 'plan' && o.phase !== 'over'; i++) { o.step(); if (spy) spy(o, i); o.events.length = 0; } return o.state();
   }
   /** Le coup fatal de cette manche, s'il y en a un : { i: numéro du pas, x, y, id }. Sert au ralenti. */
   finale(plans) { let last = null; const st = this.forecast(plans, (o, i) => { for (const e of o.events) if (e.t === 'die') last = { i, x: e.x, y: e.y, id: e.id }; }); return st.p === 'over' ? last : null; }
   state() {
     return { r: this.round, p: this.phase, w: this.winner ?? -1, s: this.soup, n: this.nextCrate, q: this.rand.state(), cuts: this.log[this.round], k: this.crates.map(k => ({ ...k })), o: this.props.map(({ k, x, y, ground }) => ({ k, x, y, ground, fuse: 0, by: -1 })), v: this.wind, m: this.meteors,
-      c: this.chars.map(c => ({ x: c.x, y: c.y, hp: c.hp, alive: c.alive, ground: c.ground, dealt: c.dealt, kills: c.kills, round: c.round, ammo: STOCK.map(w => c.ammo[w] === Infinity ? -1 : c.ammo[w]) })) };
+      c: this.chars.map(c => ({ x: c.x, y: c.y, hp: c.hp, rescue:c.rescue, fly:c.fly && {...c.fly}, alive: c.alive, ground: c.ground, dealt: c.dealt, kills: c.kills, round: c.round, ammo: STOCK.map(w => c.ammo[w] === Infinity ? -1 : c.ammo[w]) })) };
   }
   /** Deux navigateurs peuvent différer d'un cheveu : le terrain n'est refait que si l'écart se voit. */
   same(st) { const a = this.log[this.round], b = st.cuts; return this.round === st.r && a.length === b.length && a.every((u, i) => u.length === b[i].length && u.every((v, j) => Math.abs(v - b[i][j]) < .6)); }
@@ -780,7 +831,7 @@ class Sim {
             const d = K * h; s += q.p * (Math.min(d, e.hp + 10) + (d >= e.hp ? 25 : 0));
             if (lvl === 2 && s > best.score - 30) { // ce souffle l'enverrait-il dans la soupe ?
               const z = Math.hypot(q.x - t.x, q.y - t.y) || 1, v = (zone === w ? push : 170) * h * this.slow, l = this.landing(q.x, q.y, { x: (q.x - t.x) / z * v, y: (q.y - t.y) / z * v * .8 - v * .5 });
-              if (l.soup) s += q.p * (e.hp <= d + SCALD ? 45 : 30);
+              if (l.soup) s += q.p * (!e.rescue || e.hp <= d ? 55 : 15);
             }
           }
           if (s > best.score || !best.shot && s > best.score - 10) best = { score: s, first: sp.first || 'jump', m: sp.m || 'saut', jump: sp.jump, w, shot };

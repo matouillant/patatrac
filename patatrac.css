@@ -155,3 +155,8 @@
 #panel.elan #discard{white-space:nowrap;padding-inline:8px}
 #pad[data-b="1"] #hold{background:#fff1b7}
 @media (max-width:380px){#draft #discard{font-size:12px}#nextCard span{display:none}}
+
+#waterNote{margin:0;padding:8px 10px;border-radius:12px;background:#b9faeb;font-size:14px}
+#hud .who .hookBadge{position:absolute;bottom:-5px;left:-4px;width:20px;height:20px;border-radius:50%;border:2px solid #211c42;background:#68ffdc url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23211c42' stroke-width='2.5'%3E%3Ccircle cx='12' cy='4' r='2.5'/%3E%3Cpath d='M12 6v7a4 4 0 0 1-8 0v-3l3 3'/%3E%3C/svg%3E") center/contain no-repeat}
+#elanHelp .card{gap:10px}
+#elanHelp p{margin:0}
