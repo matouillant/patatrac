@@ -87,7 +87,10 @@ for(const [Mode,fast] of [[Elan,false],[Sim,false],[Sim,true]]){
       assert.equal(forecast.breaks,p.bit);
       const bomb=s.path(c,{k:'bombe',u:{x:-1,y:0}},.2);
       assert.equal(bomb.breaks,p.bit);
-      assert.ok(bomb[3][0]<0);
+      assert.equal(bomb[3][0],c.x); // Aucune poussée sur le lanceur immobile.
+      const moving=s.path({...c,vx:-690},{k:'bombe',u:{x:1,y:0}},.2);
+      assert.equal(moving.breaks,p.bit);
+      assert.ok(moving[3][0]<0); // L'élan initial traverse la barre détruite.
       const copy=s.clone();
       copy.unleash(copy.chars[0],{k:'bombe',u:{x:-1,y:0}});
       assert.equal(copy.brokenRails,p.bit);

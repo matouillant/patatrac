@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 3.3</title>
+<title>Patatrac ! · Catapulte 3.4</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
@@ -186,8 +186,8 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <h2>C’est toi le projectile !</h2>
   <ol id="elanSteps">
     <li><b>Lance ton légume</b>Glisse dans la zone violette.</li>
-    <li><b>Lis le jeu, puis riposte</b>Tout se fige : chaque rival montre ce qu’il prépare. Glisse depuis un pouvoir vers ta cible.<span id="intentHelp"><i class="a">Attaque</i><i class="d">Défense</i><i class="f">Fuite</i></span></li>
-    <li><b>Éjecte tes adversaires</b>Plus leur % monte, plus ils volent loin. La soupe élimine. Sans survivant, un duel départage les derniers tombés.</li>
+    <li><b>Choisis un pouvoir</b>Touche les cartes ● pour agir sans viser. Glisse depuis les autres pour viser. Appui long pour lire.<span id="intentHelp"><i class="a">Attaque</i><i class="d">Défense</i><i class="f">Fuite</i></span></li>
+    <li><b>Éjecte tes adversaires</b>Plus leur % monte, plus ils volent loin. La soupe élimine. Les zones fissurées s’écroulent en fin de tour.</li>
   </ol>
   <p id="powerRule"><b>3 énergies au départ, +2 par tour</b><br>Fusée et Bouclier sont gratuits.</p>
   <div id="lootHelp" class="lootGuide"></div>
@@ -241,6 +241,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 </dialog>
 <div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><div class="two"><button class="btn" id="school">Tutoriel</button><button class="btn go" id="rulesOk">Compris</button></div></div></div>
 <div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2><p id="ringNote" hidden></p><p id="waterNote" hidden></p><div id="lootPause" class="lootGuide" hidden></div>
+  <div class="line" id="intentSetting"><span>Intentions adverses</span><div class="seg" id="oIntent"><button data-v="0">Masquées</button><button data-v="1">Visibles</button></div></div>
   <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>
   <div class="line"><span>Façon de viser</span><div class="seg" id="oAim"><button data-v="cible">Toucher</button><button data-v="fronde">Lance-pierre</button></div></div>
   <div class="line"><span>Graphismes</span><div class="seg" id="oQ"><button data-v="auto">Auto</button><button data-v="1">Fluides</button><button data-v="2">Sublimes</button></div></div>
@@ -249,13 +250,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=330">
+<link rel="stylesheet" href="patatrac.css?v=340">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=330"></script>
-<script src="elan.js?v=330"></script>
-<script src="univers.js?v=330"></script>
-<script src="art.js?v=330"></script>
-<script src="ambiance.js?v=330"></script>
-<script src="game.js?v=330"></script>
-<script src="net.js?v=330"></script>
+<script src="sim.js?v=340"></script>
+<script src="elan.js?v=340"></script>
+<script src="univers.js?v=340"></script>
+<script src="art.js?v=340"></script>
+<script src="ambiance.js?v=340"></script>
+<script src="game.js?v=340"></script>
+<script src="net.js?v=340"></script>
 </body></html>

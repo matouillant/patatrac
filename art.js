@@ -30,16 +30,26 @@ function face(c, ex, y, look) {
   const dizzy = ex === 'hurt', air = ex === 'air', win = ex === 'win', blink = ex === 'blink';
   for (const s of [-1, 1]) {
     const x = 62 + s * 13;
-    if (dizzy) { c.strokeStyle = INK; c.lineWidth = 5; c.stroke(D(`M${x - 7} ${y - 7}l14 14m0-14l-14 14`)); continue; }
+    if (dizzy) {
+      c.fillStyle='#ffefb9';c.fill(E(x,y,12,12));
+      c.strokeStyle=INK;c.lineWidth=3.4;
+      c.stroke(D(`M${x-10} ${y+5}c-7-17 19-22 20-6c1 13-16 13-15 2c1-7 10-6 8 0`));
+      continue;
+    }
     if (blink || win) { c.strokeStyle = INK; c.lineWidth = 4.5; c.stroke(D(win ? `M${x - 8} ${y + 3}q8 -12 16 0` : `M${x - 8} ${y}q8 6 16 0`)); continue; }
-    const e = E(x, y, air ? 12.5 : 11, air ? 14.5 : 12.5);
+    const e = E(x, y, air ? 12.5 : 11, air ? 16 : 12.5);
     c.fillStyle = '#fff'; c.fill(e); c.lineWidth = 3.5; c.strokeStyle = INK; c.stroke(e);
     const px = x + (air ? 0 : 3.5), py = y + (air ? 0 : 1);
     c.fillStyle = INK; c.fill(E(px, py, air ? 3.8 : 5.6, air ? 4.2 : 6.6)); c.fillStyle = '#fff'; c.fill(E(px + 1.8, py - 2.4, 1.9, 2.1));
   }
   c.strokeStyle = INK; c.lineWidth = 4.5;
   if (!dizzy && !blink && !win) c.stroke(D(air ? `M42 ${y - 21}q7 -6 14 -2M82 ${y - 21}q-7 -6 -14 -2` : `M40 ${y - 17}l17 5M84 ${y - 17}l-17 5`));
-  if (air || win) { const m = air ? E(63, y + 25, 7, 9) : D(`M48 ${y + 14}q15 6 30 0q-2 20 -15 20q-13 0 -15 -20z`); c.fillStyle = '#7a1630'; c.fill(m); c.save(); c.clip(m); c.fillStyle = '#ff7b8e'; c.fill(E(63, y + 33, 9, 6)); c.restore(); c.lineWidth = 3.5; c.stroke(m); }
+  if(air){
+    const drop=D(`M94 ${y-25}q18 17 6 22q-14 3-6-22Z`);
+    c.fillStyle='#76f2ff';c.fill(drop);c.lineWidth=3;c.stroke(drop);
+    c.fillStyle='white';c.fill(E(97,y-11,1.8,3.2));
+  }
+  if (air || win) { const m = air ? E(63, y + 27, 9, 10) : D(`M48 ${y + 14}q15 6 30 0q-2 20 -15 20q-13 0 -15 -20z`); c.fillStyle = '#7a1630'; c.fill(m); c.save(); c.clip(m); c.fillStyle = '#ff7b8e'; c.fill(E(63, y + 33, 9, 6)); c.restore(); c.lineWidth = 3.5; c.stroke(m); }
   else if (dizzy) c.stroke(D(`M50 ${y + 22}q4 -7 8 0t8 0t8 0`));
   else c.stroke(D(`M54 ${y + 19}q11 7 19 -4`));
 }

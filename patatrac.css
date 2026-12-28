@@ -500,3 +500,13 @@
 @keyframes rush{to{transform:translateX(5px)}}
 .lootGuide img{flex:none}
 @media(max-height:820px) and (orientation:portrait){#elanHelp{padding:8px}#elanHelp .card{padding:14px;gap:9px}#elanHelp h2{font-size:28px}#elanHelp h2 br{display:none}#elanSteps{gap:9px}#elanSteps li{line-height:1.28}}
+
+/* Catapulte 3.4 */
+#intentHelp[hidden],#intentSetting[hidden]{display:none}
+#cartes .carte.direct:not(.locked) em{background:#084c50;color:#c6fff4}
+#play-ui.cat #hud .who.human{outline:3px solid #6afff8;outline-offset:-1px}
+#play-ui.cat #hud .who.human::after{content:"TOI";position:absolute;bottom:-8px;left:50%;transform:translateX(-50%);background:#77fff7;color:#24163f;border:2px solid currentColor;border-radius:8px;font:400 11px/12px "Lilita One",sans-serif;padding:0 6px}
+@media(max-width:540px){
+ #cartes .freeSkills .direct em{padding:0 4px;font-size:11px}
+ #opts #intentSetting{flex-wrap:wrap;justify-content:center;gap:4px 14px}
+}

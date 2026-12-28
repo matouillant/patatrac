@@ -6,7 +6,7 @@ const hex = s => parseInt(s.slice(1), 16), rnd = (a = 1, b) => b === undefined ?
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // ---------- préférences ----------
-const set = { uni: 'hasard', local: 1, bots: 3, lvl: 1, time: 20, q: 'auto', snd: 1, fps: 0, tut: 0, recent: [], name: '', swap: 0, aim: 'cible', full: 0, cut: 0, mus: 1, mode: '', games: -1, essai: 0, vu: 0, cat: 0, skins: [{ v: 'patate', h: '' }, { v: 'aubergine', h: '' }, { v: 'radis', h: '' }, { v: 'brocoli', h: '' }] };
+const set = { intents: 0, uni: 'hasard', local: 1, bots: 3, lvl: 1, time: 20, q: 'auto', snd: 1, fps: 0, tut: 0, recent: [], name: '', swap: 0, aim: 'cible', full: 0, cut: 0, mus: 1, mode: '', games: -1, essai: 0, vu: 0, cat: 0, skins: [{ v: 'patate', h: '' }, { v: 'aubergine', h: '' }, { v: 'radis', h: '' }, { v: 'brocoli', h: '' }] };
 try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-2') || '{}')); } catch (e) { /* stockage indisponible */ }
 if (set.games < 0) set.games = set.tut >= 2 || set.recent.length ? 9 : 0; // qui a déjà joué garde tout son arsenal, sans tutoriel
 if (!set.mode || set.release!==22) set.mode='catapulte';
@@ -203,14 +203,20 @@ function goal() {
   if (d && !['pan','elan'].includes(d.kind)) return null; if (G.view === 'free') return G.look || null; if (G.view === 'all') return all;
   if (s.elan && ['plan', 'ready', 'resolve'].includes(G.mode)) {
     if (fatal()) return { x: G.fin.x, y: Math.min(G.fin.y, s.soup) - 60, z: Math.min(1.7, V.near * 1.3) }; const pts=alive.map(at), p=G.plan;
-    if(G.mode==='plan' && !p?.path && s.chars[G.cur]?.ring<0)for(const r of s.rings)pts.push([r.x,r.y]);
-    if (G.mode==='plan' && p?.path) {
+    if(G.mode==='plan' && (calm || s.phase!=='freeze') && !p?.path && s.chars[G.cur]?.ring<0)for(const r of s.rings)pts.push([r.x,r.y]);
+    if (G.mode==='plan' && p?.path && !CARTES[p.k]?.inertia) {
       const stop=Math.min(p.path.length-1,p.stop??99);
       for(let i=0;i<=stop;i+=3) pts.push(p.path[i]);
       pts.push(p.path[stop]);
-      if(p.vise?.zone) pts.push(at(p.vise.zone));
     }
-    if(s.phase==='freeze' && !p?.path) for(const v of G.vel||[]) pts.push(...v.pts);
+    if(G.mode==='plan' && p?.vise?.zone)pts.push(at(p.vise.zone));
+    if(s.phase==='freeze' && (!p?.path || CARTES[p.k]?.inertia)) for(const v of G.vel||[]) pts.push(...v.pts);
+    if(!calm && G.mode==='plan' && s.phase==='freeze'){
+      // Garder les joueurs et le point d'impact ensemble, sans suivre chaque pixel du geste.
+      if(s.fracture)pts.push([s.fracture.x0,s.fracture.y0],[s.fracture.x1,s.fracture.y0]);
+      const f=frameOn(pts,108,V.fit*1.52);
+      if(f && f.z>V.fit*1.04)return f;
+    }
     // En visée, garder visibles les ouvertures des deux côtés.
     if(G.mode==='plan')pts.push([0,Math.min(s.railParts[0].top,s.soup)],[s.W,s.soup-45]);
     pts.push([s.W/2,s.soup-45]);
@@ -378,12 +384,24 @@ function handle(e) {
     case 'pop': Snd.pop(); word('POP !', e.x, e.y - 30, '#ffe25a', 30); for (let i = 0; i < N(22); i++) { const q = rnd(6.283), z = rnd(60, 320); fx('puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .2, e: .6, l: .5, c: pick([0xffffff, 0xffe9a0]), d: 33 }); } break;
     case 'ring': ringBurst(e); break;
     case 'boing': { Snd.spring(); word('BOING !', e.x, e.y - 60, '#9fe0ff', 28); a.sv = -9; const o = props.get(G.sim.props[e.i]); if (o) o.sq = 1; Voix.dit('youpi', a.c.veg.id, .12); break; }
+    case 'counter':
+      Snd.feat(1);word(e.gain?'Contre ! +1 ϟ':'Contre !',e.x,e.y-86,'#75ffdb',26);hud();break;
+    case 'combo':
+      word(e.name+' !',e.x,e.y-86,'#ffec82',23);Snd.spring();break;
+    case 'collapse':
+      if(e.owner>=0)word('Fracture !',e.x,e.y-70,'#ffd75a',25);
+      Snd.boom(54);
+      if(!calm){
+        S.cameras.main.shake(130,.004);
+        for(let i=0;i<e.top.length;i+=L.rich?7:13)fx('clod',e.x0+i,e.top[i]+10,{vx:rnd(-120,120),vy:rnd(-180,50),g:950,vr:rnd(-9,9),s:rnd(.5,1.3),l:.8,c:hex(G.B.dirt),d:19});
+      }
+      break;
     case 'parade': word('Paré !',e.x,e.y-70,'#9bffcc',23); Snd.spring(); break;
     case 'warp': for(const [x,y] of [[e.x,e.y],[e.x1,e.y1]]) fx('ring',x,y,{s:.1,e:1.4,l:.42,c:0xe389ff,d:42}); break;
     case 'freeze': Snd.freeze(); $('msg').textContent=''; G.flash = 1; for (const o of G.sim.chars) if (o.alive && !o.ground) fx('ring', o.x, o.y, { s: .2, e: 1.1, l: .4, c: 0xffffff, d: 45 }); break;
     case 'power': { const k = TEINTE[e.k], b = V.big; word(CARTES[e.k].name + ' !', e.x, e.y - 58, e.or ? '#ffe25a' : '#ffffff', e.or ? 34 : 25); a.sv = -8; Voix.dit(e.k === 'enclume' || e.k === 'geant' ? 'ha' : 'youpi', a.c.veg.id, .18); if (e.or) { Snd.feat(1); fx('ring', e.x, e.y, { s: .2, e: 1.6, l: .4, c: 0xffe25a, d: 45 }); }
       if (e.k === 'ressort') Snd.spring(); else if (e.k === 'geant') Snd.tone(140, 420, .35, 'square', .1); else if (e.k === 'aimant') Snd.tone(520, 180, .5, 'sawtooth', .07); else if (e.k === 'ballon') Snd.tone(300, 760, .3, 'sine', .2); else if (e.k === 'fusee') Snd.whoosh(); else if (e.k !== 'bombe') Snd.shoot(); if (e.k === 'fusee' && e.or) Snd.noise(.5, 900, .3, 400);
-      for (let i = 0; i < N(16); i++) { const q = Math.atan2(-e.u.y, -e.u.x) + rnd(-.7, .7), z = rnd(80, 380); fx('puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .25, e: .7, l: .5, c: pick([k, 0xffffff]), d: 20 }); } break; }
+      for (let i = 0; i < N(16); i++) { const q = CARTES[e.k].direct||CARTES[e.k].inertia ? rnd(6.283) : Math.atan2(-e.u.y, -e.u.x) + rnd(-.7, .7), z = rnd(80, 380); fx('puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .25, e: .7, l: .5, c: pick([k, 0xffffff]), d: 20 }); } break; }
     case 'swap': { Snd.pop(); Snd.tone(700, 260, .16, 'sine', .2); word('Hop, à ma place !', e.x1, e.y1 - 84, '#9fe0ff', 26); for (const [x, y] of [[e.x, e.y], [e.x1, e.y1]]) { fx('ring', x, y, { s: 1.2, e: .1, l: .35, c: 0x9fe0ff, d: 45 }); for (let i = 0; i < N(12); i++) { const q = rnd(6.283), z = rnd(60, 260); fx('puff', x, y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .2, e: .6, l: .4, c: pick([0x9fe0ff, 0xffffff]), d: 35 }); } } for (const id of [e.by, e.to]) { const o = G.sim.chars[id]; o.px = o.x; o.py = o.y; } break; }
     case 'smash': { const f = clamp(e.v / 1200, .15, 1.2); G.stop = calm ? 0 : .03 + f * .07; Snd.boom(18 + f * 50); if (!calm) S.cameras.main.shake(90 + f * 160, .003 + f * .008); if (phone && f > .4) try { navigator.vibrate && navigator.vibrate(12 + f * 30); } catch (_) { /* sans vibreur */ }
       fx('ring', e.x, e.y, { s: .15, e: .7 + f * 1.3, l: .3, c: 0xffffff, d: 36 }); fx('glow', e.x, e.y, { s: 1.5 + f * 3, e: .4, l: .22, c: 0xfff0a0, add: true, d: 36 }); for (let i = 0, n = N(8 + f * 22); i < n; i++) { const q = rnd(6.283), z = rnd(120, 300 + f * 420); fx(i % 3 ? 'drop' : 'puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, g: i % 3 ? 700 : 0, dr: 2, s: rnd(.3, .8), e: .1, l: rnd(.35, .7), c: pick([hex(G.sim.chars[e.by].veg.col), hex(G.sim.chars[e.to].veg.col), 0xffffff]), d: 35 }); }
@@ -418,12 +436,19 @@ function handle(e) {
         if(a.cook>0) word(cookingLabels[a.cook]+' !',e.x,e.y-110,heat[a.cook],26);
       }
       a.hurt = .48; Snd.ouch(); if (V.t - (G.cry || 0) > .16) { G.cry = V.t; Voix.dit(e.n > 25 ? 'aie' : 'oh', a.c.veg.id, .22); } word(G.sim.elan?'+'+e.n+'%':'-'+e.n, e.x, e.y - 48, '#ff6b5e', 20 + Math.min(18, e.n * .4)); if (e.n > 25 && rnd() < .4) word(pick(ouch), e.x, e.y + 44, '#ffffff', 19); hud(); break;
-    case 'die': { if(G.who[e.id]==='j')G.fellAt=V.t; if (e.how !== 'soup' && !G.fin) G.slow = .45; hud(); const d = G.sim.chars[e.id], v = d.veg; a.gx = clamp(e.x, 60, G.sim.W - 60); Voix.dit('chute', v.id, .26);
+    case 'die': {
+      if(G.sim.elan && !calm && G.fin?.id===e.id){
+        G.flash=.65;
+        for(const col of [0xffffff,hex(a.c.veg.col)])fx('ring',e.x,e.y-16,{s:.1,e:col===0xffffff?2.1:1.55,l:.48,c:col,d:44});
+      }
+      if(G.who[e.id]==='j')G.fellAt=V.t; if (e.how !== 'soup' && !G.fin) G.slow = .45; hud(); const d = G.sim.chars[e.id], v = d.veg; a.gx = clamp(e.x, 60, G.sim.W - 60); Voix.dit('chute', v.id, .26);
       G.dead.push(V.t); if (G.dead.length > 1 && V.t - G.dead[G.dead.length - 2] < 2.2) feat(G.dead.length > 2 ? 'TRIPLE K.O. !' : 'DOUBLE K.O. !', e.x, e.y - 40, 3, e.by); else if (e.how === 'soup' && e.by >= 0 && e.by !== e.id) feat('BON BAIN !', e.x, e.y - 40, 1, e.by);
       if (e.by >= 0 && e.by !== e.id && G.who[e.by] === 'bot') setTimeout(() => talk(e.by, pick(boast)), 500); say(e.how === 'soup' ? `${called(d)} finit dans la soupe !` : `${called(d)} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
     case 'beat': if (!G.sim.elan && (G.game && !G.sim.fast || e.n === 2)) say(e.n === 1 ? '1er temps' : '2e temps', 700); break;
     case 'warn': say('Attention, la soupe va monter !', 1400); break;
     case 'steal':
+      hud();
+      if(!e.gain){word('Aucune énergie',a.c.x,a.c.y-64,'#fff6b8',20);break;}
       word('−'+e.gain+' ϟ',e.x,e.y-64,'#ffd957',23);
       word('+'+e.gain+' ϟ',a.c.x,a.c.y-64,'#70ffff',23);break;
     case 'pick': Snd.pick();
@@ -440,7 +465,6 @@ function handle(e) {
       fx('glow',e.x,e.y,{s:2.4,e:.3,l:.5,c:0xffe25a,add:true,d:36});
       if(G.who[e.id]==='j'){Snd.feat(1);word(dore(e.k)+' !',e.x,e.y-104,'#ffe25a',28,1.4);}else word('Carte dorée',e.x,e.y-96,'#ffe25a',19);
       break;
-    case 'golden': say('Tour doré !',1900,'Une carte de chacun devient dorée'); break;
     case 'duel': suddenDeath(e.ids); break;
     case 'rise': say('La soupe monte !', 1200); break;
   }
@@ -448,10 +472,10 @@ function handle(e) {
 
 /** Personne n'a survécu : nouvelle île, et les derniers tombés rejouent. */
 function suddenDeath(ids){
-  G.holes=[];G.dead=[];buildTerrain();applyPost();V.soup=G.sim.soup;G.snapView=true;G.fellAt=undefined;
+  G.holes=[];G.dead=[];buildTerrain();applyPost();V.soup=G.sim.soup;G.snapView=true;if(ids.some(i=>G.who[i]==='j'))G.fellAt=undefined;
   for(const i of ids){const a=actors[i];a.cook=Elan.cooking(a.c.damage);a.fx=a.gy=undefined;fx('ring',a.c.x,a.c.y,{s:.2,e:1.5,l:.5,c:0xffe25a,d:45});}
   Snd.fatal();hud();
-  G.duelSay=ids.some(i=>G.who[i]==='j')?'Tu es encore en jeu ! Tous à 100 %':'Les derniers tombés se départagent';
+  G.duelSay=ids.some(i=>G.who[i]==='j')?'Tu es encore en jeu ! 150 % · 2 tours maxi':'Les derniers tombés se départagent';
   say('Mort subite !',2600,G.duelSay);
 }
 // ---------- solo : la fin sans toi, en très accéléré ----------
@@ -639,9 +663,42 @@ function safetyBadge(g,x,y,z){
   g.lineStyle(2*z,0x211c42,1).strokeCircle(x,y-5*z,2*z);
 }
 
+function drawFault(g,f){
+  if(!f)return;
+  const pulse=calm ? .7 : .65+.25*Math.cos(5*V.t), z=1/V.z;
+  for(let i=0;i<f.top.length;i+=6){
+    const x=f.x0+i, y=f.top[i];
+    if(!G.sim.solid(x,y+5))continue;
+    g.fillStyle(0xff4821,pulse*.46).fillRect(x,y,6,f.bot[i]-y);
+    g.fillStyle(0xffda49,pulse).fillRect(x,y-2*z,6,4*z);
+    if(i%36===12){
+      const h=f.bot[i]-y;
+      for(const [w,col] of [[5,0x62142c],[2,0xffcb65]]){
+        g.lineStyle(w*z,col,1).beginPath().moveTo(x,y).lineTo(x+8,y+h*.34)
+          .lineTo(x-3,y+h*.49).lineTo(x+6,y+h*.88).strokePath();
+      }
+    }
+  }
+}
+function streak(a,x,y){
+  const c=a.c, speed=Math.hypot(c.vx,c.vy);
+  if(calm || G.mode!=='resolve' || c.ground || speed<470 || c.fly){a.tail=null;return;}
+  const t=a.tail??=[], last=t[t.length-1];
+  if(last && Math.hypot(last.x-x,last.y-y)>90)t.length=0;
+  if(!last || !t.length || Math.hypot(last.x-x,last.y-y)>2)t.push({x,y});
+  if(t.length>(L.rich?9:5))t.shift();
+  const col=c.damage>=80?0xff532d:hex(c.veg.col);
+  for(let i=1;i<t.length;i++){
+    const u=i/t.length, p=t[i-1], q=t[i];
+    if(Math.hypot(x-p.x,y-p.y)<24)continue;
+    gBar.lineStyle((7+17*u)*V.big,col,.73*u).lineBetween(p.x,p.y,q.x,q.y);
+    gBar.lineStyle((2+6*u)*V.big,0xfff8b4,.95*u).lineBetween(p.x,p.y,q.x,q.y);
+  }
+}
 function drawActors(dt) {
   gBar.clear(); gTalk.clear(); drawRails(gBar);
   if(G.sim.elan){
+    drawFault(gBar,G.sim.fracture);
     drawRings(gBar);
     const hole=G.sim.vortex;
     if(hole){
@@ -676,9 +733,14 @@ function drawActors(dt) {
     a.rot += ((air ? clamp(c.vx * .0011, -.6, .6) : 0) - a.rot) * Math.min(1, dt * 12);
     a.im.setTint([0xffffff,0xffedc4,0xffb892,0xff7769][cook]);
     if(!calm && cook>=2 && (a.steam=(a.steam||0)-dt)<=0){a.steam=cook===3?.16:.36;fx('puff',x+18*b,y-35*b,{vx:rnd(-12,12),vy:-65,s:.18*b,e:.5*b,l:.7,c:0xfff9df,a:.7,d:25});}
+    if(G.sim.elan)streak(a,x,y-6*b);
     if(G.sim.elan && G.who[c.id]==='j') {
-      gBar.lineStyle(3/V.z,0xffffff,.88).strokeCircle(x,y-9*b,39*b);
-      gBar.lineStyle(1.45/V.z,0x371739,.9).strokeCircle(x,y-9*b,42*b);
+      gBar.lineStyle(6/V.z,0x291537,.86).strokeCircle(x,y-9*b,40*b);
+      gBar.lineStyle(3.2/V.z,0x66fffc,1).strokeCircle(x,y-9*b,40*b);
+      for(let j=0;j<3;j++){
+        const angle=(calm?0:V.t*1.55)+j*2.094;
+        gBar.lineStyle(3.2/V.z,0xffffff,1).beginPath().arc(x,y-9*b,40*b,angle,angle+.69).strokePath();
+      }
     }
     a.im.setPosition(x, foot - 31 * b * a.big - hop + a.sq * 14 * b).setScale(z * (1 + a.sq * .8 - br), z * (1 - a.sq + br)).setRotation(a.rot + (!calm && (cook===3 || c.veg.id==='brocoli' && y>G.sim.soup-150) ? Math.sin(V.t*38)*.06:0) + (c.dying ? Math.sin(V.t * 50) * .12 : 0) + (c.drill > 0 ? Math.atan2(c.uy, c.ux) - Math.PI / 2 : c.boing > 0 ? V.t * 13 : 0)).setFlipX(a.dir < 0); if (G.sim.elan) kit(a, c, x, y, b);
     if (G.mode === 'resolve' && (c.anvil || c.drill > 0 || c.boing > 0 || c.fly || G.sim.elan && air && Math.hypot(c.vx, c.vy) > 520)) { const k = c.drill > 0 ? 0xffb0d0 : c.anvil ? 0xffd05a : c.boing > 0 ? 0xffffff : hex(c.veg.col); if (rnd() < (L.rich ? .9 : .45)) fx('puff', x + rnd(-8, 8), y + rnd(-8, 8), { s: .42 * b, e: .1, l: .38, a: .7, c: k, d: 19 }); if (L.rich) fx('glow', x, y, { s: 1.5 * b, e: .3, l: .22, a: .5, c: k, add: true, d: 19 }); }
@@ -687,7 +749,7 @@ function drawActors(dt) {
     if (c.hook && c.hook.x !== undefined) { rope(gBar, x, y - 8, c.hook, Math.min(1, c.hook.t / .12)); if (Math.abs(c.hook.x - x) > 8) a.dir = c.hook.x < x ? -1 : 1; }
     if (a.nm) a.nm.setPosition(x, foot - 86 * b).setScale(.5 * b); a.sh.visible = !air; if (!air) a.sh.setPosition(x, y + R - 1).setScale(.8 * b / K);
     if (G.mode !== 'menu' && G.mode !== 'over') { const w = 46 * b, yy = foot - 84 * b * (.3 + .7 * a.big); gBar.fillStyle(hex(INK), 1).fillRoundedRect(x - w / 2 - 3 * b, yy - 3 * b, w + 6 * b, 13 * b, 5 * b); const gauge=c.hand?Math.min(100,c.damage):c.hp; if (gauge > 0) gBar.fillStyle(c.hand ? hex(heat[cook]) : hex(c.veg.col), 1).fillRoundedRect(x - w / 2, yy, Math.max(7 * b, w * gauge / 100), 7 * b, 3 * b); if (c.hand) for (let i = 0, n = c.hand.filter(q => q.or).length; i < n; i++) { const X = x + (i - (n - 1) / 2) * 13 * b, Y = yy - 10 * b; gBar.fillStyle(hex(INK), 1).fillRoundedRect(X - 5.5 * b, Y - 7 * b, 11 * b, 14 * b, 3 * b); gBar.fillStyle(0xffd23c, 1).fillRoundedRect(X - 3.5 * b, Y - 5 * b, 7 * b, 10 * b, 2 * b); } }
-    if (G.mode === 'plan' && G.cur === c.id && !G.plan.jump) { const q = foot - (a.nm ? 120 : c.hand ? 116 : 102) * b + Math.sin(V.t * 6) * 4; gBar.fillStyle(hex(INK), 1).fillTriangle(x - 15, q - 17, x + 15, q - 17, x, q + 6); gBar.fillStyle(0xffffff, 1).fillTriangle(x - 9, q - 13, x + 9, q - 13, x, q + 1); }
+    if (G.mode === 'plan' && G.cur === c.id && !G.plan.jump) { const q = foot - (a.nm ? 120 : c.hand ? 116 : 102) * b + Math.sin(V.t * 6) * 4; gBar.fillStyle(hex(INK), 1).fillTriangle(x - 15, q - 17, x + 15, q - 17, x, q + 6); gBar.fillStyle(c.hand?0x66fffc:0xffffff, 1).fillTriangle(x - 9, q - 13, x + 9, q - 13, x, q + 1); }
   }
 }
 function iceBar(g,o,alpha) {
@@ -808,7 +870,7 @@ function drawAim() {
 }
 /** Pendant l'arrêt sur image : où chacun est en train de partir. */
 function drawVel() {
-  if (G.sim.phase !== 'freeze' || !G.vel || G.paused) return; for (const v of G.vel) { const c = G.sim.chars[v.id], col = hex(c.veg.col), n = v.pts.length; if (G.mode === 'plan' && v.id === G.cur && (G.plan.path)) continue;
+  if (G.sim.phase !== 'freeze' || !G.vel || G.paused) return; for (const v of G.vel) { const c = G.sim.chars[v.id], col = hex(c.veg.col), n = v.pts.length; if (G.mode === 'plan' && v.id === G.cur && G.plan.path && !CARTES[G.plan.k]?.inertia) continue;
     const z = Math.min(1.5, V.big), u = V.t * 9 % 1; for (let i = 0; i < n - 1; i++) { const [x0, y0] = v.pts[i], [x1, y1] = v.pts[i + 1], x = x0 + (x1 - x0) * u, y = y0 + (y1 - y0) * u, r = (2.4 + 2.6 * i / n) * z; gAim.fillStyle(hex(INK), .85).fillCircle(x, y, r + 2.4); gAim.fillStyle(col, 1).fillCircle(x, y, r); }
     if (n > 2) { const [x, y] = v.pts[n - 1], [x0, y0] = v.pts[n - 3], q = Math.atan2(y - y0, x - x0); for (const [e, k] of [[5, hex(INK)], [0, col]]) { const l = (15 + e) * z, w = (11 + e) * z, X = Math.cos(q), Y = Math.sin(q); gAim.fillStyle(k, 1).fillTriangle(x + X * l, y + Y * l, x - Y * w - X * e * .6, y + X * w - Y * e * .6, x + Y * w - X * e * .6, y - X * w - Y * e * .6); } } }
 }
@@ -816,6 +878,18 @@ function drawVel() {
 function drawElan(p, c, col, a) {
   const z = 1 / V.z, b = V.big; if (p.wait > 0) { const u = p.wait / p.wait0; gAim.lineStyle(9 * z, hex(INK), 1).strokeCircle(c.x, c.y, 34 * b); gAim.lineStyle(5 * z, 0xffffff, 1).beginPath(); gAim.arc(c.x, c.y, 34 * b, -Math.PI / 2, -Math.PI / 2 + u * 6.283); gAim.strokePath(); }
   if (!p.path) { const t = V.t * 1.2 % 1; gAim.lineStyle(4 * z, 0xffffff, .8 * (1 - t)).strokeCircle(c.x, c.y, (26 + t * 26) * b); return; }
+  if(p.beat===2 && (CARTES[p.k].direct || CARTES[p.k].inertia)){
+    drawCard(p,c,col);
+    if(p.k==='bouclier'){
+      gAim.fillStyle(0x54f7ff,.2).fillCircle(c.x,c.y-8*b,46*b);
+      gAim.lineStyle(4*z,0x83fffb,1).strokeCircle(c.x,c.y-8*b,46*b);
+    }
+    if(fallsBeforeChoice(p)){
+      const [x,y]=p.path[p.path.length-1];
+      gAim.lineStyle(4*z,c.rescue?0x68ffdc:0xff3559,1).strokeCircle(x,y,20*z);
+    }
+    return;
+  }
   const pts = p.path, stop = Math.min(p.stop || 99, pts.length - 1), dx = p.dx, dy = p.dy; a.dir = dx < 0 ? -1 : 1;
   let lx = 1e9, ly = 0; for (let i = 1; i < pts.length; i++) { if (p.beat === 2) { if (Math.hypot(pts[i][0] - lx, pts[i][1] - ly) < 17) continue; [lx, ly] = pts[i]; } const late = i > stop, k = late ? .35 * (1 - (i - stop) / (pts.length - stop)) : 1, r = (late ? 2.6 : 5 - 2 * i / (stop || 1)) * Math.min(1.6, b); if (k < .04) continue; gAim.fillStyle(hex(INK), k).fillCircle(pts[i][0], pts[i][1], r + 2.6); gAim.fillStyle(late ? 0xffffff : col, k).fillCircle(pts[i][0], pts[i][1], r); }
   if(fallsBeforeChoice(p)){
@@ -839,6 +913,7 @@ function drawCard(p, c, col) {
   if (p.k === 'geant') { const [x, y] = v.pts[v.pts.length - 1], g = Elan.TAILLE[+p.or]; ghost.setVisible(true).setFrame('p' + c.id + 'air').setPosition(x, y + R - 31 * b * g).setScale(.56 * g * b / K).setAlpha(.6).setFlipX(p.dx < 0).setTint(0xffffff); }
   for (const f of v.foes) {
     const r = 33 * b, a = G.sim.chars[f.id]; gAim.lineStyle(9 * z, hex(INK), 1).strokeCircle(f.x, f.y - 4, r); gAim.lineStyle(5 * z, 0xff4b45, 1).strokeCircle(f.x, f.y - 4, r);
+    if(!f.f && !f.swap)continue;
     if (f.swap) { for (const s of [1, -1]) { const x0 = s > 0 ? c.x : f.x, y0 = (s > 0 ? c.y : f.y) - 4, x1 = s > 0 ? f.x : c.x, y1 = (s > 0 ? f.y : c.y) - 4, d = Math.hypot(x1 - x0, y1 - y0) || 1, X = (x1 - x0) / d, Y = (y1 - y0) / d, w = 26 * b, pt = t => [x0 + X * d * t - Y * w * Math.sin(t * Math.PI), y0 + Y * d * t + X * w * Math.sin(t * Math.PI)], n = Math.max(3, Math.round(d / 26)); for (let i = 0; i < n; i++) { const t = ((i + V.t * 3 % 1) / n) * (1 - 60 * b / d) + 30 * b / d, [x, y] = pt(clamp(t, 0, 1)); gAim.fillStyle(hex(INK), 1).fillCircle(x, y, 7); gAim.fillStyle(s > 0 ? col : hex(a.veg.col), 1).fillCircle(x, y, 4.6); } } continue; }
     const len = (22 + 58 * f.f) * b, x0 = f.x + f.dx * (r + 6 * b), y0 = f.y - 4 + f.dy * (r + 6 * b), x1 = x0 + f.dx * len, y1 = y0 + f.dy * len, w = 13 * b;
     for (const [e, q] of [[4 * b, hex(INK)], [0, 0xff4b45]]) { gAim.lineStyle(8 * b + e * 2, q, 1).lineBetween(x0, y0, x1, y1); gAim.fillStyle(q, 1).fillTriangle(x1 + f.dx * (15 * b + e * 1.4), y1 + f.dy * (15 * b + e * 1.4), x1 - f.dy * (w + e), y1 + f.dx * (w + e), x1 + f.dy * (w + e), y1 - f.dx * (w + e)); }
@@ -901,7 +976,7 @@ function frame(time, delta) {
   }
   if(G.mode==='resolve' && !G.paused && fast){hurry();G.acc=0;G.al=1;}
   else if (G.mode === 'resolve' && !G.paused) {
-    const up = sim.chars.filter(c => c.alive && !c.ground), bath = up.length && !sim.projs.length && up.every(c => c.burns); if (G.slow > 0) G.slow -= dt; if (G.stop > 0) G.stop -= dt; else G.acc += dt * (cut ? .32 : G.slow > 0 ? .4 : bath ? 1.8 : 1) * G.speed;
+    const up = sim.chars.filter(c => c.alive && !c.ground), bath = up.length && !sim.projs.length && up.every(c => c.burns); if (G.slow > 0) G.slow -= dt; if (G.stop > 0) G.stop -= dt; else G.acc += dt * (cut ? (sim.elan && Math.abs(G.n-G.fin.i)<11 ? .21 : .32) : G.slow > 0 ? .4 : bath ? 1.8 : 1) * G.speed;
     for (let n = 0; G.acc >= DT && n < 9 && G.mode === 'resolve'; n++) {
       G.acc -= DT; for (const o of sim.chars) { o.px = o.x; o.py = o.y; } for (const o of sim.projs) { o.px = o.x; o.py = o.y; } for (const o of sim.crates) o.py = o.y; for (const o of sim.props) o.py = o.y;
       sim.step(); G.n++; const ev = sim.events; sim.events = []; ev.forEach(handle);
@@ -943,6 +1018,7 @@ function hud() {
   }
   el.querySelectorAll('.who').forEach((w, i) => { const c = cs[i]; if(c.hand) {
       const state=Elan.cooking(c.damage);
+      w.classList.toggle('human',G.who[i]==='j');
       w.style.setProperty('--heat',heat[state]);
       w.classList.toggle('critical',state===3 && c.alive);
       const factor='×'+Elan.knockback(c.damage).toFixed(1).replace('.',',');
@@ -965,7 +1041,7 @@ function lesson() {
   Snd.on(); if (G.busy) return; const r = region(), tall = innerHeight > innerWidth; set.tut = 0; begin(['j', 'bot'], { seed: 7, uni: 'potager', pal: 0, W: tall ? 760 : 1000, H: tall ? 900 : 620, avoid: [], tuto: true, arms: ECOLE });
 }
 /** Mode Catapulte : seul contre des bots pour l'instant. */
-function launchElan() { if (set.vu !== 330) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
+function launchElan() { if (set.vu !== 340) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
 function start() { if (set.mode === 'catapulte') { Snd.on(); return launchElan(); } if (!set.games && set.local === 1) return lesson(); Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
 /** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
 function begin(who, spec, names, skins) {
@@ -983,37 +1059,45 @@ const botsAt=sim=>sim.chars.filter(c=>c.alive && !c.fly && G.who[c.id]==='bot').
 /** Pendant l'élan, les bots réfléchissent déjà au second temps : l'arrêt sur image est calculable d'avance. */
 function foresee(){
   G.fore=null;if(!G.sim.elan || G.sim.phase!=='plan' || rush())return;
-  const o=G.sim.clone();o.play(G.plans);
-  for(let k=0;k<200 && o.phase==='act';k++)o.step();
+  const o=G.sim.clone();let last=null;o.play(G.plans);
+  for(let k=0;k<200 && o.phase==='act';k++){
+    o.step();
+    if(!calm)for(const e of o.events)if(e.t==='die')last={i:k,x:e.x,y:e.y,id:e.id};
+    o.events.length=0;
+  }
+  if(o.phase==='over')G.fin=last;
   if(o.phase!=='freeze')return;
   o.events=[];G.fore=o;G.ahead=o.chars.map(()=>null);G.decided=[];G.gen=null;G.think=botsAt(o);
 }
 /** Arrêt sur image : chacun choisit la direction de son pouvoir en voyant où sont les autres. */
 function frozen() {
-  G.snapView=true; C.rh=V.r.h;
+  G.snapView=calm; C.rh=V.r.h;
   const me=G.sim.chars[0]; if(me.fly && me.alive) word('Sauvé !',me.x,me.y-78,'#70ffe1',23);
   const cs = G.sim.chars; G.intents = [];
   if(G.fore)G.plans=G.ahead;
   else { G.plans=cs.map(()=>null);G.decided=[];G.gen=null;G.think=botsAt(G.sim); }
-  G.queue = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'j').map(c => c.id); G.vel = cs.filter(c => c.alive && !c.ground).map(c => ({ id: c.id, pts: G.sim.path({ ...c }, { v: { x: c.vx, y: c.vy } }, .5) })); G.velOf = {}; for (const c of cs) if (c.alive && !c.ground) G.velOf[c.id] = G.sim.path({ ...c }, { v: { x: c.vx, y: c.vy } }, 1.6); autoView(); next();
+  G.queue = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'j').map(c => c.id); G.vel = cs.filter(c => c.alive && !c.ground).map(c => ({ id: c.id, pts: G.sim.path(c, {}, .5) })); G.velOf = {}; for (const c of cs) if (c.alive && !c.ground) G.velOf[c.id] = G.sim.path(c, {}, 1.6); autoView(); next();
 }
 /** Traduit les plans des bots en intentions, dès qu'ils sont prêts. */
 function readIntents(){
+  if(!+set.intents)return;
   const sim=G.sim;let fresh=false;
   for(const c of sim.chars)if(G.who[c.id]==='bot' && c.alive && G.decided[c.id] && !G.intents[c.id]){
     G.intents[c.id]=sim.intent(c,G.plans[c.id],G.velOf);fresh=true;
   }
-  if(fresh && G.mode==='plan' && $('hint').textContent.startsWith(playTip.slice(0,12)) || fresh && G.threat)$('hint').textContent=threatTip();
+  if(fresh && G.mode==='plan' && !G.plan?.k && ($('hint').textContent===playTip || G.threat))$('hint').textContent=threatTip();
 }
 function threatTip(){
-  const by=G.sim.chars.filter(c=>c.alive && G.intents[c.id]?.kind==='attaque' && G.intents[c.id].to[0]===G.cur);
+  if(!+set.intents)return playTip;
+  const by=G.sim.chars.filter(c=>c.alive && G.intents[c.id]?.kind==='attaque' && G.intents[c.id].to?.includes(G.cur));
   G.threat=by.length>0;
+  if(by.length===1 && G.intents[by[0].id].to.length>1)return CARTES[G.intents[by[0].id].k].name+' · Tu es dans la zone !';
   return by.length>1?by.length+' rivaux te visent !':by.length?`${by[0].veg.le} te vise : ${CARTES[G.intents[by[0].id].k].name} !`:playTip;
 }
 const INTENTS={attaque:0xff3f4a,defense:0x16b98a,fuite:0x2f93f5,attend:0x8b7da6};
 /** Au-dessus de chaque rival : sa carte, cerclée de rouge (attaque), de vert (défense) ou de bleu (fuite). Un trait rouge va jusqu'à sa cible. */
 function drawIntents(){
-  const sim=G.sim,on=sim.elan && sim.phase==='freeze' && ['plan','ready'].includes(G.mode) && !G.paused,z=1/V.z,b=V.big,busy=G.mode==='plan' && !!G.plan?.path,placed=[];
+  const sim=G.sim,on=!!+set.intents && sim.elan && sim.phase==='freeze' && ['plan','ready'].includes(G.mode) && !G.paused,z=1/V.z,b=V.big,busy=G.mode==='plan' && !!G.plan?.path,placed=[];
   for(const a of actors){
     const c=a.c,n=on && c.alive && G.who[c.id]==='bot' && (G.intents[c.id]||(G.mode==='plan'?{}:null));
     a.it.visible=!!(n && n.kind);if(!n)continue;
@@ -1021,8 +1105,8 @@ function drawIntents(){
     for(const q of placed)if(Math.hypot(q[0]-x,q[1]-y)<2*r)x=q[0]+(x<q[0]?-1:1)*2.1*r;
     x=clamp(x,V.x+r+4*z,V.x+V.w-r-4*z);y=Math.max(y,V.y+(V.r.y+6)*z+r);placed.push([x,y]);
     if(!n.kind){for(let i=0;i<3;i++)gAim.fillStyle(0xffffff,.4+.5*Math.sin(V.t*8-i)).fillCircle(x+(i-1)*8*z,y+6*z,2.6*z);continue;}
-    const me=n.to?.[0]===G.cur && G.mode==='plan',k=INTENTS[n.kind],pulse=me?1+.12*Math.sin(V.t*11):1;
-    const to=n.kind==='attaque' && n.to.length?sim.chars[n.to[0]]:null;
+    const me=n.to?.includes(G.cur) && G.mode==='plan',k=INTENTS[n.kind],pulse=me?1+.12*Math.sin(V.t*11):1;
+    const to=n.kind==='attaque' && n.to.length?sim.chars[me?G.cur:n.to[0]]:null;
     if(to){ // des tirets avancent vers la cible
       const dx=to.x-c.x,dy=to.y-c.y,d=Math.hypot(dx,dy)||1,ux=dx/d,uy=dy/d,s0=34*b,s1=d-34*b,al=(me?1:.72)*(busy&&!me?.45:1),step=17*z,w=(me?5:3.4)*z;
       if(s1>s0){
@@ -1031,7 +1115,7 @@ function drawIntents(){
       }
     }
     gTalk.fillStyle(hex(INK),1).fillCircle(x,y,(r+3*z)*pulse).fillTriangle(x-6*z,y+r,x+6*z,y+r,x,y+r+9*z);
-    if(n.kind==='fuite')for(const [e,col] of [[3*z,hex(INK)],[0,k]]){ // une pointe sur le bord montre où il part
+    if(n.kind==='fuite' && !CARTES[n.k]?.direct && !CARTES[n.k]?.inertia)for(const [e,col] of [[3*z,hex(INK)],[0,k]]){ // une pointe sur le bord montre où il part
       const X=n.u.x,Y=n.u.y,l=r+11*z+e,q=8*z+e,m=r-2*z;
       gTalk.fillStyle(col,1).fillTriangle(x+X*l,y+Y*l,x+X*m-Y*q,y+Y*m+X*q,x+X*m+Y*q,y+Y*m-X*q);
     }
@@ -1048,22 +1132,22 @@ function planElan() {
 const dore = k => `${CARTES[k].name} doré${CARTES[k].fem ? 'e' : ''}`;
 const pic = q => thumb('power', q.k, '');
 const launchHint=()=>G.sim.rings?.length?'Vise le terrain ou touche un anneau':'Vise le terrain';
-const playTip='Touche pour lire · Glisse pour jouer';
+const playTip='● Appui direct · Glisse pour viser';
 const rulesCard={
-  enclume:['Vise le sol près d’un rival. Le choc à l’arrivée le projette.', 'Le séisme à l’arrivée frappe plus fort et plus loin.'],
-  bombe:['Tu exploses là où tu es, puis tu pars dans la direction visée.', 'Tu déclenches une explosion bien plus large avant de partir.'],
+  enclume:['Le choc au sol éjecte les rivaux et fait céder les zones fissurées.', 'Le séisme à l’arrivée frappe plus fort et plus loin.'],
+  bombe:['Tu exploses sur place et conserves ton élan.', 'Ton explosion est bien plus large.'],
   fusee:['Tu files droit dans la direction visée. Évite de pointer vers la soupe.', 'Tu perces aussi le terrain sur ton passage.'],
   ballon:['Tu remontes puis tu planes, et tu perds 18 points de dégâts. Vise du côté où tu veux atterrir.', 'En plus de planer, tu lâches trois bombes sous toi.'],
-  ressort:['Vise une plateforme pour rebondir et percuter tes rivaux.', 'Tes rebonds durent plus longtemps et provoquent des explosions.'],
+  ressort:['Rebondis sur le sol. Percute un rival en vol pour le projeter plus fort.', 'Tes rebonds durent plus longtemps et provoquent des explosions.'],
   geant:['Tu grossis pendant deux secondes. Vise un rival pour le bousculer.', 'Tu deviens encore plus grand et tes chocs sont plus puissants.'],
-  aimant:['Les rivaux proches sont attirés vers toi pendant ton déplacement.', 'L’attraction atteint même les rivaux éloignés.'],
+  aimant:['Tu attires les rivaux et les tonneaux. Les tonneaux explosent près de toi.', 'L’attraction atteint même les rivaux éloignés.'],
   echange:['Vise un rival pour prendre sa place. Il récupère la tienne et ton élan.', 'Une explosion repousse aussi le rival après l’échange.'],
-  bouclier:['Tu avances dans la direction visée en bloquant le prochain choc.', 'Tu renvoies le choc à ton adversaire.'],
-  ancre:['Tu restes sur place un court instant et tu bloques Échange.', 'Tu immobilises aussi les rivaux autour de toi.'],
+  bouclier:['Tu gardes ton élan et bloques un choc. Un contre réussi te donne 1 énergie.', 'Tu renvoies le choc à ton adversaire.'],
+  ancre:['Tu t’immobilises et bloques même Échange. Un contre réussi te donne 1 énergie.', 'Tu immobilises aussi les rivaux autour de toi.'],
   tornade:['Tu repousses les adversaires qui t’entourent.', 'Tu attires les rivaux avant de les éjecter plus fort.'],
   glace:['Tu crées une plateforme de glace jusqu’au tour suivant et tu perds 25 points de dégâts.', 'La glace forme un pont plus large au-dessus de la soupe.'],
   portail:['Tu te téléportes du côté visé, même derrière un mur, et tu bouscules les rivaux proches de la sortie.', 'Tu laisses un passage entre ton départ et ton arrivée.'],
-  gant:['Vise un rival proche pour le frapper devant toi.', 'Tu donnes un deuxième coup juste après le premier.'],
+  gant:['Projette un rival proche contre un mur pour ajouter 10 points de dégâts.', 'Tu donnes un deuxième coup juste après le premier.'],
   retour:['Tu pars dans la direction visée puis tu reviens au point de départ.', 'Tu frappes beaucoup plus fort sur le trajet du retour.'],
   essaim:['Vise un rival. Un insecte le poursuit pour le piquer.', 'Un deuxième insecte poursuit un autre rival s’il y en a un.']
 };
@@ -1081,7 +1165,8 @@ function draft(c) {
     b.disabled=!G.sim.routes[c.id]?.some(Boolean);
     b.textContent=b.disabled?'Élan libre':'Viser l’anneau';
   }
-  $('nextCard').textContent='Tour '+(G.sim.round+(two?0:1))+(two?' · 1 action':'');
+  const turn=G.sim.round+(two?0:1);
+  $('nextCard').textContent=G.sim.duel?'Mort subite '+(turn+2-G.sim.duelEnd)+'/2':'Tour '+turn+(two?' · 1 action':'');
   $('energy').innerHTML='<span>ϟ '+c.energy+'/6</span><div>'+Array.from({length:6},(_,i)=>'<i class="'+(i<c.energy?'lit':'')+'"></i>').join('')+'</div>';
   $('energy').setAttribute('aria-label',c.energy+' énergies sur 6. Deux de plus au prochain tour.');
 }
@@ -1094,7 +1179,7 @@ function inspectCard(i){
   $('sheetTitle').textContent=cardName(q);
   $('sheetBody').innerHTML=`<div class="previewCard${q.or?' golden':''}" data-family="${d.famille}">${deckPic(q.k)}<div>${d.detail||rulesCard[q.k][0]}</div></div>`+
     (q.or?'<div class="goldEffect">★ '+rulesCard[q.k][1]+'</div>':'')+
-    (missing>0?`<p>Il te manque ${missing} énergie${missing>1?'s':''}. Tu en regagnes 2 au prochain tour.</p>`:'<p>Glisse depuis cette carte vers la cible, puis relâche.</p>')+
+    (missing>0?`<p>Il te manque ${missing} énergie${missing>1?'s':''}. Tu en regagnes 2 au prochain tour.</p>`:d.direct?'<p>Un appui bref suffit. Tu n’as pas besoin de viser.</p>':'<p>Glisse depuis cette carte vers la cible, puis relâche.</p>')+
     '<div class="afterPlay">'+(q.once?'Carte de caisse gratuite. Elle disparaît après usage.':q.or?'Le bonus doré disparaît après usage. Tu gardes la carte.':d.cost?'Tu gardes cette carte. Tu paies uniquement quand tu la joues.':'Tu peux utiliser ce pouvoir même à zéro énergie.')+'</div>';
   sheet.showModal();sheet.scrollTop=0;
 }
@@ -1103,7 +1188,11 @@ sheet.oncancel=e=>{e.preventDefault();closeSheet();};
 $('sheetBack').onclick=closeSheet;
 $('cartes').onkeydown=e=>{
   if(e.target.matches('.carte') && (e.key==='Enter'||e.key===' ')){
-    e.preventDefault();inspectCard(+e.target.dataset.i);
+    e.preventDefault();
+    const i=+e.target.dataset.i;
+    if(e.key==='Enter' && e.target.classList.contains('direct') && G.mode==='plan' && !G.paused && G.plan.beat===2 && Elan.usable(G.sim.chars[G.cur],i)){
+      card(i);pull(0,-PULL);release();
+    }else inspectCard(i);
   }
 };
 $('discard').onclick=()=>{
@@ -1116,8 +1205,8 @@ function showHand(c){
   const slot=(q,i)=>{
     const d=CARTES[q.k],cost=d.cost,locked=cost>c.energy;
     const label=q.once?'Unique':cost?'ϟ '+cost:'Gratuit';
-    return `<div data-family="${d.famille}" class="carte ${q.k}${q.or?' or':''}${locked?' locked':''}" role="button" tabindex="0" data-i="${i}" data-k="${q.k}" aria-label="${cardName(q)}, ${label}${locked?', énergie insuffisante':''}" aria-pressed="false">
-      <em>${label}</em>${deckPic(q.k)}<b>${d.name}</b><span>${q.or?d.or:purpose[q.k]||d.info}</span></div>`;
+    return `<div data-family="${d.famille}" class="carte ${q.k}${d.direct?' direct':''}${q.or?' or':''}${locked?' locked':''}" role="button" tabindex="0" data-i="${i}" data-k="${q.k}" aria-label="${cardName(q)}, ${d.direct?'appui direct':'glisser pour viser'}, ${label}${locked?', énergie insuffisante':''}" aria-pressed="false">
+      <em>${d.direct?'● ':''}${label}</em>${deckPic(q.k)}<b>${d.name}</b><span>${q.or?d.or:purpose[q.k]||d.info}</span></div>`;
   };
   const group=base=>c.hand.map((q,i)=>(i<2||!!q.once)===base?slot(q,i):'').join('');
   pane.innerHTML='<div class="freeSkills">'+group(true)+'</div><div class="paidSkills">'+group(false)+'</div>';
@@ -1140,7 +1229,7 @@ function pull(dx, dy) {
       $('hint').textContent='Énergie insuffisante · Choisis une autre carte';
       return;
     }
-    p.u = { x, y }; p.vise = G.sim.vise(c, { k: p.k, or: p.or, u: p.u }, G.velOf); p.path = p.vise.pts; p.stop = 99;
+    p.u = CARTES[p.k].direct?{x:0,y:-1}:{x,y}; p.vise = G.sim.vise(c, { k: p.k, or: p.or, u: p.u }, G.velOf); p.path = p.vise.pts; p.stop = 99;
     const danger=!!p.path.fall, low=!danger && G.sim.nextSoup<G.sim.soup && p.path.length>1 && p.path[p.path.length-1][1]>=G.sim.nextSoup-8;
     const n=p.vise.foes.length;
     const hint=danger ? (c.rescue?'Grappin utilisé si chute':'Chute fatale !') : low ? 'La soupe va monter ici !' : n ? n+' cible'+(n>1?'s':'')+' possible'+(n>1?'s':'') : (p.or?CARTES[p.k].or:CARTES[p.k].info);
@@ -1198,7 +1287,7 @@ function flow(dt) {
   if(G.wait>0 && rush())G.wait=Math.min(G.wait,.001);
   if (G.wait > 0 && (G.wait -= dt) <= 0) {
     if (G.mode === 'intro') newRound();
-    else if (G.mode === 'ready') { G.mode = 'resolve'; autoView(); hot.length = 0; G.acc = 0; G.n = 0; G.fin = G.tuto || calm || rush() ? null : G.sim.finale(G.plans); foresee(); G.sim.play(G.plans); }
+    else if (G.mode === 'ready') { G.mode = 'resolve'; autoView(); hot.length = 0; G.acc = 0; G.n = 0; G.fin = G.tuto || calm || rush() || (G.sim.elan && G.sim.phase==='plan') ? null : G.sim.finale(G.plans); foresee(); G.sim.play(G.plans); }
     else if (G.mode === 'over') ending();
   }
   if (G.mode !== 'menu') clock();
@@ -1221,7 +1310,7 @@ function ending() {
   $('endS').hidden = G.tuto; $('best').hidden = true; if (G.tuto) { $('endT').textContent = 'Tu sais jouer !'; $('endImg').src = face(G.sim.chars[0].veg, 'win'); $('again').hidden = false; $('again').textContent = 'Vraie partie'; $('toMenu').textContent = 'Menu'; return show('end', true); } $('again').textContent = 'Revanche';
   if (G.best && G.best.by >= 0) { $('best').hidden = false; $('best').textContent = `Plus beau coup : ${G.best.t.replace(' !', '').toLowerCase().replace('k.o.', 'K.O.')} (${G.names ? G.names[G.best.by] : G.sim.chars[G.best.by].veg.name})`; }
   const w = G.sim.winner, cs = [...G.sim.chars].sort((a, b) => (b.id === w) - (a.id === w) || (b.round || 99) - (a.round || 99) || (b.fell || 0) - (a.fell || 0) || b.dealt - a.dealt);
-  $('endT').textContent = w >= 0 ? `${called(cs[0])} gagne !` : 'Tout le monde en purée !'; $('endImg').src = face(cs[0].veg, w >= 0 ? 'win' : 'hurt');
+  $('endT').textContent = w >= 0 ? `${called(cs[0])} gagne${G.sim.onPoints?' aux points':''} !` : 'Tout le monde en purée !'; $('endImg').src = face(cs[0].veg, w >= 0 ? 'win' : 'hurt');
   if(solo() && w>=0){ // la place du joueur, surtout quand la fin s'est jouée sans lui
     const me=G.who.indexOf('j'),rank=cs.findIndex(c=>c.id===me)+1,el=document.createElement('small');
     if(rank>1){el.textContent=`Tu finis ${rank}e sur ${cs.length}`;$('endT').append(el);}
@@ -1350,15 +1439,19 @@ st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
 const pad = $('pad'); let hold = null, readTap = null;
 pad.addEventListener('pointerdown', e => { if (G.paused || e.button!==0 || e.target.closest('button') || G.mode !== 'plan' || !G.plan.elan || hold) return; e.preventDefault();
   readTap=null;
-  if (G.plan.beat === 2) { const k = e.target.closest('.carte'); if (!k) return; card(+k.dataset.i); $('hint').textContent = cardInfo(); Snd.tap(); } Snd.on(); pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); hold = { id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, p: G.plan }; G.plan.pull = true; pull(0, 0); knobAt(0, 0); });
-function knobAt(dx, dy) { const l = Math.hypot(dx, dy) || 1, k = Math.min(1, PULL / l); pad.classList.toggle('on', !!hold); if (!hold) return; pad.style.setProperty('--x', hold.x - hold.l - 3 + 'px'); pad.style.setProperty('--y', hold.y - hold.t - 3 + 'px'); pad.style.setProperty('--dx', dx * k + 'px'); pad.style.setProperty('--dy', dy * k + 'px'); }
+  if (G.plan.beat === 2) { const k = e.target.closest('.carte'); if (!k) return; card(+k.dataset.i); $('hint').textContent = cardInfo(); Snd.tap(); } Snd.on(); pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); hold = { at:performance.now(), id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, p: G.plan }; G.plan.pull = true; pull(0, 0); knobAt(0, 0); });
+function knobAt(dx, dy) { const l = Math.hypot(dx, dy) || 1, k = Math.min(1, PULL / l); pad.classList.toggle('on', !!hold && !CARTES[G.plan?.k]?.direct); if (!hold) return; pad.style.setProperty('--x', hold.x - hold.l - 3 + 'px'); pad.style.setProperty('--y', hold.y - hold.t - 3 + 'px'); pad.style.setProperty('--dx', dx * k + 'px'); pad.style.setProperty('--dy', dy * k + 'px'); }
 let padMove = null; pad.addEventListener('pointermove', e => { if (!hold || e.pointerId !== hold.id) return; if(Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>=12)hold.moved=true; if (!padMove) requestAnimationFrame(() => { const m = padMove; padMove = null; if (!m || !hold || hold.p !== G.plan || G.mode !== 'plan') return; pull(m[0], m[1]); knobAt(m[0], m[1]); }); padMove = [e.clientX - hold.x, e.clientY - hold.y]; });
 const padUp = e => {
   if(!hold || e.pointerId!==hold.id)return;
   const same=hold.p===G.plan && G.mode==='plan', d=[e.clientX-hold.x,e.clientY-hold.y];
   const tap=e.type==='pointerup' && !hold.moved && Math.hypot(...d)<12;
+  const quick=performance.now()-hold.at<420;
   hold=padMove=null;knobAt(0,0);
-  if(!same)return;
+  if(!same || G.paused)return;
+  if(tap && quick && G.plan.beat===2 && CARTES[G.plan.k].direct && Elan.usable(G.sim.chars[G.cur],G.plan.i)){
+    pull(0,-PULL);release();return;
+  }
   if(e.type==='pointerup')pull(...d);else pull(0,0);
   release();
   if(tap && G.plan.beat===2)readTap=G.plan;
@@ -1372,7 +1465,7 @@ pad.addEventListener('click',()=>{
 });
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
 $('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); if(G.plan.assist===undefined) G.plan.v = G.plan.u = null; commit(); };
-$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 330; save(); show('elanHelp', false); launchElan(); };
+$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 340; save(); show('elanHelp', false); launchElan(); };
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
   if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
@@ -1420,6 +1513,13 @@ $('worlds').onclick = e => { const b = e.target.closest('button'); if (!b) retur
 const segs = [];
 function seg(id, key, fn) { const el = $(id), draw = () => { for (const b of el.children) b.setAttribute('aria-pressed', b.dataset.v === String(set[key])); }; el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set[key] = b.dataset.v; save(); draw(); Snd.on(); Snd.tap(); fn && fn(); }; segs.push(draw); draw(); }
 seg('oLvl', 'lvl', counts); seg('oMode', 'mode', () => { modeNote(); counts(); }); seg('oMus', 'mus'); seg('oTime', 'time'); seg('oSnd', 'snd'); seg('oFps', 'fps', () => { show('fps', !!+set.fps); $('fps').textContent = '…'; });
+seg('oIntent','intents',()=>{
+  G.intents=[];G.threat=false;
+  if(G.mode==='plan' && G.plan?.elan && G.plan.beat===2){
+    if(!G.plan.wait)$('hint').textContent=playTip;
+    readIntents();
+  }
+});
 seg('oAim', 'aim'); seg('oQ', 'q', () => { Q.cut = set.cut = 0; save(); L = look(); requality(); });
 /** Bouton de l'accueil : coupe bruitages et musique ensemble, puis rend les réglages d'avant. */
 const muted=()=>!+set.snd && !+set.mus;
@@ -1460,6 +1560,7 @@ $('dressOk').onclick = () => { Snd.tap(); show('dress', false); if (G.mode === '
 $('help').onclick = () => { Snd.on(); Snd.tap(); if(set.mode==='catapulte')powerHelp();else show('rules',true); }; $('rulesOk').onclick = () => show('rules', false);
 $('elanBack').onclick=()=>show('elanHelp',false);
 function powerHelp(){
+  show('intentHelp',!!+set.intents);
   $('lootHelp').innerHTML=lootGuide();
   show('elanHelp',true);
 }
@@ -1524,7 +1625,7 @@ function readDeckCard(k){
   $('readPic').innerHTML=deckPic(k);
   $('readEnergy').innerHTML=base?'Gratuit à chaque tour':
     '<span>'+energyIcon(energyLabel(q.cost))+' par utilisation</span>';
-  $('readEffect').textContent=rulesCard[k][0];
+  $('readEffect').textContent=(q.direct?'Appui direct. ':'Glisse pour viser. ')+rulesCard[k][0];
   $('readGold').innerHTML='<b>★ Si cette carte est dorée</b> '+rulesCard[k][1];
   $('readOptions').innerHTML='';
   $('readChange').hidden=!swap;
@@ -1615,13 +1716,14 @@ $('albumOk').onclick=()=>{
 };
 $('play').onclick=()=>{if(set.mode==='catapulte')showDeck(true);else{Snd.tap();start();}};
 const options = game => {
+  show('intentSetting',game?!!G.sim.elan:set.mode==='catapulte');
   const ring=game && G.sim.elan && RINGS[G.sim.arenaKind];
   show('ringNote',!!ring);
   if(ring)$('ringNote').textContent=ring.name+' · '+ring.note+' Un passage par manche et par légume.';
   show('waterNote',!!game);
   show('lootPause',!!game && G.sim.elan);
   if(game && G.sim.elan)$('lootPause').innerHTML=lootGuide();
-  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':G.sim.elan?'Chute fatale sans grappin. ':'Un colis donne un grappin de secours. ')+(G.sim.elan?'À 50 % de dégâts, la poussée double. À 100 %, elle triple. ':'')+'Chaque barre bleue casse après un rebond ou une explosion.';
+  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':G.sim.elan?'Chute fatale sans grappin. ':'Un colis donne un grappin de secours. ')+(G.sim.elan?'À 50 % de dégâts, la poussée double. À 100 %, elle triple. Les fissures orange cèdent en fin de tour. ':'')+'Chaque barre bleue casse après un rebond ou une explosion.';
   G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
 $('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : G.tuto ? lesson() : start(); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();

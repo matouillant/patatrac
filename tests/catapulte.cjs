@@ -1,7 +1,7 @@
 'use strict';
 // node tests/catapulte.cjs [nombre de parties entre bots]
 const assert=require('node:assert/strict');
-const {Elan}=require('../elan.js');
+const {Elan,CARTES}=require('../elan.js');
 const {Univers}=require('../univers.js');
 const {rng}=require('../sim.js').Patatrac;
 const players=['patate','piment','radis','brocoli'].map(id=>({veg:{id}}));
@@ -175,6 +175,10 @@ for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
   const [c,o]=s.chars;Object.assign(c,{x:200,y:40,energy:6});Object.assign(o,{x:268,y:40});
   o.hand[0]={k:b,or:true};
   s.play([{i:2,u:{x:1,y:0}},{i:0,u:{x:-1,y:0}}]);assert.equal(o.damage,0);
+  assert.ok(s.events.some(e=>e.t==='counter' && e.gain===1 && e.id===o.id));
+  const energy=4-CARTES[b].cost;
+  assert.equal(o.energy,energy);
+  s.counter(o,c.id);assert.equal(o.energy,energy);
   if(a==='bombe')assert.ok(c.damage>0);else assert.equal(c.x,200);
 }
 // Intentions : la carte et la cible annoncées sont celles du plan.
@@ -187,13 +191,84 @@ for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
   assert.equal(n.kind,'attaque');assert.equal(n.k,'bombe');assert.equal(n.to[0],o.id);
   assert.equal(s.intent(c,{i:1,u}).kind,'defense');
 }
+// Le joueur peut être la deuxième victime d'une zone.
+{
+  const s=arena();flight(s,[]);
+  for(const [i,x] of [450,330,390,690].entries())Object.assign(s.chars[i],{x,y:100,ground:false});
+  const bot=s.chars[1];bot.hand[2]={k:'bombe'};
+  const n=s.intent(bot,{i:2,u:{x:1,y:0}});
+  assert.deepEqual(n.to,[2,0]);
+}
+// Les pouvoirs sans propulsion préservent l'élan indépendamment du geste.
+{
+  const s=arena();flight(s,[]);s.mask.fill(0);s.rings=[];
+  const c=s.chars[0];Object.assign(c,{x:220,y:80,ground:false,vx:253,vy:-42});
+  for(const k of ['bouclier','aimant','tornade','bombe','essaim','voleur','apocalypse','mine','trou','inversion','demolition']){
+    assert.ok(CARTES[k].inertia);
+    for(const x of [-1,1]){
+      const q={k,or:false,u:{x,y:0}},o=s.clone(),b=o.chars[0];
+      assert.deepEqual([...s.path(c,q,.4)],[...s.path(c,{},.4)]);
+      o.unleash(b,q);
+      assert.deepEqual([b.x,b.y,b.vx,b.vy],[c.x,c.y,c.vx,c.vy],k);
+    }
+  }
+  assert.ok(CARTES.bouclier.direct && !CARTES.fusee.direct && !CARTES.essaim.direct);
+}
+for(const [energy,dam,gain,heat] of [[5,40,1,25],[6,9,0,9],[0,30,3,25]]){
+  const s=arena();flight(s,[]);const [c,o]=s.chars;
+  Object.assign(c,{x:20,y:90,damage:dam,energy});
+  Object.assign(o,{x:70,y:90,damage:0,energy:4});
+  c.hand.push({k:'voleur',once:true});
+  s.play([{i:c.hand.length-1,u:{x:1,y:0}}]);
+  assert.deepEqual([c.energy,o.energy,c.damage,o.damage],[energy+gain,4-gain,dam-heat,heat]);
+  assert.equal(s.events.find(e=>e.t==='steal').gain,gain);
+}
+// Un duel immobile doit aussi se finir, sans butin.
+{
+  const s=arena();s.startDuel(s.chars.slice(0,4));const y=s.soup;
+  flight(s,[]);settle(s,[]);
+  assert.equal(s.phase,'plan');assert.ok(s.soup<y && !s.nextCrate && !s.crates.length);
+  s.chars[2].damage=140;
+  flight(s,[]);settle(s,[]);
+  assert.equal(s.phase,'over');assert.equal(s.winner,2);assert.ok(s.onPoints);
+}
+// Fissure annoncée, effondrement réel, pas de dorure gratuite au tour 3.
+{
+  const s=arena(123);s.round=2;s.log[2]=[];s.finish();
+  assert.ok(s.fracture);
+  const {x0,x1,top}=s.fracture,x=Math.floor((x0+x1)/2),y=top[x-x0]+7;
+  assert.ok(s.solid(x,y));
+  const o=s.clone(),a=o.chars[0];
+  Object.assign(a,{x,y:y-34,ground:false,vx:0,vy:0});
+  o.unleash(a,{k:'enclume',u:{x:0,y:1}});
+  for(let i=0;i<5 && o.fracture;i++)o.drive(a);
+  assert.ok(o.events.some(e=>e.t==='collapse' && e.owner===a.id));
+  assert.ok(s.solid(x,y) && !o.solid(x,y) && !o.fracture);
+  flight(s,[]);settle(s,[]);
+  assert.ok(s.events.some(e=>e.t==='collapse'));
+  assert.ok(!s.events.some(e=>e.t==='golden'));
+  assert.ok(s.chars.every(c=>c.hand.every(q=>!q.or)));
+}
+{
+  const s=arena();flight(s,[]);const [a,b]=s.chars;
+  Object.assign(a,{x:110,y:80,vx:330,vy:0,boing:1,ground:false,pull:200});
+  Object.assign(b,{x:150,y:80,vx:0,vy:0,ground:false});
+  s.bump(a,b);
+  s.props=[{k:'tonneau',x:130,y:80}];s.magnets(a);
+  assert.ok(s.props[0].fuse>0 && s.props[0].by===0);
+  a.k='gant';s.hitPower(a,b,-1,0,660,15);
+  const before=b.damage,rail=s.railParts[0];
+  Object.assign(b,{x:10,y:(rail.top+rail.bottom)/2,vx:-500});s.rails(b,60);
+  assert.equal(b.damage,before+10);
+  assert.deepEqual(s.events.filter(e=>e.t==='combo').map(e=>e.name),['Rebond aérien','Baril aimanté','Coup de mur']);
+}
 // Une copie avancée jusqu'à l'arrêt sur image donne exactement le même monde.
 {
   const s=arena(321),plans=s.chars.map((c,i)=>({v:{x:i%2?-260:260,y:-420}})),o=s.clone();
   flight(o,plans);flight(s,plans);
   assert.deepEqual(o.chars.map(c=>[c.x,c.y,c.vx,c.vy,c.energy]),s.chars.map(c=>[c.x,c.y,c.vx,c.vy,c.energy]));
 }
-// Tous tombés au même tour : duel à 100 %, puis un vainqueur.
+// Tous tombés au même tour : duel à 150 %, puis un vainqueur.
 for(const who of [[0,1,2,3],[1,3]]){
   const s=arena(77);
   for(const c of s.chars)if(!who.includes(c.id))Object.assign(c,{alive:false,lives:0,round:0});
@@ -202,7 +277,7 @@ for(const who of [[0,1,2,3],[1,3]]){
   settle(s,[]);
   assert.equal(s.phase,'plan');assert.ok(s.duel);
   assert.deepEqual(s.chars.filter(c=>c.alive).map(c=>c.id),who);
-  for(const i of who){const c=s.chars[i];assert.equal(c.damage,100);assert.equal(c.energy,6);assert.ok(c.ground && s.touch(c.x,c.y+2,22));}
+  for(const i of who){const c=s.chars[i];assert.equal(c.damage,150);assert.equal(c.energy,6);assert.ok(c.ground && s.touch(c.x,c.y+2,22));}
   for(const c of s.chars)if(c.alive){c.y=s.soup+3;c.ground=false;}
   flight(s,[]);if(s.phase!=='over')settle(s,[]);
   assert.equal(s.phase,'over');assert.ok(who.includes(s.winner));

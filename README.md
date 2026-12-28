@@ -1,4 +1,4 @@
-# Patatrac ! · 3.3
+# Patatrac ! · 3.4
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -29,18 +29,27 @@ Tu peux partir de Destructeur, Stratège, Survivant ou Chaos, puis adapter ta s�
 ### Jouer un tour
 
 1. **Élan** — Glisse dans la zone violette pour régler la direction et la force du saut. Tu peux aussi rester sur place.
-2. **Pouvoir** — Quand tout se fige, chaque rival montre la carte qu’il va jouer. touche une carte pour lire son effet en pause. Glisse depuis la carte vers la cible et relâche pour la jouer. Tu peux jouer une seule carte par tour, y compris si elle est gratuite.
+2. **Pouvoir** — Quand tout se fige, touche une carte ● pour la jouer directement. Pour les autres, glisse vers la cible puis relâche. Maintiens le doigt ou le clic sur une carte pour la lire en pause. Tu peux jouer une seule carte par tour, y compris si elle est gratuite.
 3. **Recharge** — Tu gardes toutes les cartes du deck et l’énergie restante. Tu commences la partie avec **3 énergies** et tu en regagnes **2** à chaque nouveau tour, jusqu’à **6**. Une carte grisée coûte plus que ta réserve actuelle.
 
-Par exemple, jouer Bouclier au premier tour te laisse 5 énergies au deuxième tour, de quoi jouer Géant. Si tu joues Bombe au premier tour, tu en auras 3 au deuxième, sauf bonus.
+**Bouclier**, **Bombe**, **Tornade** et **Aimant** gardent ton élan. Les pointillés indiquent où te mène le saut en cours. **Ancre** te stoppe. **Essaim** et **Voleur** visent un rival sans te relancer. Avec **Fusée**, tu choisis une nouvelle direction.
+
+Un choc adverse bloqué avec Bouclier ou Ancre te rapporte une énergie, une fois par tour. Au deuxième tour, tu peux donc avoir 5 énergies après un Bouclier, ou 6 si tu as contré un coup.
+
+### Combinaisons
+
+- **Aimant** attire aussi les tonneaux et déclenche leur explosion à proximité.
+- **Enclume** fait céder immédiatement une zone fissurée. Sinon, celle-ci s’écroule en fin de tour.
+- **Gant** ajoute 10 points de dégâts si la victime heurte rapidement une paroi.
+- **Ressort** ajoute 8 points de dégâts et une poussée lors d’une percussion en plein vol.
 
 ### Lire les intentions
 
-À l’arrêt sur image, une pastille au-dessus de chaque rival montre sa carte. Le contour indique ce qu’il en fait : **rouge** pour une attaque, **vert** pour une défense, **bleu** pour une fuite, avec une pointe dans le sens du départ. Un trait rouge relie l’attaquant à sa cible, et un message te prévient si c’est toi. Son angle exact reste secret : l’effet peut varier un peu.
+Les intentions adverses sont masquées par défaut. Tu vois le mouvement déjà engagé. Pour apprendre, active **Intentions adverses** dans les réglages ou en pause. Une pastille indique alors la carte choisie. Le rouge signale une attaque, le vert une défense et le bleu une fuite. Tu reçois aussi une alerte si tu es une cible secondaire dans une zone d’effet.
 
 ### Mort subite
 
-La soupe commence à monter à la fin du cinquième tour. La ligne rouge annonce son prochain niveau, et la visée prévient si tu atterris dessous. Si tous les derniers légumes tombent au même tour, ils se départagent en **duel** : une petite île, 100 % de dégâts pour tous, 6 énergies et une soupe qui monte vite. Sans survivant au duel, le dernier à toucher la soupe gagne.
+La soupe commence à monter à la fin du cinquième tour. La ligne rouge annonce son prochain niveau, et la visée prévient si tu atterris dessous. Si tous les derniers légumes tombent au même tour, ils se départagent sur une île sans caisses, avec **150 % de dégâts** et **6 énergies**. La soupe monte dès le premier tour de mort subite. Après deux tours, le survivant le moins blessé gagne. Les dégâts infligés en mort subite, puis le hasard départagent les ex æquo. Si tout le monde tombe à nouveau, le dernier à toucher la soupe gagne.
 
 En solo, dans tous les modes, la fin de partie passe en très accéléré dès que tu es éliminé, puis l’écran de fin affiche ta place.
 
@@ -73,7 +82,7 @@ Traverse la caisse avec ton légume. Sa couleur et son symbole annoncent le type
 
 Une seule légendaire et un seul grappin peuvent être conservés à la fois. Si l’emplacement correspondant est occupé, ou si toutes les cartes sont déjà dorées pour une caisse d’or, tu gagnes jusqu’à 2 énergies à la place.
 
-Une carte dorée s’obtient aussi en éjectant un rival, et chaque légume encore en jeu en reçoit une après le troisième tour.
+Seules les caisses dorées et les éjections de rivaux donnent une amélioration dorée.
 
 | Légendaire | Effet |
 | --- | --- |
@@ -82,7 +91,7 @@ Une carte dorée s’obtient aussi en éjectant un rival, et chaque légume enco
 | Trou noir | Attire tous les rivaux, puis explose |
 | Dynamite | Énorme explosion après 0,8 seconde |
 | Architecte | Plateforme permanente, −40 points de dégâts et un bouclier |
-| Voleur | Prend toute l’énergie d’un rival et lui donne jusqu’à 40 de tes points de dégâts |
+| Voleur | Prend jusqu’à 3 énergies dans la limite de la place disponible et transfère jusqu’à 25 de tes points de dégâts |
 | Inversion | Inverse la gravité pour tous les rivaux pendant une seconde |
 | Démolisseur | Brise les barres latérales et pousse chaque rival vers le bord |
 
