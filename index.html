@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 3.1</title>
+<title>Patatrac ! · Catapulte 3.2</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
@@ -192,7 +192,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <div class="two"><button class="btn" id="elanBack">Retour</button><button class="btn go" id="elanGo">C’est parti</button></div></div></div>
 <div class="over" id="album" hidden><div class="card deckPanel" role="dialog" aria-labelledby="deckTitle">
   <header class="deckHeader">
-    <h2 id="deckTitle">Prépare ton deck</h2><b id="budget"></b>
+    <h2 id="deckTitle">Prépare ton deck</h2><b id="slotCount" aria-live="polite"></b>
   </header>
   <div class="deckSide">
     <div class="loadRow">
@@ -201,12 +201,12 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
     </div>
     <div id="saveSlots" hidden></div>
     <div id="always"></div>
-    <div class="deckCount"><b id="slotCount"></b><button id="clearDeck">Tout retirer</button></div>
+    <div class="deckCount"><b>Tes cartes</b><button id="clearDeck">Tout retirer</button></div>
     <div id="slots"></div>
     <div id="deckTip" role="status"></div>
   </div>
   <div class="deckLibrary">
-    <div class="deckLegend"><b>Touche une carte pour la lire</b><div><i class="coin">P</i> deck &nbsp; <i class="bolt">ϟ</i> en jeu</div></div>
+    <div class="deckLegend"><b>Touche une carte pour la lire</b><div><i class="bolt">ϟ</i> Énergie</div></div>
     <div id="pool"></div>
   </div>
   <div class="deckActions"><button class="btn" id="albumBack">Retour</button><button class="btn go" id="albumOk">Combattre</button></div>
@@ -224,7 +224,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
         <button id="readNext" aria-label="Carte suivante">›</button>
       </div>
       <h2 id="readName" aria-live="polite"></h2>
-      <div id="readPrices"></div>
+      <div id="readEnergy"></div>
     </div>
     <div class="readInfo">
       <p id="readEffect"></p>
@@ -247,13 +247,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=310">
+<link rel="stylesheet" href="patatrac.css?v=320">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=310"></script>
-<script src="elan.js?v=310"></script>
-<script src="univers.js?v=310"></script>
-<script src="art.js?v=310"></script>
-<script src="ambiance.js?v=310"></script>
-<script src="game.js?v=310"></script>
-<script src="net.js?v=310"></script>
+<script src="sim.js?v=320"></script>
+<script src="elan.js?v=320"></script>
+<script src="univers.js?v=320"></script>
+<script src="art.js?v=320"></script>
+<script src="ambiance.js?v=320"></script>
+<script src="game.js?v=320"></script>
+<script src="net.js?v=320"></script>
 </body></html>

@@ -1,4 +1,4 @@
-/* Catapulte 3.1. Une manche comprend un élan puis un pouvoir en plein vol.
+/* Catapulte 3.2. Une manche comprend un élan puis un pouvoir en plein vol.
    Fusée et Bouclier restent gratuits. Le deck est permanent, le butin violet à usage unique. */
 (function (root) {
 'use strict';
@@ -28,14 +28,14 @@ const FAMILLES = ['attaque','attaque','vol','vol','vol','attaque','ruse','ruse',
 const CONTRES = { enclume:'ressort', bombe:'bouclier', fusee:'geant', ballon:'aimant', ressort:'aimant', geant:'echange', aimant:'bombe', echange:'ancre', gant:'bouclier', essaim:'bouclier', tornade:'ancre', retour:'ancre' };
 KINDS.forEach((k,i) => Object.assign(CARTES[k], { famille:FAMILLES[i], contre:CONTRES[k] }));
 const cooking = damage => damage < 25 ? 0 : damage < 50 ? 1 : damage < 80 ? 2 : 3;
-// Les deux colonnes donnent le prix de construction et le coût de chaque utilisation.
-const PRICES={
-  fusee:[0,0],bouclier:[0,0],ressort:[1,1],ballon:[1,1],glace:[1,1],
-  gant:[2,2],enclume:[2,2],bombe:[2,2],ancre:[2,1],retour:[2,2],
-  aimant:[3,2],tornade:[3,3],portail:[3,3],essaim:[3,2],geant:[4,4],echange:[4,4]
+// Seul le pouvoir joué en combat consomme de l’énergie.
+const COSTS={
+  fusee:0,bouclier:0,ressort:1,ballon:1,glace:1,ancre:1,
+  gant:2,enclume:2,bombe:2,retour:2,aimant:2,essaim:2,
+  tornade:3,portail:3,geant:4,echange:4
 };
-for(const [k,[price,cost]] of Object.entries(PRICES)) Object.assign(CARTES[k],{price,cost});
-const BASE=['fusee','bouclier'], LIMIT=10, MAX_ENERGY=6;
+for(const [k,cost] of Object.entries(COSTS)) CARTES[k].cost=cost;
+const BASE=['fusee','bouclier'], MAX_CARDS=4, MAX_ENERGY=6;
 const DECKS={
   Destructeur:['bombe','enclume','geant','gant'],
   Stratège:['echange','aimant','portail'],
@@ -177,10 +177,9 @@ class Elan extends Sim {
       break;
     }
   }
-  static price(keys){return keys.reduce((n,k)=>n+(CARTES[k]?.price??Infinity),0);}
   static valid(keys){
-    return Array.isArray(keys) && keys.length<=4 && new Set(keys).size===keys.length &&
-      keys.every(k=>KINDS.includes(k) && !BASE.includes(k)) && Elan.price(keys)<=LIMIT;
+    return Array.isArray(keys) && keys.length<=MAX_CARDS && new Set(keys).size===keys.length &&
+      keys.every(k=>KINDS.includes(k) && !BASE.includes(k));
   }
   static cost(q){return q ? CARTES[q.k].cost : Infinity;}
   static usable(c,i){
@@ -624,5 +623,5 @@ class Elan extends Sim {
     if (!best) return null; const g = () => rand() + rand() - 1, q = best.v || best.u, a = g() * S.err, m = best.v ? 1 + g() * S.pow : 1, w = { x: (q.x * Math.cos(a) - q.y * Math.sin(a)) * m, y: (q.x * Math.sin(a) + q.y * Math.cos(a)) * m }; return best.v ? { v: w } : { i: best.i, u: w };
   }
 }
-root.Elan = Elan; root.CARTES = CARTES; Object.assign(Elan,{BASE,DECKS,LEGENDS,LOOT,MAX_ENERGY,LIMIT}); Elan.cooking=cooking; Elan.KINDS = KINDS; Elan.ARENES = ARENES; Elan.VIES = VIES; Elan.TAILLE = TAILLE;
+root.Elan = Elan; root.CARTES = CARTES; Object.assign(Elan,{BASE,DECKS,LEGENDS,LOOT,MAX_ENERGY,MAX_CARDS}); Elan.cooking=cooking; Elan.KINDS = KINDS; Elan.ARENES = ARENES; Elan.VIES = VIES; Elan.TAILLE = TAILLE;
 })(typeof window === 'undefined' ? module.exports : window);

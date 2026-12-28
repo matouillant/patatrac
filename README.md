@@ -1,4 +1,4 @@
-# Patatrac ! · 3.1
+# Patatrac ! · 3.2
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -8,25 +8,23 @@
 
 ### Préparer son deck
 
-**Fusée** et **Bouclier** sont disponibles gratuitement pour tout le monde. Avant de jouer, dépense jusqu’à **10 points de deck** pour choisir jusqu’à quatre autres cartes différentes. Le prix jaune sert uniquement à construire ton deck. L’éclair bleu indique combien d’énergie tu dépenses pour jouer la carte.
+**Fusée** et **Bouclier** sont disponibles gratuitement pour tout le monde. Choisis librement **jusqu’à quatre cartes différentes** parmi les 14 proposées. L’éclair bleu indique combien d’énergie tu dépenses quand tu joues la carte en combat.
 
-Touche une carte pour ouvrir sa fiche. Elle indique son effet, son bonus doré et ses deux coûts. Balaie l’image vers la gauche ou la droite pour parcourir les cartes. Sur ordinateur, les flèches du clavier fonctionnent aussi. Tu peux fermer la fiche sans changer ta sélection.
+Touche une carte pour ouvrir sa fiche. Elle indique son effet, son bonus doré et son coût en énergie. Balaie l’image vers la gauche ou la droite pour parcourir les cartes. Sur ordinateur, les flèches du clavier fonctionnent aussi. Tu peux fermer la fiche sans changer ta sélection.
 
-- **Ajouter au deck** affiche le budget prévu avant validation.
-- Si ton deck est plein ou si tu manques de points, sélectionne la carte à remplacer puis confirme. Les échanges qui dépasseraient les 10 points sont grisés.
+- Choisis **Ajouter au deck** pour prendre la carte.
+- Si ton deck est plein, sélectionne la carte à remplacer puis confirme.
 - Pour enlever une carte, touche-la dans ton deck puis choisis **Retirer du deck**.
 
-Tu peux partir de Destructeur, Stratège, Survivant ou Chaos, puis adapter ta sélection. **Mes decks** permet de conserver trois configurations dans le navigateur. Les adversaires utilisent les mêmes budgets.
+Tu peux partir de Destructeur, Stratège, Survivant ou Chaos, puis adapter ta sélection. **Mes decks** permet de conserver trois configurations dans le navigateur.
 
-| Cartes | Points de deck | Énergie par utilisation |
-| --- | ---: | ---: |
-| Fusée, Bouclier | 0 | 0 |
-| Ballon, Ressort, Glaçon | 1 | 1 |
-| Ancre | 2 | 1 |
-| Enclume, Bombe, Gant, Boomerang | 2 | 2 |
-| Aimant, Essaim | 3 | 2 |
-| Tornade, Portail | 3 | 3 |
-| Géant, Échange | 4 | 4 |
+| Cartes | Énergie par utilisation |
+| --- | ---: |
+| Fusée, Bouclier | 0 |
+| Ballon, Ressort, Glaçon, Ancre | 1 |
+| Enclume, Bombe, Gant, Boomerang, Aimant, Essaim | 2 |
+| Tornade, Portail | 3 |
+| Géant, Échange | 4 |
 
 ### Jouer un tour
 

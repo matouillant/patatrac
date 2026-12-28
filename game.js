@@ -11,7 +11,7 @@ try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-2') || '{}'))
 if (set.games < 0) set.games = set.tut >= 2 || set.recent.length ? 9 : 0; // qui a déjà joué garde tout son arsenal, sans tutoriel
 if (!set.mode || set.release!==22) set.mode='catapulte';
 set.release=22;
-// Les prix sont contrôlés par les mêmes règles à la lecture et au lancement.
+// Les decks sauvegardés suivent les mêmes règles qu’en début de partie.
 if(!Elan.valid(set.deck))set.deck=[...Elan.DECKS.Destructeur];
 set.savedDecks=Array.from({length:3},(_,i)=>Elan.valid(set.savedDecks?.[i])?set.savedDecks[i]:null);
 const cookingLabels=['Cru','Al dente','Bien cuit','Purée'];
@@ -1333,7 +1333,8 @@ function lootGuide(){
 }
 let draftDeck=[],deckStart=false;
 const deckKeys=Object.keys(Elan.DECKS);
-const spend=(n,unit)=>`<i class="${unit==='P'?'coin':'bolt'}">${unit}</i>${n}`;
+const energyIcon=n=>`<i class="bolt" aria-hidden="true">ϟ</i>${n}`;
+const energyLabel=n=>n+' énergie'+(n>1?'s':'');
 const deckPic=k=>`<img alt="" src="${pic({k})}">`;
 function deckOptions(){
   $('deckList').innerHTML='<option disabled value="">Personnalisé</option>'+
@@ -1347,20 +1348,17 @@ function showDeck(startGame){
   $('saveSlots').hidden=true;
   deckOptions();
   $('always').innerHTML=Elan.BASE.map(k=>`<button data-k="${k}" aria-haspopup="dialog">${deckPic(k)}${CARTES[k].name}</button>`).join('')+'<b>Gratuits</b>';
-  $('pool').innerHTML=Elan.KINDS.filter(k=>!Elan.BASE.includes(k)).sort((a,b)=>CARTES[a].price-CARTES[b].price).map(k=>{
+  $('pool').innerHTML=Elan.KINDS.filter(k=>!Elan.BASE.includes(k)).sort((a,b)=>CARTES[a].cost-CARTES[b].cost).map(k=>{
     const q=CARTES[k];
-    return `<button data-k="${k}" data-family="${q.famille}" aria-haspopup="dialog" aria-label="${q.name}, ${q.price} points de deck, ${q.cost} énergies">
-      <div class="prices"><span>${spend(q.price,'P')}</span><span>${spend(q.cost,'ϟ')}</span></div>${deckPic(k)}<b>${q.name}</b><small>${purpose[k]}</small></button>`;
+    return `<button data-k="${k}" data-family="${q.famille}" aria-haspopup="dialog" aria-label="${q.name}, ${energyLabel(q.cost)} par utilisation">
+      <span class="energyCost">${energyIcon(q.cost)}</span>${deckPic(k)}<b>${q.name}</b><small>${purpose[k]}</small></button>`;
   }).join('');
   refreshDeck();
   show('album',true);$('album').scrollTop=0;
 }
 function refreshDeck(message){
-  const n=Elan.price(draftDeck);
-  $('budget').innerHTML=spend(n+' / '+Elan.LIMIT,'P');
-  $('budget').title='Points utilisés sur 10';
-  $('slotCount').textContent='Tes cartes · '+draftDeck.length+' / 4';
-  $('slots').innerHTML=Array.from({length:4},(_,i)=>{
+  $('slotCount').textContent=draftDeck.length+' / '+Elan.MAX_CARDS+' cartes';
+  $('slots').innerHTML=Array.from({length:Elan.MAX_CARDS},(_,i)=>{
     const k=draftDeck[i];
     return k?`<button data-k="${k}" aria-haspopup="dialog" aria-label="Voir ${CARTES[k].name}">${deckPic(k)}<b>${CARTES[k].name}</b></button>`:'<div>+</div>';
   }).join('');
@@ -1372,7 +1370,7 @@ function refreshDeck(message){
   }
   $('deckTip').innerHTML=message || (draftDeck.length
     ? '<b>1 carte par tour</b> · 3 énergies au départ, puis +2 par tour. Tu gardes tes cartes.'
-    : 'Choisis jusqu’à 4 cartes avec tes 10 points ou essaie un deck prêt à jouer.');
+    : 'Choisis jusqu’à 4 cartes. Tu dépenses de l’énergie uniquement en combat.');
   const same=a=>a && a.join()===draftDeck.join();
   const slot=set.savedDecks.findIndex(same);
   $('deckList').value=slot>=0?String(slot):deckKeys.find(n=>same(Elan.DECKS[n]))||'';
@@ -1384,35 +1382,25 @@ let readKey,replaceKey;
 function readDeckCard(k){
   readKey=k;replaceKey=null;
   const q=CARTES[k],base=Elan.BASE.includes(k),used=draftDeck.includes(k);
-  const total=Elan.price(draftDeck)+q.price;
-  const full=draftDeck.length>=4,over=total>Elan.LIMIT;
-  const swap=!base && !used && (full||over);
+  const swap=!base && !used && draftDeck.length===Elan.MAX_CARDS;
   reader.dataset.family=q.famille;
   $('readStatus').textContent=families[q.famille]+' · '+(base?'Toujours disponible':used?'Dans ton deck':'Hors du deck');
   $('readName').textContent=q.name;
   $('readPic').innerHTML=deckPic(k);
-  $('readPrices').innerHTML=base?'Gratuit à chaque tour':
-    '<span>'+spend(q.price,'P')+' pour le deck</span><span>'+spend(q.cost,'ϟ')+' par usage</span>';
+  $('readEnergy').innerHTML=base?'Gratuit à chaque tour':
+    '<span>'+energyIcon(energyLabel(q.cost))+' par utilisation</span>';
   $('readEffect').textContent=rulesCard[k][0];
   $('readGold').innerHTML='<b>★ Si cette carte est dorée</b> '+rulesCard[k][1];
   $('readOptions').innerHTML='';
-  $('readChange').hidden=base;
+  $('readChange').hidden=!swap;
   const apply=$('readApply');
   apply.disabled=swap;
   apply.classList.toggle('remove',used);
   apply.textContent=base?'Compris':used?'Retirer du deck':swap?'Remplacer une carte':'Ajouter au deck';
   if(swap){
-    const reason=full?'Deck plein.':'Il manque '+(total-Elan.LIMIT)+' point'+(total-Elan.LIMIT>1?'s':'')+'.';
-    const possible=draftDeck.filter(t=>total-CARTES[t].price<=Elan.LIMIT);
-    $('readReason').textContent=reason+(possible.length?' Quelle carte remplacer ?':' Retire plusieurs cartes avant de l’ajouter.');
+    $('readReason').textContent='Deck plein. Quelle carte remplacer ?';
     $('readOptions').innerHTML=draftDeck.map(t=>
-      '<button data-k="'+t+'" aria-pressed="false" '+(possible.includes(t)?'':'disabled')+'>'+
-      deckPic(t)+'<span>'+CARTES[t].name+'</span></button>').join('');
-    apply.hidden=!possible.length;
-  }else{
-    apply.hidden=false;
-    const after=used?Elan.price(draftDeck)-q.price:total;
-    $('readReason').textContent='Budget après '+(used?'retrait':'ajout')+' · '+after+' / '+Elan.LIMIT+' points';
+      '<button data-k="'+t+'" aria-pressed="false">'+deckPic(t)+'<span>'+CARTES[t].name+'</span></button>').join('');
   }
   if(!reader.open)reader.showModal();
   reader.scrollTop=0;
@@ -1422,8 +1410,7 @@ $('readOptions').onclick=e=>{
   if(!b||b.disabled)return;
   replaceKey=b.dataset.k;
   for(const candidate of $('readOptions').children)candidate.setAttribute('aria-pressed',candidate===b);
-  const after=Elan.price(draftDeck)-CARTES[replaceKey].price+CARTES[readKey].price;
-  $('readReason').textContent='Budget après échange · '+after+' / '+Elan.LIMIT+' points';
+  $('readReason').textContent=CARTES[readKey].name+' remplacera '+CARTES[replaceKey].name+'.';
   $('readApply').textContent='Remplacer '+CARTES[replaceKey].name;
   $('readApply').disabled=false;
 };

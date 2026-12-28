@@ -71,7 +71,7 @@ for(const kind of ['gant','bombe','collision','renvoi']){
 }
 const u={x:.8,y:-.6};
 for(const deck of Object.values(Elan.DECKS)){
-  assert.ok(Elan.valid(deck) && Elan.price(deck)<=10);
+  assert.ok(Elan.valid(deck));
   const s=arena(147,deck);
   assert.deepEqual(s.chars[0].hand.map(q=>q.k),[...Elan.BASE,...deck]);
   for(const c of s.chars){
@@ -80,8 +80,26 @@ for(const deck of Object.values(Elan.DECKS)){
     assert.equal(c.energy,3);
   }
 }
+// Toutes les combinaisons de quatre cartes du catalogue doivent être autorisées.
+{
+  const catalog=Elan.KINDS.filter(k=>!Elan.BASE.includes(k));
+  function verify(deck,start){
+    assert.ok(Elan.valid(deck),deck.join(','));
+    if(deck.length===4)return;
+    for(let i=start;i<catalog.length;i++)verify([...deck,catalog[i]],i+1);
+  }
+  verify([],0);
+  const deck=['geant','echange','portail','tornade'];
+  const s=arena(147,deck),c=s.chars[0];
+  assert.deepEqual(c.hand.map(q=>q.k),[...Elan.BASE,...deck]);
+  assert.equal(c.energy,3);
+  assert.deepEqual(Elan.choices(c),[0,1,4,5]);
+  flight(s,[]);s.play([{i:4,u}]);
+  assert.equal(c.energy,0);
+  assert.deepEqual(Elan.choices(c),[0,1]);
+}
 for(const bad of [null,['fusee'],['bouclier'],['mine'],['inconnu'],['gant','gant'],
-  ['geant','echange','portail'],['gant','glace','ballon','ressort','ancre']])assert.ok(!Elan.valid(bad));
+  ['gant','glace','ballon','ressort','ancre']])assert.ok(!Elan.valid(bad));
 {
   const s=arena(123,['geant']),c=s.chars[0];
   flight(s,[]);
