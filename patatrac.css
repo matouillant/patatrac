@@ -510,3 +510,30 @@
  #cartes .freeSkills .direct em{padding:0 4px;font-size:11px}
  #opts #intentSetting{flex-wrap:wrap;justify-content:center;gap:4px 14px}
 }
+
+/* V3.5 • cartes modelées */
+#play-ui.cat #hud .who small,#play-ui.cat #hud .who i{display:none}
+#play-ui.cat #hud .who{height:44px}
+#cartes .carte:not(.locked),#pool button{
+ box-shadow:inset 0 3px 1px #fff9,inset 0 -4px 2px #4c16421f,0 3px 0 #230f35,0 5px 5px #280c3838;
+}
+#cartes .carte em{padding:1px 5px}
+#cartes .carte.locked em{padding:1px 3px;white-space:nowrap;font-size:clamp(9px,2.4vw,12px);background:#493f55;color:white}
+#cartes .carte img{width:49px;height:49px}
+#cartes .carte:not(.direct):not(.locked) em{background:#402367;color:#fff4d2}
+#cartes .carte[aria-pressed=true]{outline:3px solid #fff480;box-shadow:0 0 15px #fff893b0}
+@media(min-width:541px){#pool{grid-template-columns:repeat(5,minmax(0,1fr))}}
+@media(max-width:540px){
+ #cartes .paidSkills .carte img{width:44px;height:44px}
+ #cartes .freeSkills .carte img{width:36px;height:36px}
+ #cartes .freeSkills:has([data-family=legende]) .carte img{width:27px;height:27px}
+ #pool button img{width:clamp(24px,4.6vh,39px)}
+ #pool button b{font-size:clamp(11px,3.55vw,15px)}
+}
+@media(max-height:480px) and (orientation:landscape){
+ #play-ui.cat #hud .who{height:36px}
+ #cartes .carte img{width:33px;height:33px}
+ #cartes .carte em{font-size:10px;padding:0 3px}
+ #pool button img{width:clamp(18px,6.6vh,31px)}
+ #pool button b{font-size:11px}
+}

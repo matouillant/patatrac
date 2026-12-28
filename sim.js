@@ -209,13 +209,13 @@ class Sim {
     for (let j = clamp(Math.round(y0), 0, H); j < clamp(Math.round(y1), 0, H); j++) if (x1 > x0) mask.fill(0, j * W + x0, j * W + x1);
     this.events.push({ t: 'carveRect', x0, y0, x1, y1 }); this.log[this.round].push([x0, y0, x1, y1]);
   }
-  spawns(n) {
+  spawns(n, clearance = 52) {
     if (this.menu) return Array.from({ length: n }, (_, i) => {
       const x = Math.round(this.W * (.5 + (i - (n - 1) / 2) * Math.min(.21, 96 / this.W)));
       let y = 40; while (!this.touch(x, y, R) && y < this.H) y++;
       return { x, y: y - 1 };
     });
-    const c = this.surfaces().filter(q => { const t = this.touch(q.x, q.y + 2, R); return q.y < this.soup - 52 && q.y > 70 && t && t[1] < -.93; }); if (c.length < n) return null;
+    const c = this.surfaces().filter(q => { const t = this.touch(q.x, q.y + 2, R); return q.y < this.soup - clearance && q.y > 70 && t && t[1] < -.93; }); if (c.length < n) return null;
     // Laisser un peu de sol de chaque côté des points de départ.
     const stable = c.filter(q => q.x>60 && q.x<this.W-60 &&
       [-1,1].every(d=>this.solid(q.x+38*d,q.y+R+13)));
@@ -713,7 +713,7 @@ class Sim {
   stepCrates() {
     for (const k of this.crates) {
       if (k.ground && !this.touch(k.x, k.y + 2, 15)) k.ground = false;
-      if (!k.ground) for (let i = 0; i < 6; i++) { k.y += 1; if (this.touch(k.x, k.y + 1, 15)) { k.ground = true; break; } }
+      if (!k.ground && !k.moving) for (let i = 0; i < 6; i++) { k.y += 1; if (this.touch(k.x, k.y + 1, 15)) { k.ground = true; break; } }
       if (k.y > this.soup) { k.gone = true; this.events.push({ t: 'splash', x: k.x, y: this.soup }); continue; }
       for (const c of [...this.chars].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))) if (!k.gone && c.alive && !c.fly && !c.dying && Math.hypot(c.x - k.x, c.y - k.y) < R + 19) {
         k.gone = true;

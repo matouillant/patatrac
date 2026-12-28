@@ -1,4 +1,4 @@
-# Patatrac ! · 3.4
+# Patatrac ! · 3.5
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -8,7 +8,7 @@
 
 ### Préparer son deck
 
-**Fusée** et **Bouclier** sont disponibles gratuitement pour tout le monde. Choisis librement **jusqu’à quatre cartes différentes** parmi les 14 proposées. L’éclair bleu indique combien d’énergie tu dépenses quand tu joues la carte en combat.
+**Fusée** et **Bouclier** sont disponibles gratuitement pour tout le monde. Choisis librement **jusqu’à quatre cartes différentes** parmi les 17 proposées. L’éclair bleu indique combien d’énergie tu dépenses quand tu joues la carte en combat.
 
 Touche une carte pour ouvrir sa fiche. Elle indique son effet, son bonus doré et son coût en énergie. Balaie l’image vers la gauche ou la droite pour parcourir les cartes. Sur ordinateur, les flèches du clavier fonctionnent aussi. Tu peux fermer la fiche sans changer ta sélection.
 
@@ -16,31 +16,36 @@ Touche une carte pour ouvrir sa fiche. Elle indique son effet, son bonus doré e
 - Si ton deck est plein, sélectionne la carte à remplacer puis confirme.
 - Pour enlever une carte, touche-la dans ton deck puis choisis **Retirer du deck**.
 
-Tu peux partir de Destructeur, Stratège, Survivant ou Chaos, puis adapter ta sélection. **Mes decks** permet de conserver trois configurations dans le navigateur.
+Tu peux partir de Destructeur, Stratège, Survivant, Chaos ou **Cascade**, puis adapter ta sélection. **Mes decks** permet de conserver trois configurations dans le navigateur.
 
 | Cartes | Énergie par utilisation |
 | --- | ---: |
 | Fusée, Bouclier | 0 |
 | Ballon, Ressort, Glaçon, Ancre | 1 |
-| Enclume, Bombe, Gant, Boomerang, Aimant, Essaim | 2 |
-| Tornade, Portail | 3 |
+| Enclume, Bombe, Gant, Boomerang, Aimant, Ricochet, Piment | 2 |
+| Tornade, Portail, Essaim, Filet | 3 |
 | Géant, Échange | 4 |
 
 ### Jouer un tour
 
 1. **Élan** — Glisse dans la zone violette pour régler la direction et la force du saut. Tu peux aussi rester sur place.
-2. **Pouvoir** — Quand tout se fige, touche une carte ● pour la jouer directement. Pour les autres, glisse vers la cible puis relâche. Maintiens le doigt ou le clic sur une carte pour la lire en pause. Tu peux jouer une seule carte par tour, y compris si elle est gratuite.
-3. **Recharge** — Tu gardes toutes les cartes du deck et l’énergie restante. Tu commences la partie avec **3 énergies** et tu en regagnes **2** à chaque nouveau tour, jusqu’à **6**. Une carte grisée coûte plus que ta réserve actuelle.
+2. **Pouvoir** — Quand tout se fige, touche une carte ● pour la jouer directement. Sur les cartes ➤, glisse vers la cible puis relâche. Pour annuler, reviens sur la carte avant de lâcher. Maintiens le doigt ou le clic sur une carte pour la lire en pause. Tu peux jouer une seule carte par tour, y compris si elle est gratuite.
+3. **Recharge** — Tu gardes toutes les cartes du deck et l’énergie restante. Tu commences la partie avec **3 énergies** et tu en regagnes **1** au tour suivant, plus **1** si tu as infligé des dégâts à un adversaire. Tu peux conserver au maximum **6 énergies**. Une carte grisée coûte plus que ta réserve actuelle.
 
-**Bouclier**, **Bombe**, **Tornade** et **Aimant** gardent ton élan. Les pointillés indiquent où te mène le saut en cours. **Ancre** te stoppe. **Essaim** et **Voleur** visent un rival sans te relancer. Avec **Fusée**, tu choisis une nouvelle direction.
+**Bouclier**, **Bombe**, **Piment**, **Filet**, **Tornade** et **Aimant** gardent ton élan. Les pointillés indiquent où te mène le saut en cours. **Ancre** te stoppe et bloque les projections jusqu’à la fin du tour. **Essaim** et **Voleur** visent un rival sans te relancer. Avec **Fusée**, tu choisis une nouvelle direction.
 
-Un choc adverse bloqué avec Bouclier ou Ancre te rapporte une énergie, une fois par tour. Au deuxième tour, tu peux donc avoir 5 énergies après un Bouclier, ou 6 si tu as contré un coup.
+Un choc adverse bloqué avec Bouclier ou Ancre te rapporte une énergie, une fois par tour. Sans autre bonus ni attaque réussie, tu passes donc de 3 à 4 énergies avec un Bouclier et à 5 si tu as contré un coup.
 
 ### Combinaisons
 
-- **Aimant** attire aussi les tonneaux et déclenche leur explosion à proximité.
-- **Enclume** fait céder immédiatement une zone fissurée. Sinon, celle-ci s’écroule en fin de tour.
-- **Gant** ajoute 10 points de dégâts si la victime heurte rapidement une paroi.
+- **Ricochet** accélère sur les trois premiers rebonds. Vise une paroi pour revenir percuter les autres légumes.
+- **Piment** charge ta prochaine collision offensive. Si tu rates, tu gardes la charge.
+- **Filet** lie deux adversaires pour le tour. En duel, la corde te relie à ta cible. Elle peut aussi t’entraîner dans la soupe.
+- **Choc en chaîne** — Un rival projeté peut en percuter un autre. Le lanceur du premier coup récupère les dégâts infligés et le crédit de l’éjection.
+- **Tornade** attire les légumes proches avant de les éjecter.
+- **Aimant** attire les caisses et les tonneaux et déclenche leur explosion à proximité.
+- **Enclume** traverse un sol mince et fait céder immédiatement une zone fissurée. Sinon, celle-ci s’écroule en fin de tour.
+- **Gant** ajoute 16 points de dégâts si la victime heurte rapidement une paroi.
 - **Ressort** ajoute 8 points de dégâts et une poussée lors d’une percussion en plein vol.
 
 ### Lire les intentions
@@ -49,13 +54,13 @@ Les intentions adverses sont masquées par défaut. Tu vois le mouvement déjà 
 
 ### Mort subite
 
-La soupe commence à monter à la fin du cinquième tour. La ligne rouge annonce son prochain niveau, et la visée prévient si tu atterris dessous. Si tous les derniers légumes tombent au même tour, ils se départagent sur une île sans caisses, avec **150 % de dégâts** et **6 énergies**. La soupe monte dès le premier tour de mort subite. Après deux tours, le survivant le moins blessé gagne. Les dégâts infligés en mort subite, puis le hasard départagent les ex æquo. Si tout le monde tombe à nouveau, le dernier à toucher la soupe gagne.
+La soupe commence à monter à la fin du cinquième tour. La ligne rouge annonce son prochain niveau, et la visée prévient si tu atterris dessous. Si tous les derniers légumes tombent au même tour, ils se départagent sur une île sans caisses, avec **150 % de dégâts** et **6 énergies**. La soupe monte dès le premier tour de mort subite. Si plusieurs légumes survivent, le moins blessé gagne après deux tours de mort subite, ou un seul si l’égalité survient au tour 7 ou plus tard. Les dégâts infligés en mort subite, puis le hasard départagent les ex æquo. Si tout le monde tombe à nouveau, le dernier à toucher la soupe gagne.
 
 En solo, dans tous les modes, la fin de partie passe en très accéléré dès que tu es éliminé, puis l’écran de fin affiche ta place.
 
 ### Dégâts et projections
 
-Tu commences à **0 % de dégâts**. Chaque coup reçu augmente ce compteur et te rend plus facile à éjecter. Le multiplicateur près du portrait indique la poussée du prochain coup par rapport au même coup reçu à 0 %. La distance parcourue dépend aussi de ton élan, des obstacles et de l’angle du choc.
+Tu commences à **0 % de dégâts**. Chaque coup reçu augmente ce compteur et te rend plus facile à éjecter. Pendant la visée, le pourcentage au-dessus de chaque légume indique son cumul. Dès 80 %, la traînée des vols rapides devient rouge. Le tableau compare la poussée au même coup reçu à 0 %. La distance parcourue dépend aussi de ton élan, des obstacles et de l’angle du choc.
 
 | Dégâts avant le coup | Poussée |
 | ---: | ---: |
@@ -71,7 +76,7 @@ Les plateformes basses destructibles amortissent les premières chutes. L’obje
 
 ### Ramasser une caisse
 
-Traverse la caisse avec ton légume. Sa couleur et son symbole annoncent le type de bonus.
+Traverse la caisse avec ton légume. Sa couleur et son symbole annoncent le type de bonus. Une ombre indique la prochaine livraison. Les explosions peuvent déplacer les caisses. Les dorées privilégient les endroits exposés. Au tour 4, une légendaire est garantie hors mort subite. Les probabilités ci-dessous concernent les livraisons ordinaires.
 
 | Caisse | Probabilité | Effet |
 | --- | ---: | --- |
@@ -164,7 +169,7 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 
 ## Vérifier Catapulte
 
-Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, les projections selon les dégâts, la cuisson, les decks, l’énergie, les caisses, les contres, les variantes normales et dorées et les huit légendaires. Ajoute `36` à la commande pour simuler 36 parties de deux à quatre joueurs dans les cinq univers en portrait et paysage.
+Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, les projections selon les dégâts, la cuisson, les decks, l’énergie, les caisses, les contres, les chocs en chaîne, les liens du Filet, les variantes normales et dorées et les huit légendaires. Ajoute `36` à la commande pour simuler 36 parties de deux à quatre joueurs dans les cinq univers en portrait et paysage.
 
 Lance `node tests/arenes.cjs` pour vérifier le placement, la prévision et les effets sur 100 arènes.
 

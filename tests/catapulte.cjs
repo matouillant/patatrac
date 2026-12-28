@@ -46,7 +46,7 @@ assert.ok(Elan.knockback(300)>3.5 && Elan.knockback(1000)<4);
   const copy=s.clone();copy.hurt(copy.chars[1],5,0);
   assert.equal(b.damage,117);
   s.round=1;const force=s.impulse(b);
-  s.round=6;assert.equal(s.impulse(b),force);
+  s.round=6;assert.ok(s.impulse(b)>force);
   b.shield=1;s.hitPower(a,b,1,0,660,15);
   assert.equal(b.damage,117);assert.equal(b.shield,0);
 }
@@ -114,8 +114,8 @@ for(const bad of [null,['fusee'],['bouclier'],['mine'],['inconnu'],['gant','gant
     assert.ok(f.events.some(e=>e.t==='power'));
     assert.equal(f.chars[0].energy,0);
   }
-  settle(s,[]);assert.equal(c.energy,5);
-  s.nextCrate=null;flight(s,[]);settle(s,[]);assert.equal(c.energy,6);
+  settle(s,[]);assert.equal(c.energy,4);
+  s.nextCrate=null;flight(s,[]);settle(s,[]);assert.equal(c.energy,5);
 }
 function pick(s,c,kind,card){
   s.crates=[{x:c.x,y:c.y,ground:true,kind,card}];
@@ -259,7 +259,7 @@ for(const [energy,dam,gain,heat] of [[5,40,1,25],[6,9,0,9],[0,30,3,25]]){
   a.k='gant';s.hitPower(a,b,-1,0,660,15);
   const before=b.damage,rail=s.railParts[0];
   Object.assign(b,{x:10,y:(rail.top+rail.bottom)/2,vx:-500});s.rails(b,60);
-  assert.equal(b.damage,before+10);
+  assert.equal(b.damage,before+16);
   assert.deepEqual(s.events.filter(e=>e.t==='combo').map(e=>e.name),['Rebond aérien','Baril aimanté','Coup de mur']);
 }
 // Une copie avancée jusqu'à l'arrêt sur image donne exactement le même monde.
@@ -288,8 +288,56 @@ for(const who of [[0,1,2,3],[1,3]]){
   for(let seed=1;seed<40;seed++){const s=arena(seed);for(const c of s.chars)Object.assign(c,{round:2,fell:3});won.add(s.lastFallen().id);}
   assert.equal(won.size,4);
 }
-console.log('Intentions, duel et départage OK');
-console.log('Decks, énergie, caisses, projections, cuisson, contres, prévisions, 32 variantes et 8 légendaires OK');
+// Une cible qui percute un troisième légume prolonge le coup du lanceur.
+{
+  const s=arena(),[a,b,c]=s.chars;
+  for(const [i,o] of [a,b,c].entries())Object.assign(o,{x:100+i*40,y:60,vx:0,vy:0,ground:false});
+  s.hitPower(a,b,1,0,1050,15);s.bump(b,c);
+  assert.ok(c.damage>10 && c.lastHit===a.id);
+  assert.ok(s.events.some(e=>e.t==='chain' && e.count===2 && e.id===a.id));
+  s.scald(c);
+  assert.equal(a.kills,1);
+  assert.ok(s.events.some(e=>e.t==='die' && e.by===a.id && e.chain));
+  s.finish();assert.deepEqual([a.energy,b.energy],[5,4]);
+}
+// La charge survit à un tour sans choc et ne s'applique qu'une fois.
+{
+  const s=arena(),[a,b]=s.chars;
+  a.hand.push({k:'piment',or:false});
+  a.spice=1;s.rest(a);assert.equal(a.spice,1);
+  assert.ok(!Elan.usable(a,a.hand.length-1));
+  Object.assign(a,{x:121,y:50,vx:530,vy:0,ground:false});
+  Object.assign(b,{x:161,y:50,vx:0,vy:0,ground:false});
+  s.bump(a,b);assert.ok(b.damage>=14);assert.equal(a.spice,0);assert.ok(Elan.usable(a,a.hand.length-1));
+  Object.assign(a,{ric:3,vx:500,vy:0});
+  for(let n=2;n>=0;n--){const v=a.vx;s.rebound(a,v);assert.ok(a.vx>v);assert.equal(a.ric,n);}
+}
+// Les essais des bots ne doivent pas attacher les légumes dans la vraie partie.
+{
+  const s=arena(913,['filet']);flight(s,[]);
+  const copy=s.clone();copy.play([{i:2,u:{x:1,y:0}}]);
+  assert.equal(copy.links.length,1);assert.equal(s.links.length,0);
+}
+// En duel le lanceur prend le risque de se faire tirer avec sa cible.
+{
+  const s=arena(),[a,b]=s.chars;
+  s.chars.length=2;
+  Object.assign(a,{x:100,y:120,vx:0,vy:0});Object.assign(b,{x:580,y:120,vx:0,vy:0});
+  const link=s.tie(a,{x:1,y:0},false);
+  assert.deepEqual([link.a,link.b],[b.id,a.id]);
+  s.links=[link];s.tension();assert.ok(a.vx>0 && b.vx<0);
+  a.alive=false;s.tension();assert.equal(s.links.length,0);
+}
+{
+  const s=arena(),[a,b]=s.chars;
+  s.round=2;flight(s,[]);assert.equal(s.nextCrate.kind,'rare');
+  assert.ok(Elan.LEGENDS.includes(s.nextCrate.card));
+  a.pull=300;s.crates=[{x:a.x+125,y:a.y,ground:true}];s.magnets(a);
+  assert.ok(!s.crates[0].ground && s.crates[0].vx<0);
+  s.round=7;s.startDuel([a,b]);assert.equal(s.duelEnd,8);
+}
+console.log('Intentions, duel, départage, chaînes, recharge, caisses et pouvoirs 3.5 OK');
+console.log('Decks, énergie, caisses, projections, cuisson, contres, prévisions, 38 variantes et 8 légendaires OK');
 if(Number(process.argv[2])>0){
 const games=Number(process.argv[2]||30), rows=[];
 const T=Date.now();
