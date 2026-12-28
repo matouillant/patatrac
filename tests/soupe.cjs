@@ -40,18 +40,71 @@ for(const [Mode,fast] of [[Elan,false],[Sim,false],[Sim,true]]){
   }
   {
     const s=arena();s.mask.fill(0);
+    assert.equal(s.railParts.length,4);
     for(const dir of [-1,1]){
-      const x=dir<0?R:s.W-R;
-      const b={x,y:80,vx:400*dir,vy:0,rub:0};
-      s.stepBody(b);assert.ok(b.vx*dir<0);
-      Object.assign(b,{x,y:s.soup-90,vx:400*dir});
-      s.stepBody(b);assert.ok(b.vx*dir>0);
+      const x=dir<0?R:s.W-R, edge=dir<0?0:s.W;
+      const parts=s.railParts.filter(p=>p.x===edge);
+      assert.ok(parts.reduce((v,p)=>v+p.bottom-p.top,0)<s.soup*.36);
+      for(const y of [-20,40,.44*s.soup,s.soup-90]){
+        const b={x,y,vx:400*dir,vy:0,rub:0};
+        s.stepBody(b);assert.ok(b.vx*dir>0);
+      }
+      for(const p of parts){
+        const y=(p.top+p.bottom)/2, old=s.brokenRails;
+        const b={x,y,vx:400*dir,vy:0,rub:0};
+        s.stepBody(b);assert.ok(b.vx*dir<0);
+        assert.equal(s.brokenRails,old);
+        const c=s.chars[0];
+        Object.assign(c,{x,y,vx:400*dir,vy:0,ground:false});
+        s.stepBody(c);assert.ok(c.vx*dir<0);
+        assert.equal(s.brokenRails,old|p.bit);
+        Object.assign(c,{x,y,vx:400*dir,vy:0});
+        s.stepBody(c);assert.ok(c.vx*dir>0);
+        s.breakRails(p.bit);
+      }
+    }
+    assert.equal(s.events.filter(e=>e.t==='shatter').length,4);
+    assert.equal(s.brokenRails,15);
+    if(!s.elan){
+      const o=arena();o.load(JSON.parse(JSON.stringify(s.state())));
+      assert.equal(o.brokenRails,15);
     }
     if(s.elan){
       const c=s.chars[0];c.y=s.soup-60;
       const p=s.path(c,{k:'ressort',u:{x:0,y:1}});
       assert.ok(p.fall && p.fall<10);
     }
+  }
+  {
+    const s=arena(), p=s.railParts[0],y=(p.top+p.bottom)/2;
+    s.mask.fill(0);
+    const c=s.chars[0];
+    Object.assign(c,{x:65,y,ground:false,vx:0,vy:0});
+    if(s.elan){
+      const v={x:-690,y:0};
+      const forecast=s.path(c,{v},.2);
+      assert.ok(forecast[3][0]>R);
+      assert.equal(forecast.breaks,p.bit);
+      const bomb=s.path(c,{k:'bombe',u:{x:-1,y:0}},.2);
+      assert.equal(bomb.breaks,p.bit);
+      assert.ok(bomb[3][0]<0);
+      const copy=s.clone();
+      copy.unleash(copy.chars[0],{k:'bombe',u:{x:-1,y:0}});
+      assert.equal(copy.brokenRails,p.bit);
+    }else{
+      const shot={w:'tomate',x:10,y,vx:-400,vy:0,r:8,age:0};
+      assert.equal(s.flight(shot,[],true),'boom');
+    }
+    assert.equal(s.brokenRails,0);
+    s.explode('tomate',35,y,0);
+    assert.equal(s.brokenRails,p.bit);
+    if(s.elan){
+      Object.assign(c,{x:65,y,vx:0,vy:0});
+      const path=s.path(c,{v:{x:-690,y:0}},.2);
+      assert.ok(path[3][0]<0);
+    }
+    s.soup=s.railParts[1].top;
+    assert.equal(s.railAt(0,s.soup,0),undefined);
   }
   console.log(Mode===Elan?'Catapulte':fast?'Éclair':'Classique','OK');
 }

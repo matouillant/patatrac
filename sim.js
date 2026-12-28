@@ -99,6 +99,10 @@ class Sim {
     this.mask = new Uint8Array(W * H);
     this.lands = [];
     this.soup = H - (menu ? 34 : 70);
+    this.brokenRails=0;
+    this.railParts=[0,W].flatMap((x,side)=>[.18,.53].map((t,j)=>({
+      x,top:t*this.soup,bottom:(t+.17)*this.soup,bit:1<<(2*side+j)
+    })));
     this.nextCrate = null; this.round = 0; this.phase = 'plan'; this.t = 0;
     this.projs = []; this.crates = []; this.events = []; this.log = [[]];
     const spots = this.makeLevel(players.length);
@@ -299,16 +303,45 @@ class Sim {
       let n = this.touch(b.x, b.y, R); for (let q = 0; q < 8 && n; q++) { b.x += n[0]; b.y += n[1]; n = this.touch(b.x, b.y, R); }
     }
   }
-  // Les bandes latérales ne protègent que la partie haute. Les sorties basses restent ouvertes.
-  get railBottom(){ return this.soup - clamp(this.H*.21,130,215); }
-  rails(b){
-    if(b.y>=this.railBottom || b.hook || this.railBottom<32)return;
-    const dir=b.x<R && b.vx<0?1:b.x>this.W-R && b.vx>0?-1:0;
+  // Chaque tronçon reste à sa place quand la soupe monte. Une brèche dure toute la partie.
+  railEnd(part){return Math.min(part.bottom,this.soup-12);}
+  railAt(x,y,r,broken=this.brokenRails){
+    if(x>r && x<this.W-r)return;
+    for(const p of this.railParts){
+      if(!(broken&p.bit) && Math.abs(x-p.x)<=r && y>=p.top && y<=this.railEnd(p))return p;
+    }
+  }
+  railsInBlast(x,y,r){
+    let mask=0;
+    for(const p of this.railParts){
+      const end=this.railEnd(p);
+      if(end>p.top && Math.hypot(x-p.x,y-clamp(y,p.top,end))<=r) mask|=p.bit;
+    }
+    return mask & ~this.brokenRails;
+  }
+  breakRails(mask){
+    for(const p of this.railParts){
+      if(!(mask&p.bit) || (this.brokenRails&p.bit))continue;
+      this.brokenRails|=p.bit;
+      this.events.push({t:'shatter',x:p.x,y:(p.top+this.railEnd(p))/2,h:this.railEnd(p)-p.top});
+    }
+  }
+  rails(b,prevX){
+    if(b.hook || (b.x>R && b.x<this.W-R))return;
+    // Un légume déjà sorti par une ouverture ne peut pas rebondir de l'extérieur.
+    const dir=b.x<=R && prevX>=R && b.vx<0?1:b.x>=this.W-R && prevX<=this.W-R && b.vx>0?-1:0;
     if(!dir)return;
+    const p=this.railAt(dir>0?0:this.W,b.y,0,b.previewBroken);
+    if(!p)return;
     b.x=dir>0?R:this.W-R;
     b.vx=dir*clamp(Math.abs(b.vx)*.62,180,740);
     if(b.drill>0){b.drill=0;b.ux=-b.ux;}
-    if(b.id!==undefined)this.events.push({t:'rail',x:b.x,y:b.y,id:b.id});
+    if(b.id===undefined){
+      b.previewBroken=(b.previewBroken??this.brokenRails)|p.bit;
+    }else{
+      this.events.push({t:'rail',x:b.x,y:b.y,id:b.id});
+      this.breakRails(p.bit);
+    }
   }
   stepBody(b) {
     if (b.hook) return this.haul(b);
@@ -320,8 +353,9 @@ class Sim {
     b.vy = Math.min(b.vy + this.G * DT, 1100);
     const k = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vy) * DT / 4));
     for (let i = 0; i < k; i++) {
+      const prevX=b.x;
       b.x += b.vx * DT / k; b.y += b.vy * DT / k;
-      this.rails(b);
+      this.rails(b,prevX);
       let n = this.touch(b.x, b.y, R);
       if (!n) continue;
       const [nx, ny] = n;
@@ -391,6 +425,7 @@ class Sim {
     for (let i = 0; i < k; i++) {
       p.x += p.vx * DT / k; p.y += p.vy * DT / k;
       if (p.y > this.soup + 6) return 'soup';
+      if(this.railAt(p.x,p.y,p.r))return 'boom';
       if (!W.fuse) for (const c of chars) {
         if (c.id === p.owner && p.age < .3) continue;
         if ((c.x - p.x) ** 2 + (c.y - 5 - p.y) ** 2 < (R + p.r) ** 2) return 'boom';
@@ -443,6 +478,7 @@ class Sim {
   explode(w, x, y, owner, scale = 1) {
     const K = WEAPONS[w], ev = { t: 'boom', w, x, y, r: K.r * scale, owner, hits: [] };
     this.events.push(ev);
+    this.breakRails(this.railsInBlast(x,y,ev.r));
     if (w === 'artichaut') {
       this.carveRect(x - K.r, y - ARM, x + K.r, y + ARM);
       this.carveRect(x - ARM, y - K.r, x + ARM, y + K.r);
@@ -708,13 +744,13 @@ class Sim {
   /** Le coup fatal de cette manche, s'il y en a un : { i: numéro du pas, x, y, id }. Sert au ralenti. */
   finale(plans) { let last = null; const st = this.forecast(plans, (o, i) => { for (const e of o.events) if (e.t === 'die') last = { i, x: e.x, y: e.y, id: e.id }; }); return st.p === 'over' ? last : null; }
   state() {
-    return { r: this.round, p: this.phase, w: this.winner ?? -1, s: this.soup, n: this.nextCrate, q: this.rand.state(), cuts: this.log[this.round], k: this.crates.map(k => ({ ...k })), o: this.props.map(({ k, x, y, ground }) => ({ k, x, y, ground, fuse: 0, by: -1 })), v: this.wind, m: this.meteors,
+    return { rails:this.brokenRails, r: this.round, p: this.phase, w: this.winner ?? -1, s: this.soup, n: this.nextCrate, q: this.rand.state(), cuts: this.log[this.round], k: this.crates.map(k => ({ ...k })), o: this.props.map(({ k, x, y, ground }) => ({ k, x, y, ground, fuse: 0, by: -1 })), v: this.wind, m: this.meteors,
       c: this.chars.map(c => ({ x: c.x, y: c.y, hp: c.hp, rescue:c.rescue, fly:c.fly && {...c.fly}, alive: c.alive, ground: c.ground, dealt: c.dealt, kills: c.kills, round: c.round, ammo: STOCK.map(w => c.ammo[w] === Infinity ? -1 : c.ammo[w]) })) };
   }
   /** Deux navigateurs peuvent différer d'un cheveu : le terrain n'est refait que si l'écart se voit. */
   same(st) { const a = this.log[this.round], b = st.cuts; return this.round === st.r && a.length === b.length && a.every((u, i) => u.length === b[i].length && u.every((v, j) => Math.abs(v - b[i][j]) < .6)); }
   load(st) {
-    Object.assign(this, { round: st.r, phase: st.p, winner: st.w, soup: st.s, nextCrate: st.n, crates: st.k.map(k => ({ ...k })), props: st.o.map(k => ({ ...k })), wind: st.v, meteors: st.m, projs: [] }); this.rand.load(st.q);
+    Object.assign(this, { brokenRails:st.rails||0, round: st.r, phase: st.p, winner: st.w, soup: st.s, nextCrate: st.n, crates: st.k.map(k => ({ ...k })), props: st.o.map(k => ({ ...k })), wind: st.v, meteors: st.m, projs: [] }); this.rand.load(st.q);
     st.c.forEach((q, i) => { const c = this.chars[i], { ammo, ...rest } = q; Object.assign(c, rest, { vx: 0, vy: 0, dying: 0, hook: null }); STOCK.forEach((w, k) => { c.ammo[w] = ammo[k] < 0 ? Infinity : ammo[k]; }); });
   }
   /** Refait le terrain depuis le début, à partir des trous de chaque manche. */

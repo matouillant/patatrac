@@ -11,10 +11,12 @@ try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-2') || '{}'))
 if (set.games < 0) set.games = set.tut >= 2 || set.recent.length ? 9 : 0; // qui a déjà joué garde tout son arsenal, sans tutoriel
 if (!set.mode || set.release!==22) set.mode='catapulte';
 set.release=22;
-const capacity=()=>4+2*Math.min(2,set.cat);
+// Reprendre la sélection existante à la migration, puis garder deux listes indépendantes.
+if(!set.fixedSelection)set.fixedSelection=(set.selection||[]).slice(0,4);
+const capacity=()=>set.drawMode?4+2*Math.min(2,set.cat):4;
 const favorite=()=>FAVORI[set.skins[0].v] || 'enclume';
 const defaults=['enclume','bombe','fusee','ballon','bouclier','gant','tornade','portail'];
-const pool=()=>Elan.deck(favorite(),[...(set.selection||[]), ...defaults],capacity());
+const pool=()=>Elan.deck(favorite(),[...((set.drawMode?set.selection:set.fixedSelection)||[]), ...defaults],capacity());
 const cookingLabels=['Cru','Al dente','Bien cuit','Purée'];
 const heat=['#49ce82','#ffc934','#ff8339','#ff344e'];
 const DEBUT = ['tomate', 'citrouille', 'carotte', 'pois', 'asperge', 'noix', 'saut', 'ressort', 'grappin'], ECOLE = ['tomate', 'citrouille', 'carotte', 'saut'];
@@ -135,7 +137,7 @@ function newSpec(menu, players = 4, net = false) {
   if (menu) { H = 260; W = Math.round(clamp(260 * r.w / r.h, 420, 1600)); } else [W, H] = worldSize(r.h / r.w, players, set.mode === 'eclair');
   const elan = !menu && !net && set.mode === 'catapulte'; if (elan) [W, H] = r.h / r.w >= .95 ? [742, Math.round(clamp(742 * r.h / r.w, 860, 1040))] : [1344, 690]; // petite arène : tout le monde est à portée
   const u = set.uni === 'hasard' ? pick(UNI.filter(x => x.id !== G.lastU)).id : set.uni; if (!menu) G.lastU = u;
-  return { seed: Math.floor(Math.random() * 2 ** 31), uni: u, pal: rnd() < .6 ? 0 : 1, W, H, avoid: set.recent, fast: !menu && set.mode === 'eclair', elan, ...(elan && { cartes:capacity(), fav:favorite(), selection:pool() }) };
+  return { seed: Math.floor(Math.random() * 2 ** 31), uni: u, pal: rnd() < .6 ? 0 : 1, W, H, avoid: set.recent, fast: !menu && set.mode === 'eclair', elan, ...(elan && { fixed:!set.drawMode, cartes:capacity(), fav:favorite(), selection:pool() }) };
 }
 /** Habille les joueurs. list[i] = { v, h } choisi, ou null pour un bot : il prend un légume encore libre et parfois un accessoire. Chacun a sa couleur. */
 function dress(list, seed) {
@@ -194,6 +196,8 @@ function goal() {
       if(p.vise?.zone) pts.push(at(p.vise.zone));
     }
     if(s.phase==='freeze' && !p?.path) for(const v of G.vel||[]) pts.push(...v.pts);
+    // En visée, garder visibles les ouvertures des deux côtés.
+    if(G.mode==='plan')pts.push([0,Math.min(s.railParts[0].top,s.soup)],[s.W,s.soup-45]);
     pts.push([s.W/2,s.soup-45]);
     const f=frameOn(pts,100);
     // Inclure aussi les excursions en dehors des bords de l'arène.
@@ -376,6 +380,15 @@ function handle(e) {
     case 'bump': Snd.bounce(); word('Pousse-toi !', e.x, e.y - 50, '#ffffff', 20, .5); break;
     case 'clash': word('Collision !', e.x, e.y - 60, '#ffffff', 24); break;
     case 'dig': Snd.noise(.45, 500, .3, 300); break;
+    case 'shatter': {
+      const d=e.x===0?1:-1;
+      Snd.noise(.17,1600,.18,350);
+      for(let i=0;i<N(14);i++)fx('drop',e.x,e.y+rnd(-.5,.5)*e.h,{
+        vx:d*rnd(35,240),vy:rnd(-230,80),g:780,l:rnd(.28,.65),s:rnd(.34,.8),e:.06,
+        c:pick([0x4eefff,0xffffff,0xffcb43]),d:36});
+      word('CRAC !',e.x+d*62,e.y-16,'#ffe273',22,.68);
+      break;
+    }
     case 'rail':
       if(G.who[e.id]==='j')Snd.bounce();
       fx('ring',e.x,e.y,{s:.16,e:1.02,l:.28,c:0x91ffff,d:35});
@@ -431,7 +444,7 @@ const RINGS={
   banquise:{name:'Bourrasque',note:'Le vent te propulse dans le sens des flèches.',hint:'Accélération',light:0x83edff,dark:0x1362c6},
   volcan:{name:'Geyser',note:'Le jet te relance vers le haut et ralentit ta course horizontale.',hint:'Propulsion verticale',light:0xffcf48,dark:0xd33818},
   lune:{name:'Trou de ver',note:'Entre dans un anneau pour ressortir par l’autre avec la même vitesse.',hint:'Téléportation',light:0xdba0ff,dark:0x6432c8},
-  bonbons:{name:'Dragée',note:'Une carte ordinaire de ta main devient dorée.',hint:'Carte dorée',light:0xff9adc,dark:0xc53583}
+  bonbons:{name:'Dragée',note:'Un de tes pouvoirs devient doré.',hint:'Pouvoir doré',light:0xff9adc,dark:0xc53583}
 };
 function ringEffect(kind,c,r){
   if(kind==='potager' && c.hp===100)return 'Bouclier';
@@ -514,7 +527,7 @@ function ringAssist(index){
   const i=index??routes.findIndex(Boolean), v=routes[i];
   Snd.tap();
   if(p.assist===i){
-    pull(0,0); $('hint').textContent='1 · Glisse pour t’élancer';return;
+    pull(0,0); $('hint').textContent=launchHint();return;
   }
   if(!v){pull(0,0); $('hint').textContent='Anneau hors de portée';return;}
   pull(v.x*PULL/sim.vMax,v.y*PULL/sim.vMax);
@@ -525,25 +538,32 @@ function ringAssist(index){
   $('hint').textContent=fallsBeforeChoice(p)?waterRisk(c):ringEffect(sim.arenaKind,c,sim.rings[i])+' · Confirme avec Partir';
 }
 
-// Les chevrons montrent le sens du rebond. Sous les embouts, les côtés sont ouverts.
+// Géométrie partagée avec les collisions. Le tracé orange annonce une casse pendant la visée.
 function drawRails(g){
-  const sim=G.sim, bottom=sim.railBottom;
-  if(G.mode==='menu'||bottom<32)return;
-  const z=clamp(1/V.z,.78,1.8),top=Math.min(0,V.y-20);
-  for(const d of [1,-1]){
-    const x=d>0?0:sim.W;
-    if(x<V.x-30||x>V.x+V.w+30)continue;
-    g.lineStyle(10*z,0x211c42,.76).lineBetween(x,top,x,bottom);
-    g.lineStyle(6*z,0x23aecc,1).lineBetween(x,top,x,bottom);
-    g.lineStyle(2*z,0xbaffff,.92).lineBetween(x+2*d*z,top,x+2*d*z,bottom);
-    for(let y=bottom-32*z;y>Math.max(top,V.y-14);y-=74*z){
-      for(const [w,col] of [[6,0x211c42],[3,0xbbffff]]) {
-        g.lineStyle(w*z,col,.97);
-        for(const m of [-1,1])g.lineBetween(x,y+8*m*z,x+9*d*z,y);
+  const sim=G.sim;
+  if(G.mode==='menu')return;
+  const z=clamp(1/V.z,.78,1.8);
+  const plan=G.mode==='plan' && !G.paused && G.plan;
+  const path=plan?.path;
+  const planned=path && (plan.beat===2 || path.firstBreak<=Math.ceil(sim.gel/DT)) ? path.breaks : 0;
+  for(const p of sim.railParts){
+    const {x,top}=p,bottom=sim.railEnd(p),d=x===0?1:-1;
+    if((sim.brokenRails&p.bit)||bottom<=top||x<V.x-30||x>V.x+V.w+30)continue;
+    const warning=planned&p.bit;
+    g.lineStyle(10*z,0x211c42,.9).lineBetween(x,top,x,bottom);
+    g.lineStyle(6*z,warning?0xff653b:0x23aecc,1).lineBetween(x,top,x,bottom);
+    g.lineStyle(2*z,warning?0xffda73:0xbaffff,1).lineBetween(x+2*d*z,top,x+2*d*z,bottom);
+    const y=(top+bottom)/2;
+    if(bottom-top>28*z){
+      for(const [w,col] of [[6,0x211c42],[3,warning?0xffcf56:0xbbffff]]){
+        g.lineStyle(w*z,col,1);
+        for(const m of [-1,1])g.lineBetween(x,y+7*m*z,x+8*d*z,y);
       }
     }
-    g.fillStyle(0x211c42,1).fillCircle(x,bottom,8*z);
-    g.fillStyle(0xffcb43,1).fillCircle(x,bottom,5*z);
+    for(const ty of [top,bottom]){
+      g.fillStyle(0x211c42,1).fillCircle(x,ty,6*z);
+      g.fillStyle(warning?0xff653b:0xffcb43,1).fillCircle(x,ty,3.8*z);
+    }
   }
 }
 function safetyBadge(g,x,y,z){
@@ -856,7 +876,7 @@ function lesson() {
   Snd.on(); if (G.busy) return; const r = region(), tall = innerHeight > innerWidth; set.tut = 0; begin(['j', 'bot'], { seed: 7, uni: 'potager', pal: 0, W: tall ? 760 : 1000, H: tall ? 900 : 620, avoid: [], tuto: true, arms: ECOLE });
 }
 /** Mode Catapulte : seul contre des bots pour l'instant. */
-function launchElan() { if (set.vu !== 232) return show('elanHelp', true); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
+function launchElan() { if (set.vu !== 234) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
 function start() { if (set.mode === 'catapulte') { Snd.on(); return launchElan(); } if (!set.games && set.local === 1) return lesson(); Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
 /** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
 function begin(who, spec, names, skins) {
@@ -864,7 +884,7 @@ function begin(who, spec, names, skins) {
   G.names = names || null; G.result = null; G.best = G.fin = null; G.dead = []; G.kegs = 0; G.n = 0;
   G.game = (G.game || 0) + 1; G.who = who; G.humans = who.filter(k => k === 'j').length; G.paused = false; G.lastW = {}; G.lastF = {}; G.plan = null; G.view = 'auto'; G.look = null; hot.length = 0;
   for (const i of ['menu', 'end', 'pass', 'opts']) show(i, false); show('play-ui', true); $('hud').innerHTML = '<div class="who"></div>'; $('hud').dataset.k = ''; arms({ ammo: {} }); $('panel').classList.add('down'); $('panel').classList.toggle('elan', spec ? !!spec.elan : set.mode === 'catapulte' && !G.net); G.mode = 'intro'; G.fz = G.stop = 0; G.vel = null;
-  spec = spec || newSpec(false, who.length); if (!G.net && !spec.tuto && G.humans === 1 && set.games < 3) spec.arms = DEBUT; /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; G.tuto = !!spec.tuto; breeze(); G.tuto ? say('Première leçon', 1600) : spec.elan ? say(G.level, 1500, set.neuf ? 'Deux places de plus dans ton jeu !' : 'Anneaux · '+RINGS[G.sim.arenaKind].name) : say(G.level, spec.fast ? 1500 : 2100, spec.arms || set.games !== 3 || G.net ? `${G.U.note} · soupe de ${G.B.soupName}` : 'Tout l’arsenal est débloqué !'); if (!spec.elan && !spec.arms && set.games === 3) { set.games = 4; save(); } G.wait = spec.elan ? 1.2 : spec.fast ? 1.4 : 1.9; G.mode = 'intro';
+  spec = spec || newSpec(false, who.length); if (!G.net && !spec.tuto && G.humans === 1 && set.games < 3) spec.arms = DEBUT; /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; G.tuto = !!spec.tuto; breeze(); G.tuto ? say('Première leçon', 1600) : spec.elan ? say(G.level, 1500, set.drawMode && set.neuf ? 'Deux places de plus dans ta pioche !' : 'Anneaux · '+RINGS[G.sim.arenaKind].name) : say(G.level, spec.fast ? 1500 : 2100, spec.arms || set.games !== 3 || G.net ? `${G.U.note} · soupe de ${G.B.soupName}` : 'Tout l’arsenal est débloqué !'); if (!spec.elan && !spec.arms && set.games === 3) { set.games = 4; save(); } G.wait = spec.elan ? 1.2 : spec.fast ? 1.4 : 1.9; G.mode = 'intro';
 }
 function newRound() {
   const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.dead = []; G.kegs = 0; G.fin = null; breeze(); G.think = G.tuto ? [] : cs.filter(c => G.who[c.id] === 'bot' && (!G.net || Net.host)).map(c => c.id); if (G.net) { Net.round(); document.querySelectorAll('#hud .ok').forEach(e => e.classList.remove('ok')); } G.queue = cs.filter(c => G.who[c.id] === 'j' && (c.alive || !G.sim.elan)).sort((a, b) => b.alive - a.alive).map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0 && !G.sim.elan;
@@ -878,11 +898,13 @@ function frozen() {
 }
 function planElan() {
   const c = G.sim.chars[G.cur], two = G.sim.phase === 'freeze'; hold=padMove=null;pad.classList.remove('on'); G.plan = { elan: true, beat: two ? 2 : 1, first: 'jump', m: 'saut', wait: 0 }; G.mode = 'plan'; G.step = 1; G.drag = G.knob = null; G.gens = {}; G.reach = null;
-  G.left = G.full = set.essai < 3 ? Infinity : (two?13:10); $('panel').classList.remove('down', 'ghost'); $('pad').dataset.b = two ? 2 : 1; $('pad').classList.remove('busy'); $('hold').textContent = 'Rester'; two ? hand4(c) : jeu4(c); draft(c); pull(0, 0);
-  if (two || !G.fus) $('hint').textContent = two ? playTip : '1 · Glisse pour t’élancer'; hud();
+  $('pad').classList.toggle('fixed',G.sim.fixed);
+  G.left = G.full = set.essai < 3 ? Infinity : (two?13:10); $('panel').classList.remove('down', 'ghost'); $('pad').dataset.b = two ? 2 : 1; $('pad').classList.remove('busy'); $('hold').textContent = 'Rester'; if(two)hand4(c);else if(!G.sim.fixed)jeu4(c);else G.fus=null; draft(c); pull(0, 0);
+  if (two || !G.fus) $('hint').textContent = two ? playTip : launchHint(); hud();
 }
 const dore = k => `${CARTES[k].name} doré${CARTES[k].fem ? 'e' : ''}`;
 const pic = q => thumb('power', q.k, '');
+const launchHint=()=>G.sim.fixed?'Vise le terrain ou touche un anneau':'1 · Glisse pour t’élancer';
 const playTip='Touche pour lire · Glisse pour jouer';
 const rulesCard={
   enclume:['Vise le sol près d’un rival. Le choc à l’arrivée le projette.', 'Le séisme à l’arrivée frappe plus fort et plus loin.'],
@@ -901,6 +923,12 @@ const rulesCard={
   gant:['Vise un rival proche pour le frapper devant toi.', 'Tu donnes un deuxième coup juste après le premier.'],
   retour:['Tu pars dans la direction visée puis tu reviens au point de départ.', 'Tu frappes beaucoup plus fort sur le trajet du retour.'],
   essaim:['Vise un rival. Un insecte le poursuit pour le piquer.', 'Un deuxième insecte poursuit un autre rival s’il y en a un.']
+};
+const purpose={
+  enclume:'Frappe au sol',bombe:'Explose ici',fusee:'Fonce tout droit',ballon:'Remonte et plane',
+  ressort:'Rebondis au sol',geant:'Fonce et écrase',aimant:'Attire les rivaux',echange:'Prends sa place',
+  bouclier:'Bloque un choc',ancre:'Reste sur place',tornade:'Repousse autour',glace:'Crée un sol',
+  portail:'Traverse un mur',gant:'Frappe devant',retour:'Fais demi-tour',essaim:'Vise un rival'
 };
 const cardName=q=>q.or?dore(q.k):CARTES[q.k].name;
 function namedCard(k){
@@ -932,8 +960,8 @@ function draft(c) {
   b.hidden=true;
   result.hidden=false;
   const {gold,replaced}=c.bonus||{};
-  label.textContent=gold?'Doublon !':'2 · Joue une carte';
-  result.textContent=gold?'★ '+dore(gold):replaced?'✓ Carte remplacée':'★ Main dorée';
+  label.textContent=G.sim.fixed?'2 · Choisis un pouvoir':gold?'Doublon !':'2 · Joue une carte';
+  result.textContent=gold?'★ '+dore(gold):replaced?'✓ Carte remplacée':'★ Tous renforcés';
   if(gold){
     const i=c.hand.findIndex(q=>q.k===gold);
     $('cartes').children[i].classList.add('changed');
@@ -946,10 +974,10 @@ function previewCard(q,desc){
 }
 function showSheet(title,html,confirm){
   G.paused=true;
-  $('sheetKind').textContent=(confirm?'Échange facultatif':'Ta main')+' · Temps en pause';
+  $('sheetKind').textContent=(confirm?'Échange facultatif':G.sim.fixed?'Ton pouvoir':'Ta main')+' · Temps en pause';
   $('sheetTitle').textContent=title;
   $('sheetBody').innerHTML=html;
-  $('sheetBack').textContent=confirm?'Annuler':'Retour aux cartes';
+  $('sheetBack').textContent=confirm?'Annuler':G.sim.fixed?'Retour aux pouvoirs':'Retour aux cartes';
   $('sheetApply').hidden=!confirm;
   $('sheetApply').disabled=false;
   $('sheetApply').textContent=confirm||'';
@@ -967,6 +995,13 @@ $('sheetBack').onclick=closeSheet;
 function inspectCard(i){
   if(G.mode!=='plan'||G.paused||G.plan.beat!==2||hold||G.drag||G.plan.wait)return;
   const q=G.sim.chars[G.cur].hand[i], [base,gold]=rulesCard[q.k], small=G.sim.jeu.length===4;
+  if(G.sim.fixed){
+    showSheet('Comment viser ?',previewCard(q,base)+
+      (q.or?'<div class="goldEffect">★ '+gold+'</div>':'')+
+      '<p>Glisse depuis '+namedCard(q.k)+' vers ta cible, puis relâche.</p>'+
+      '<div class="afterPlay">Tu peux réutiliser ce pouvoir à chaque tour.'+(q.or?' Seul le bonus doré disparaît après usage.':'')+'</div>');
+    return;
+  }
   showSheet('Comment jouer ?',previewCard(q,base+(q.or?' '+gold:''))+
     `<p>Glisse depuis la carte pour viser, puis relâche.</p><div class="afterPlay">${small?'Ton jeu contient 4 cartes. Tu récupères donc la même après avoir joué.':'Une autre carte de ton jeu prendra sa place au prochain tour.'}${q.or?' Tu utilises son effet doré une seule fois.':''}</div>`);
 }
@@ -1015,7 +1050,7 @@ function jeu4(c) {
   if (f) { Snd.feat(1); $('hint').textContent = `${dore(f.k)} : ${CARTES[f.k].or.toLowerCase()}`; fx('ring', c.x, c.y, { s: .2, e: 1.5, l: .5, c: 0xffe25a, d: 45 }); }
 }
 /** Second temps : les quatre cartes de la main. */
-function hand4(c) { $('cartes').innerHTML = c.hand.map((q, i) => `<div data-family="${CARTES[q.k].famille}" class="carte ${q.k}${q.or ? ' or' : ''}" role="button" tabindex="0" data-i="${i}" data-k="${q.k}" aria-label="${q.or ? dore(q.k) : CARTES[q.k].name}" aria-pressed="false"><img alt="" src="${pic(q)}"><b>${CARTES[q.k].name}</b><span>${q.or ? CARTES[q.k].or : CARTES[q.k].info}</span></div>`).join(''); }
+function hand4(c) { $('cartes').innerHTML = c.hand.map((q, i) => `<div data-family="${CARTES[q.k].famille}" class="carte ${q.k}${q.or ? ' or' : ''}" role="button" tabindex="0" data-i="${i}" data-k="${q.k}" aria-label="${q.or ? dore(q.k) : CARTES[q.k].name}" aria-pressed="false"><img alt="" src="${pic(q)}"><b>${CARTES[q.k].name}</b><span>${G.sim.fixed ? purpose[q.k] : q.or ? CARTES[q.k].or : CARTES[q.k].info}</span></div>`).join(''); }
 function card(i) { const p = G.plan, q = G.sim.chars[G.cur].hand[i]; p.i = i; p.k = q.k; p.or = q.or; for (const e of $('cartes').children) e.setAttribute('aria-pressed', +e.dataset.i === i); }
 const cardInfo = () => { const p = G.plan; return p.k ? `${p.or ? dore(p.k) : CARTES[p.k].name} : ${(p.or ? CARTES[p.k].or : CARTES[p.k].info).toLowerCase()}` : playTip; };
 const PULL = 105;
@@ -1036,13 +1071,14 @@ function pull(dx, dy) {
     const warn=p.beat===2 && p.path.fall?(c.rescue?' · Grappin':' · Chute fatale !'):'';
     $('hint').textContent=RINGS[kind].name+' · '+ringEffect(kind,c,G.sim.rings[i])+warn;
   }else if(p.beat===1)$('hint').textContent='Élan · '+Math.round(q*100)+' %';
+  if(p.path.breaks && (p.beat===2 || p.path.firstBreak<=Math.ceil(G.sim.gel/DT)))$('hint').textContent='Barre orange · Elle va casser !';
   if(fallsBeforeChoice(p))$('hint').textContent=waterRisk(c);
 
 }
 /** Doigt levé : on part après un court instant, sauf si on retouche. */
 const fallsBeforeChoice=p=>p.path?.fall && (p.beat===2 || p.path.fall<=Math.ceil(G.sim.gel/DT));
 const waterRisk=c=>c.rescue?'Chute · Grappin de secours':'Chute fatale !';
-function release() { const p = G.plan; p.pull = false; if (!p.path) { $('hint').textContent = p.beat === 1 ? '1 · Glisse pour t’élancer' : cardInfo(); return; } p.wait = p.wait0 = set.essai < 3 ? 1.1 : .7; $('hint').textContent = fallsBeforeChoice(p)?waterRisk(G.sim.chars[G.cur])+' · Retouche !':'Ça part ! Retouche pour corriger'; }
+function release() { const p = G.plan; p.pull = false; if (!p.path) { $('hint').textContent = p.beat === 1 ? launchHint() : cardInfo(); return; } p.wait = p.wait0 = set.essai < 3 ? 1.1 : .7; $('hint').textContent = fallsBeforeChoice(p)?waterRisk(G.sim.chars[G.cur])+' · Retouche !':'Ça part ! Retouche pour corriger'; }
 function next() {
   if (!G.queue.length && G.net) { G.mode = 'await'; $('panel').classList.add('down'); hud(); Net.mine(G.plans[Net.slot]); return; }
   if (!G.queue.length && G.sim.elan) { G.mode = 'ready'; G.wait = .12; hud(); return; }
@@ -1227,8 +1263,9 @@ const up = e => {
 };
 st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
 // zone du pouce : même geste que sur le légume, sans rien cacher du terrain
-const pad = $('pad'); let hold = null;
+const pad = $('pad'); let hold = null, readTap = null;
 pad.addEventListener('pointerdown', e => { if (G.paused || e.button!==0 || e.target.closest('button') || G.mode !== 'plan' || !G.plan.elan || hold) return; e.preventDefault();
+  readTap=null;
   if (G.plan.beat === 2) { const k = e.target.closest('.carte'); if (!k) return; card(+k.dataset.i); $('hint').textContent = cardInfo(); Snd.tap(); } Snd.on(); pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); hold = { id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, p: G.plan }; G.plan.pull = true; pull(0, 0); knobAt(0, 0); });
 function knobAt(dx, dy) { const l = Math.hypot(dx, dy) || 1, k = Math.min(1, PULL / l); pad.classList.toggle('on', !!hold); if (!hold) return; pad.style.setProperty('--x', hold.x - hold.l - 3 + 'px'); pad.style.setProperty('--y', hold.y - hold.t - 3 + 'px'); pad.style.setProperty('--dx', dx * k + 'px'); pad.style.setProperty('--dy', dy * k + 'px'); }
 let padMove = null; pad.addEventListener('pointermove', e => { if (!hold || e.pointerId !== hold.id) return; if(Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>=12)hold.moved=true; if (!padMove) requestAnimationFrame(() => { const m = padMove; padMove = null; if (!m || !hold || hold.p !== G.plan || G.mode !== 'plan') return; pull(m[0], m[1]); knobAt(m[0], m[1]); }); padMove = [e.clientX - hold.x, e.clientY - hold.y]; });
@@ -1240,11 +1277,18 @@ const padUp = e => {
   if(!same)return;
   if(e.type==='pointerup')pull(...d);else pull(0,0);
   release();
-  if(tap && G.plan.beat===2)inspectCard(G.plan.i);
+  if(tap && G.plan.beat===2)readTap=G.plan;
 };
+// Attendre le clic tactile. Sur les petits écrans, ouvrir dès pointerup
+// enverrait ce même clic au bouton de fermeture sous le doigt.
+pad.addEventListener('click',()=>{
+  const plan=readTap;
+  readTap=null;
+  if(plan && plan===G.plan)inspectCard(plan.i);
+});
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
 $('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); if(G.plan.assist===undefined) G.plan.v = G.plan.u = null; commit(); };
-$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 232; save(); show('elanHelp', false); launchElan(); };
+$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 234; save(); show('elanHelp', false); launchElan(); };
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
   if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
@@ -1308,7 +1352,7 @@ function wardrobe() {
   const k = set.skins[who] = cleanSkin(set.skins[who]), v = VEG.find(x => x.id === k.v); $('look').src = face({ id: k.v, hat: k.h }, 'win'); $('dress').style.setProperty('--c', v.col);
   $('lookName').textContent = v.name + (k.h ? ` · ${HATS.find(h => h.id === k.h).name.toLowerCase()}` : ''); const many = set.local > 1 && set.mode!=='catapulte' && !Net.on; $('tabs').hidden = !many;
   $('tabs').innerHTML = Array.from({ length: set.local }, (_, i) => `<button data-i="${i}" aria-pressed="${i === who}">Joueur ${i + 1}</button>`).join('');
-  const cat = set.mode === 'catapulte' && !Net.on, w = CARTES[FAVORI[k.v]]; $('lookPow').hidden = !cat; $('lookPow').innerHTML = `<img alt="" src="${thumb('power', FAVORI[k.v], '')}">Carte fétiche : ${w.name}`;
+  const cat = set.mode === 'catapulte' && !Net.on, w = CARTES[FAVORI[k.v]]; $('lookPow').hidden = !cat; $('lookPow').innerHTML = `<img alt="" src="${thumb('power', FAVORI[k.v], '')}">Pouvoir fétiche · ${w.name}`;
   $('vegs').innerHTML = VEG.map(x => `<button data-v="${x.id}" aria-pressed="${x.id === k.v}" aria-label="${x.name}" style="--c:${x.col}"><img alt="" src="${face({ id: x.id, hat: '' }, 'idle')}"></button>`).join('');
   $('hats').innerHTML = HATS.map(h => `<button data-h="${h.id}" aria-pressed="${h.id === k.h}" aria-label="${h.name}">${h.id ? `<img alt="" src="${mini(h.id, c => { c.translate(60, h.id === 'lunettes' || h.id === 'noeud' ? 58 : 76); c.scale(1.05, 1.05); Art.hat(c, h.id); })}">` : '<b>Rien</b>'}</button>`).join('');
 }
@@ -1316,23 +1360,38 @@ $('dress').onclick = e => { const b = e.target.closest('button'); if (!b || !b.c
 const openDress = () => { Snd.on(); Snd.tap(); who = 0; wardrobe(); show('dress', true); }; $('skin').onclick = openDress;
 $('lucky').onclick = () => { Snd.pick(); set.skins[who] = { v: pick(VEG).id, h: pick(HATS).id }; save(); wardrobe(); };
 $('dressOk').onclick = () => { Snd.tap(); show('dress', false); if (G.mode === 'menu') newWorld(true, crowd()); if (Net.on) Net.skin(); };
-$('help').onclick = () => { Snd.on(); Snd.tap(); show(set.mode==='catapulte'?'elanHelp':'rules', true); }; $('rulesOk').onclick = () => show('rules', false);
+$('help').onclick = () => { Snd.on(); Snd.tap(); if(set.mode==='catapulte')powerHelp();else show('rules',true); }; $('rulesOk').onclick = () => show('rules', false);
 $('elanBack').onclick=()=>show('elanHelp',false);
+function powerHelp(){
+  $('powerRule').innerHTML=set.drawMode
+    ? 'Un doublon dore ta carte. Tu peux accepter ou ignorer une nouvelle carte.'
+    : '<b>Tu gardes tes 4 pouvoirs à chaque tour.</b> Une étoile ★ renforce le prochain usage de ce pouvoir.';
+  show('elanHelp',true);
+}
 let selected;
+$('powerMode').onclick=e=>{
+  const button=e.target.closest('button');
+  if(!button)return;
+  set.drawMode=button.dataset.mode==='draw';
+  selected=favorite();save();album();Snd.tap();
+};
 function album() {
   const active=pool(), q=CARTES[selected], used=active.includes(selected);
-  $('albumInfo').textContent='4 cartes en main sur les '+active.length+' cochées. '+(capacity()<8?'Termine une partie pour en ajouter deux.':'Touche une carte sans coche pour l’ajouter.');
+  for(const button of $('powerMode').children)button.setAttribute('aria-pressed',(button.dataset.mode==='draw')===!!set.drawMode);
+  $('albumInfo').textContent=set.drawMode
+    ? '4 cartes en main sur '+active.length+'. '+(capacity()===4?'Termine une partie pour passer à 6 cartes.':'La carte jouée change au tour suivant.')
+    : 'Tu gardes les 4 pouvoirs cochés à chaque tour. Touche un autre pouvoir pour en remplacer un.';
   $('powers').innerHTML=Elan.KINDS.map(k=>`<button data-k="${k}" data-family="${CARTES[k].famille}" aria-pressed="${k===selected}" class="${active.includes(k)?'picked':''}"><img src="${pic({k})}" alt="">${CARTES[k].name}</button>`).join('');
   $('details').innerHTML=`<b>${q.name}</b> · ${q.info}<br><b class="dor">Or</b> ${q.or}${q.contre?'<br>Contré par '+CARTES[q.contre].name:''}`;
   $('replaceRow').hidden=used;
   $('choose').disabled=used;
-  $('choose').textContent=selected===favorite()?'Carte fétiche':used?'Dans ton jeu':'Ajouter au jeu';
+  $('choose').textContent=selected===favorite()?'Fétiche':used?'Équipé':'Ajouter';
   if(!used) {
-    const replace=k=>[favorite(),selected,...active.slice(1).filter(t=>t!==k)];
+    const replace=k=>active.map(t=>t===k?selected:t);
     const options=active.slice(1).reverse().filter(k=>Elan.valid(replace(k)));
     $('replaceCard').innerHTML=options.map(k=>`<option value="${k}">${CARTES[k].name}</option>`).join('');
     $('choose').textContent='Confirmer';
-    $('choose').onclick=()=>{set.selection=replace($('replaceCard').value);save();album();Snd.tap();};
+    $('choose').onclick=()=>{set[set.drawMode?'selection':'fixedSelection']=replace($('replaceCard').value);save();album();Snd.tap();};
   }
 }
 $('collection').onclick=()=>{selected=favorite();album();show('album',true);};
@@ -1344,7 +1403,7 @@ const options = game => {
   show('ringNote',!!ring);
   if(ring)$('ringNote').textContent=ring.name+' · '+ring.note+' Un passage par manche et par légume.';
   show('waterNote',!!game);
-  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':'Chute fatale ! Un colis donne un grappin de secours. ')+'Les bandes bleues renvoient vers le terrain.';
+  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':'Chute fatale ! Un colis donne un grappin de secours. ')+'Chaque barre bleue casse après un rebond ou une explosion.';
   G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
 $('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : G.tuto ? lesson() : start(); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();

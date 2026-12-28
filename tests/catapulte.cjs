@@ -39,6 +39,18 @@ for(const fav of Object.values(FAVORI))for(const n of [4,6,8]) {
   for(const hero of arena(147,d,n).chars)assert.ok(Elan.valid(hero.hand.map(q=>q.k)));
   assert.equal(d.length,n);assert.equal(d[0],fav);assert.ok(Elan.valid(d));
 }
+{
+  const fixed=new Elan({players,seed:123,W:742,H:1040,uni:Univers[0].phys,
+    fixed:true,fav:'bombe',selection:['gant','ballon','portail','ancre','geant'],cartes:8});
+  const c=fixed.chars[0],keys=['bombe','gant','ballon','portail'];
+  assert.deepEqual(c.hand.map(q=>q.k),keys);
+  flight(fixed,[]);
+  assert.equal(fixed.swapOffer(c),null);
+  const i=c.hand.findIndex(q=>q.or);assert.ok(i>=0);
+  fixed.play([{u:{x:1,y:0},i}]);
+  assert.deepEqual(c.hand.map(q=>q.k),keys);
+  assert.equal(c.hand[i].or,false);
+}
 for(const size of [4,6,8]){
   const s=arena(123,[],size), c=s.chars[0];
   const hand=c.hand.map(q=>q.k);

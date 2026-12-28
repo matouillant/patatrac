@@ -1,18 +1,18 @@
-# Patatrac ! · 2.3.3
+# Patatrac ! · 2.3.4
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
-**Catapulte** est le mode principal. Lance ton légume au-dessus de la soupe, joue une carte en plein vol et essaie de rester le dernier en jeu. Sur téléphone comme sur ordinateur, fais glisser dans la direction où tu veux aller.
+**Catapulte** est le mode principal. Lance ton légume au-dessus de la soupe, utilise un pouvoir en plein vol et essaie de rester le dernier en jeu. Sur téléphone comme sur ordinateur, fais glisser dans la direction où tu veux aller.
 
 ## Catapulte · solo contre 1 à 3 bots
 
 1. **Élan** — Glisse dans la zone du bas pour régler la direction et la force du saut. Tu peux aussi rester sur place.
-2. **Arrêt sur image** — Touche une carte pour lire son effet en pause. Pour jouer, glisse depuis la carte vers ta cible, puis relâche. Un doublon dore automatiquement ta carte. Un échange reste facultatif.
+2. **Pouvoir** — Quand tout se fige, choisis un de tes quatre pouvoirs. Touche son icône pour lire son effet en pause. Glisse depuis l’icône vers la cible et relâche pour l’utiliser. Par exemple, pour remonter, glisse depuis le Ballon vers la plateforme où tu veux atterrir.
 3. **Cuisson** — Les chocs ramollissent les légumes et les font voler plus loin. La soupe élimine au premier contact, même à 100 points.
 
 ### Éviter la soupe dans les trois modes
 
-Les bandes bleues des côtés renvoient les légumes vers le centre. Sous les embouts jaunes, une éjection reste possible. Les plateformes sont plus larges et certaines arènes ont des îlots de rattrapage. En Catapulte, une croix signale le risque de chute pendant la visée.
+Il y a deux barres bleues par côté. Chaque barre fait rebondir un légume **une seule fois**, puis elle se brise pour le reste de la partie. Un tir direct ou une explosion à portée peut aussi la détruire. Entre les barres et dans les brèches, une éjection reste possible. En Catapulte, une barre qui va casser devient orange pendant la visée. Une croix indique un risque de chute.
 
 Chaque colis ramassé donne aussi un **grappin de secours**. Le crochet turquoise près du portrait et du légume indique qu'il est prêt. Il s'active automatiquement lors d'une chute et se consomme en te ramenant sur le terrain, s’il reste un point d’accroche hors de l’eau. Les charges ne se cumulent pas. Tu peux reprendre un colis après utilisation. Le grappin de déplacement, le Ressort et le Bouclier ne protègent pas de la soupe.
 
@@ -30,16 +30,20 @@ Chaque légume peut activer un anneau par manche, y compris après avoir joué s
 | Lune | Trou de ver | Ressort par l’autre anneau en gardant sa vitesse. |
 | Bonbons | Dragée | Dore une carte ordinaire de la main s’il en reste une. |
 
-### Construire son jeu
+### Quatre pouvoirs fixes par défaut
 
-Dans **Mes cartes**, choisis une carte sans coche puis celle à remplacer. La sélection conserve la carte fétiche du légume, une attaque et une option de fuite. La première main contient la carte fétiche. Tu peux choisir parmi les 16 cartes dès le départ. Le nombre de cartes différentes en jeu passe de 4 à 6 puis à 8 après les deux premières parties terminées. La main reste à quatre cartes.
+Tu gardes les mêmes quatre pouvoirs au même emplacement pendant la partie. Chaque tour, tu en utilises un. Une étoile indique que son prochain effet sera renforcé. Après utilisation, le pouvoir redevient normal et reste disponible au tour suivant.
 
-### Le tirage en plein vol
+Dans **Mes pouvoirs**, les coches indiquent tes quatre choix. Touche un autre pouvoir, indique lequel remplacer et confirme. Ton légume garde son pouvoir fétiche. Tu dois conserver au moins une attaque et une option de fuite.
+
+### Variante avec pioche
+
+Active **Mes pouvoirs → Pioche** pour retrouver le jeu de cartes. La sélection est enregistrée séparément. La pioche passe de quatre à six puis à huit cartes après les deux premières parties terminées. Ta main en contient toujours quatre.
 
 À chaque arrêt sur image, si au moins une carte de ta main peut encore être améliorée, tu bénéficies d’un tirage gratuit. Tu peux toujours jouer immédiatement.
 
 - **Doublon** — La carte correspondante devient automatiquement dorée jusqu’à sa prochaine utilisation. Tu gardes tes quatre cartes. Si le tirage tombe sur une carte déjà dorée, le jeu en tire une autre.
-- **Nouvelle carte** — Tu peux l’ignorer ou choisir quelle carte de ta main remplacer. Tu peux annuler avant de confirmer l’échange. Si tu retires une carte dorée, tu perds son amélioration. Ton choix ne modifie pas le jeu enregistré dans **Mes cartes**.
+- **Nouvelle carte** — Tu peux l’ignorer ou choisir quelle carte de ta main remplacer. Tu peux annuler avant de confirmer l’échange. Si tu retires une carte dorée, tu perds son amélioration. Ton choix ne modifie pas le jeu enregistré dans **Mes pouvoirs**.
 
 Après ton action, seule la case jouée se renouvelle. Avec quatre cartes dans le jeu, tu récupères la même carte en version normale. Avec six ou huit, tu reçois une carte différente parmi celles qui ne sont pas dans ta main. Un K.O., un colis ou une dragée peut aussi dorer une carte.
 
@@ -52,7 +56,7 @@ Après ton action, seule la case jouée se renouvelle. Avec quatre cartes dans l
 | Défense | Bouclier, Ancre, Glaçon |
 | Ruse | Aimant, Échange, Tornade |
 
-Les protections s’activent avant les attaques. L’Ancre bloque par exemple un Échange, et le Bouclier doré peut renvoyer un choc. Les effets dorés et les contres sont consultables dans **Mes cartes**.
+Les protections s’activent avant les attaques. L’Ancre bloque par exemple un Échange, et le Bouclier doré peut renvoyer un choc. Les effets dorés et les contres sont consultables dans **Mes pouvoirs**.
 
 ## Éclair et Classique · artillerie
 
@@ -105,7 +109,7 @@ Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, 
 
 Lance `node tests/arenes.cjs` pour vérifier le placement, la prévision et les effets sur 100 arènes.
 
-Lance `node tests/soupe.cjs` pour contrôler les chutes, les rebonds latéraux, le sauvetage et la synchronisation de la charge dans les modes d’artillerie.
+Lance `node tests/soupe.cjs` pour contrôler les chutes, les rebonds, la destruction des barres, le sauvetage et la synchronisation des brèches et du grappin dans les modes d’artillerie.
 
 ## Organisation du code
 

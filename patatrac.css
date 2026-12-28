@@ -210,3 +210,46 @@
  .sheetActions{margin:7px auto 4px;max-width:400px}
  .sheetActions button{min-height:37px;font-size:18px}
 }
+
+/* Le premier geste lance le légume. Les pouvoirs apparaissent seulement à l'arrêt sur image. */
+#launchTip,#pad.fixed #pow>b,#pad.fixed #main4,#pad.fixed #pow>small{display:none}
+#pad.fixed[data-b="1"] #pow{top:0;bottom:0;display:grid;align-content:center;justify-content:center}
+#pad.fixed #launchTip{display:flex;align-items:center;gap:12px}
+#launchTip svg{flex:0 0 auto;width:clamp(34px,10vw,59px)}
+#launchTip b{display:block;font-size:clamp(17px,4.7vw,25px);margin:0}
+#launchTip small{display:block;max-width:none;margin:5px 0 0;font-size:clamp(12px,3.6vw,16px)}
+#powerRule,.goldEffect{margin:0;padding:10px;background:#ffe699;border-radius:12px}
+#powerMode button{min-height:36px;font-size:15px;padding:0 4px}
+#album .card{gap:7px}
+#album h2{font-size:29px}
+#album .btn{font-size:18px}
+#panel.elan #nextCard{white-space:normal;line-height:1.15}
+#bonusResult{flex-shrink:0;max-width:48%}
+@media(max-height:480px) and (orientation:landscape){
+ #launchTip svg{width:37px}
+ #launchTip b{font-size:18px}
+ #launchTip small{font-size:13px;margin-top:3px}
+ #bonusResult{max-width:none}
+ #album .card{width:min(96vw,760px);grid-template-columns:1fr 1fr;gap:5px 12px}
+ #album h2{display:none}
+ #powers{grid-column:1;grid-row:1/6;align-self:center;gap:4px}
+ #powers img{width:30px}
+ #powers button{font-size:13px}
+ #albumInfo,#details{font-size:13px}
+}
+@media(max-height:660px) and (orientation:portrait){
+ #album .card{padding:7px;gap:4px}
+ #album h2{font-size:22px}
+ #albumInfo,#details{font-size:12px;line-height:1.2}
+ #details{padding:5px}
+ #powers{gap:4px}
+ #powers button{padding:2px 0 6px}
+ #powers img{width:30px}
+ #album .btn{min-height:39px;font-size:16px}
+ #replaceRow,#replaceCard{font-size:14px}
+ #powerMode button{min-height:33px;font-size:14px}
+ #elanHelp{padding:8px}
+ #elanHelp .card{padding:12px;gap:8px;font-size:14px}
+ #elanHelp h2{font-size:26px}
+ #elanSteps{gap:8px}
+}
