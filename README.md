@@ -1,4 +1,4 @@
-# Patatrac ! · 2.3.1
+# Patatrac ! · 2.3.2
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -7,7 +7,7 @@
 ## Catapulte · solo contre 1 à 3 bots
 
 1. **Élan** — Glisse dans la zone du bas pour régler la direction et la force du saut. Tu peux aussi rester sur place.
-2. **Arrêt sur image** — Regarde les trajectoires. Glisse depuis une des quatre cartes pour viser, puis relâche. Une fois par manche, tu peux défausser une carte pour prendre celle annoncée.
+2. **Arrêt sur image** — Touche une carte pour lire son effet en pause. Pour jouer, glisse depuis la carte vers ta cible, puis relâche. Tu peux ignorer le bonus et jouer directement.
 3. **Cuisson** — Les chocs ramollissent les légumes et les font voler plus loin. La soupe élimine au premier contact, même à 100 points.
 
 ### Éviter la soupe dans les trois modes
@@ -34,7 +34,16 @@ Chaque légume peut activer un anneau par manche, y compris après avoir joué s
 
 Dans **Mes cartes**, choisis une carte sans coche puis celle à remplacer. La sélection conserve la carte fétiche du légume, une attaque et une option de fuite. La première main contient la carte fétiche. Tu peux choisir parmi les 16 cartes dès le départ. Le nombre de cartes différentes en jeu passe de 4 à 6 puis à 8 après les deux premières parties terminées. La main reste à quatre cartes.
 
-Chaque joueur a sa propre pioche. Un doublon transforme la carte en main en version dorée et la pioche continue jusqu’à remplir la place libre. Un K.O. ou un colis peut aussi dorer une carte.
+### Le bonus facultatif
+
+Avant de jouer, tu reçois au plus une offre par tour. Tu peux consulter son aperçu et l’annuler. La confirmer ne consomme pas ton action.
+
+- **Dorer** — Tu as déjà la carte proposée. Elle devient plus puissante pour sa prochaine utilisation. Tu gardes tes quatre cartes.
+- **Remplacer** — Tu n’as pas la carte proposée en main. Choisis celle qui sort, vérifie le résultat et confirme. Si tu retires une carte dorée, tu perds son amélioration. Ton choix ne modifie pas le jeu enregistré dans **Mes cartes**.
+
+Après ton action, seule la case jouée se renouvelle. Avec quatre cartes dans le jeu, tu récupères la même carte en version normale. Avec six ou huit, tu reçois une carte différente parmi celles qui ne sont pas dans ta main. Un K.O., un colis ou une dragée peut aussi dorer une carte.
+
+### Les familles de cartes
 
 | Famille | Cartes |
 | --- | --- |
@@ -92,7 +101,7 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 
 ## Vérifier Catapulte
 
-Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, la cuisson, les pioches, les contres et les variantes normales et dorées. Ajoute `60` à la commande pour simuler 60 parties dans les cinq univers en portrait et paysage.
+Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, la cuisson, les bonus, les pioches, les contres et les variantes normales et dorées. Ajoute `60` à la commande pour simuler 60 parties dans les cinq univers en portrait et paysage.
 
 Lance `node tests/arenes.cjs` pour vérifier le placement, la prévision et les effets sur 100 arènes.
 

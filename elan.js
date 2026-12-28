@@ -1,6 +1,6 @@
 /* Patatrac : mode Catapulte. Le légume est le projectile.
    Temps 1 : tout le monde s'élance. Arrêt sur image en plein vol. Temps 2 : chacun joue une des quatre cartes de sa main.
-   Une carte jouée est aussitôt remplacée. Deux cartes identiques fusionnent en une carte dorée, bien plus forte. Un K.O. ou un colis dore aussi une carte.
+   Le bonus facultatif permet de dorer un doublon ou de remplacer une carte. Jouer renouvelle uniquement la carte utilisée. Un K.O. ou un colis dore aussi une carte.
    Pas de points de vie : les chocs ramollissent, et plus on est mou, plus on vole loin. Seul le grappin de secours d’un colis permet de survivre à une chute. */
 (function (root) {
 'use strict';
@@ -8,14 +8,14 @@ const P = root.Patatrac || (typeof require === 'function' ? require('./sim.js').
 const ELAN = 900, GEL = .72, VIES = 1, PUREE = 22;
 /** Les cartes, dans l'ordre où on les découvre. or = effet de la version dorée. */
 const CARTES = {
-  enclume: { name: 'Enclume', fem: 1, info: 'Je tombe, tout tremble',      or: 'Séisme géant' },
+  enclume: { name: 'Enclume', fem: 1, info: 'Fracas à l’impact',      or: 'Séisme géant' },
   bombe:   { name: 'Bombe', fem: 1,   info: 'J’explose sur place',         or: 'Explosion géante' },
-  fusee:   { name: 'Fusée', fem: 1,   info: 'Je file tout droit',          or: 'Je traverse la terre' },
+  fusee:   { name: 'Fusée', fem: 1,   info: 'Fonce en ligne droite',          or: 'Je traverse la terre' },
   ballon:  { name: 'Ballon',  info: 'Je monte et je plane',     or: 'Je lâche trois bombes' },
   ressort: { name: 'Ressort', info: 'Je rebondis au sol',         or: 'Chaque rebond explose' },
-  geant:   { name: 'Géant',   info: 'Je grossis et j’écrase',      or: 'Je deviens énorme' },
+  geant:   { name: 'Géant',   info: 'Écrase les rivaux',      or: 'Je deviens énorme' },
   aimant:  { name: 'Aimant',  info: 'J’attire tout le monde', or: 'J’attire toute l’arène' },
-  echange: { name: 'Échange', info: 'Je prends sa place', or: 'Et une bombe pour lui' },
+  echange: { name: 'Échange', info: 'Échange nos places', or: 'Échange et explose' },
   bouclier:{ name: 'Bouclier', info: 'Bloque un choc', or: 'Renvoie le choc' },
   ancre:   { name: 'Ancre', fem: 1, info: 'Bloque l’échange', or: 'Fige les voisins' },
   tornade: { name: 'Tornade', fem: 1, info: 'Éjecte autour de toi', or: 'Aspire et expulse' },
@@ -183,9 +183,9 @@ class Elan extends Sim {
       const i=own.findIndex((k,i)=>i>0 && own.some((v,j)=>j!==i && FUITE.includes(v)));
       own[i]=this.pickOf(this.jeu.filter(k=>CARTES[k].famille==='attaque'));
     }
-    c.hand = own.map(k => ({ k, or: false, n: 0, m: 0 })); c.bag=[]; c.cycle=0; c.next=this.take(c);
+    c.hand = own.map(k => ({ k, or: false, n: 0, m: 0 })); c.bag=[]; c.cycle=0; c.next=null;
   }
-  // Pioche indépendante par joueur. Une défausse ne modifie ni le terrain ni les mains adverses.
+  // Pioche indépendante par joueur. Un bonus ne modifie ni le terrain ni les mains adverses.
   take(c) {
     if (!c.bag.length) {
       const rand = rng((this.seed ^ (c.id+1)*19373 ^ (++c.cycle)*104729) >>> 0);
@@ -196,23 +196,41 @@ class Elan extends Sim {
     }
     return c.bag.pop();
   }
-  draw(c, i, now=false) {
-    const n=this.round + (now ? 0 : 1);
-    // Chaque paire simple fusionne. Une copie déjà dorée est passée sans perdre sa place en main.
-    for (;;) {
-      const k=c.next; c.next=this.take(c);
-      const j=c.hand.findIndex((q,t)=>t!==i && q.k===k);
-      if (j<0) { c.hand[i]={k,or:false,n,m:0}; break; }
-      const q=c.hand[j];
-      if (!q.or) {
-        Object.assign(q,{or:true,f:true,m:n});
-        this.events.push({t:'fusion',id:c.id,k,i:j});
-      }
+  // La carte jouée et le bonus sont séparés. Une action ne modifie qu'une case.
+  draw(c,i) {
+    const old=c.hand[i], large=this.jeu.length>c.hand.length;
+    let k=old.k;
+    if(large){
+      // Chaque sac contient toutes les cartes du jeu, donc il existe une carte absente.
+      do { k=this.take(c); } while(c.hand.some(q=>q.k===k));
     }
+    c.hand[i]={k,or:false,n:this.round+1,m:0};
+    c.lastDraw={round:this.round,before:old.k,after:k};
   }
-  discard(c,i) {
-    if (this.phase!=='freeze' || !c.alive || !c.hand[i] || c.discarded===this.round) return false;
-    c.discarded=this.round; this.draw(c,i,true); return true;
+  prepareBonus(c){
+    c.next=null;
+    if(!c.alive || c.fly || c.hand.every(q=>q.or))return;
+    // Un doublon doré n'a plus d'amélioration possible. Passer au suivant.
+    do { c.next=this.take(c); } while(c.hand.some(q=>q.k===c.next && q.or));
+  }
+  bonus(c){
+    if(this.phase!=='freeze' || !c.alive || c.fly || c.bonusRound===this.round || !c.next)return null;
+    const i=c.hand.findIndex(q=>q.k===c.next);
+    if(i>=0 && c.hand[i].or)return null;
+    return {k:c.next,kind:i<0?'swap':'gold',i};
+  }
+  applyBonus(c,i){
+    const offer=this.bonus(c);
+    if(!offer || !Number.isInteger(i) || !c.hand[i])return false;
+    if(offer.kind==='gold'){
+      if(i!==offer.i)return false;
+      Object.assign(c.hand[i],{or:true,m:this.round});
+    }else{
+      c.hand[i]={k:offer.k,or:false,n:this.round,m:0};
+    }
+    c.bonusRound=this.round;
+    c.next=null;
+    return true;
   }
   /** Dore une carte de la main (K.O. ou colis). */
   gild(id, why) { const c = this.chars[id]; if (!c || !c.alive || this.essai) return; const q = this.pickOf(c.hand.filter(k => !k.or)); if (!q) return; q.or = true; q.m = this.phase === 'plan' ? this.round : this.round + 1; this.events.push({ t: 'gild', id, k: q.k, why, x: c.x, y: c.y }); }
@@ -392,7 +410,7 @@ class Elan extends Sim {
     this.checkSoup();
     const ne = this.events.length; this.stepCrates(); for (const e of this.events.slice(ne)) if (e.t === 'pick') this.gild(e.id, 'colis'); this.stepEggs(); this.stepProps(); const still = !this.projs.length && this.crates.every(k => k.ground) && this.props.every(o => o.ground && !o.fuse);
     if (this.phase === 'act') {
-      if (this.beat === 1) { if (this.t >= this.gel) { this.phase = 'freeze'; this.events.push({ t: 'freeze' }); if (this.chars.filter(c => c.alive).length < 2 && this.over()) this.finish(); } }
+      if (this.beat === 1) { if (this.t >= this.gel) { this.phase = 'freeze'; if(!this.essai)for(const c of live)this.prepareBonus(c); this.events.push({ t: 'freeze' }); if (this.chars.filter(c => c.alive).length < 2 && this.over()) this.finish(); } }
       else if ((this.t > .5 && this.calm() && still) || this.t > 7) { this.phase = 'after'; this.t = 0; if (this.essai) return; this.sweep(); if (!this.over()) { if (this.round >= this.soupRound - 1) { this.soup -= this.rise; this.events.push({ t: 'rise' }); this.checkSoup(); } else if (this.round === this.soupRound - 2) this.events.push({ t: 'warn' }); if (!this.over() && this.crates.length < 2) this.planCrate(); } }
     } else if ((this.t > .45 && this.calm() && still) || this.t > 5) this.finish();
   }

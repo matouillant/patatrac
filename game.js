@@ -224,7 +224,7 @@ function moveCam(dt) {
   G.snapView=false;lookAt();
 }
 /** Retour à la caméra automatique. */
-function autoView() { G.view = 'auto'; G.look = null; $('view').textContent = 'Carte'; }
+function autoView() { G.view = 'auto'; G.look = null; $('view').textContent = 'Arène'; }
 function zoomAt(sx, sy, z) { const wx = V.x + sx / C.z, wy = V.y + sy / C.z; G.view = 'free'; G.look = null; C.z = clamp(z, V.fit * .7, 1.8); C.x = wx - sx / C.z + (V.r.w / 2 + V.r.x) / C.z; C.y = wy - sy / C.z + (C.rh / 2 + V.r.y) / C.z; $('view').textContent = 'Recentrer'; }
 function panBy(dx, dy) { G.view = 'free'; G.look = null; C.x -= dx / C.z; C.y -= dy / C.z; $('view').textContent = 'Recentrer'; }
 function buildSky() {
@@ -856,7 +856,7 @@ function lesson() {
   Snd.on(); if (G.busy) return; const r = region(), tall = innerHeight > innerWidth; set.tut = 0; begin(['j', 'bot'], { seed: 7, uni: 'potager', pal: 0, W: tall ? 760 : 1000, H: tall ? 900 : 620, avoid: [], tuto: true, arms: ECOLE });
 }
 /** Mode Catapulte : seul contre des bots pour l'instant. */
-function launchElan() { if (set.vu !== 231) return show('elanHelp', true); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
+function launchElan() { if (set.vu !== 232) return show('elanHelp', true); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
 function start() { if (set.mode === 'catapulte') { Snd.on(); return launchElan(); } if (!set.games && set.local === 1) return lesson(); Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
 /** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
 function begin(who, spec, names, skins) {
@@ -873,56 +873,148 @@ function newRound() {
 /** Arrêt sur image : chacun choisit la direction de son pouvoir en voyant où sont les autres. */
 function frozen() {
   G.snapView=true; C.rh=V.r.h;
+  for(const c of G.sim.chars){
+    if(G.who[c.id]!=='bot')continue;
+    const offer=G.sim.bonus(c);
+    if(offer?.kind==='gold')G.sim.applyBonus(c,offer.i);
+  }
   const me=G.sim.chars[0]; if(me.fly && me.alive) word('Sauvé !',me.x,me.y-78,'#70ffe1',23);
   const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.think = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'bot').map(c => c.id); G.queue = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'j').map(c => c.id); G.vel = cs.filter(c => c.alive && !c.ground).map(c => ({ id: c.id, pts: G.sim.path({ ...c }, { v: { x: c.vx, y: c.vy } }, .5) })); G.velOf = {}; for (const c of cs) if (c.alive && !c.ground) G.velOf[c.id] = G.sim.path({ ...c }, { v: { x: c.vx, y: c.vy } }, 1.6); autoView(); next();
 }
 function planElan() {
-  const c = G.sim.chars[G.cur], two = G.sim.phase === 'freeze'; hold=padMove=null;pad.classList.remove('on','trash'); G.plan = { elan: true, beat: two ? 2 : 1, first: 'jump', m: 'saut', wait: 0 }; G.mode = 'plan'; G.step = 1; G.drag = G.knob = null; G.gens = {}; G.reach = null;
+  const c = G.sim.chars[G.cur], two = G.sim.phase === 'freeze'; hold=padMove=null;pad.classList.remove('on'); G.plan = { elan: true, beat: two ? 2 : 1, first: 'jump', m: 'saut', wait: 0 }; G.mode = 'plan'; G.step = 1; G.drag = G.knob = null; G.gens = {}; G.reach = null;
   G.left = G.full = set.essai < 3 ? Infinity : (two?13:10); $('panel').classList.remove('down', 'ghost'); $('pad').dataset.b = two ? 2 : 1; $('pad').classList.remove('busy'); $('hold').textContent = 'Rester'; two ? hand4(c) : jeu4(c); draft(c); pull(0, 0);
-  if (two || !G.fus) $('hint').textContent = two ? '2 · Glisse depuis une carte' : '1 · Glisse pour t’élancer'; hud();
+  if (two || !G.fus) $('hint').textContent = two ? playTip : '1 · Glisse pour t’élancer'; hud();
 }
 const dore = k => `${CARTES[k].name} doré${CARTES[k].fem ? 'e' : ''}`;
 const pic = q => thumb('power', q.k, '');
+const playTip='Touche pour lire · Glisse pour jouer';
+const rulesCard={
+  enclume:['Vise le sol près d’un rival. Le choc à l’arrivée le projette.', 'Le séisme à l’arrivée frappe plus fort et plus loin.'],
+  bombe:['Tu exploses là où tu es, puis tu pars dans la direction visée.', 'Tu déclenches une explosion bien plus large avant de partir.'],
+  fusee:['Tu files droit dans la direction visée. Évite de pointer vers la soupe.', 'Tu perces aussi le terrain sur ton passage.'],
+  ballon:['Tu remontes puis tu planes. Vise du côté où tu veux atterrir.', 'En plus de planer, tu lâches trois bombes sous toi.'],
+  ressort:['Vise une plateforme pour rebondir et percuter tes rivaux.', 'Tes rebonds durent plus longtemps et provoquent des explosions.'],
+  geant:['Tu grossis pendant deux secondes. Vise un rival pour le bousculer.', 'Tu deviens encore plus grand et tes chocs sont plus puissants.'],
+  aimant:['Les rivaux proches sont attirés vers toi pendant ton déplacement.', 'L’attraction atteint même les rivaux éloignés.'],
+  echange:['Vise un rival pour prendre sa place. Il récupère la tienne et ton élan.', 'Une explosion repousse aussi le rival après l’échange.'],
+  bouclier:['Tu avances dans la direction visée en bloquant le prochain choc.', 'Tu renvoies le choc à ton adversaire.'],
+  ancre:['Tu restes sur place un court instant et tu bloques Échange.', 'Tu immobilises aussi les rivaux autour de toi.'],
+  tornade:['Tu repousses les adversaires qui t’entourent.', 'Tu attires les rivaux avant de les éjecter plus fort.'],
+  glace:['Tu crées une plateforme de glace et tu glisses du côté visé.', 'La glace forme un pont plus large au-dessus de la soupe.'],
+  portail:['Vise au-delà d’un obstacle pour te téléporter de l’autre côté.', 'Tu laisses un passage entre ton départ et ton arrivée.'],
+  gant:['Vise un rival proche pour le frapper devant toi.', 'Tu donnes un deuxième coup juste après le premier.'],
+  retour:['Tu pars dans la direction visée puis tu reviens au point de départ.', 'Tu frappes beaucoup plus fort sur le trajet du retour.'],
+  essaim:['Vise un rival. Un insecte le poursuit pour le piquer.', 'Un deuxième insecte poursuit un autre rival s’il y en a un.']
+};
+const cardName=q=>q.or?dore(q.k):CARTES[q.k].name;
+function namedCard(k){
+  const {name,fem}=CARTES[k];
+  return (/^[AEÉ]/.test(name)?'l’':fem?'la ':'le ')+name.toLowerCase();
+}
 function draft(c) {
-  const b=$('discard'), p=G.plan, used=c.discarded===G.sim.round;
-  $('nextCard').innerHTML=`<span>Pioche</span><img src="${pic({k:c.next})}" alt="">${CARTES[c.next].name}`;
-  if(p.beat===1){
-    const ready=G.sim.routes[c.id]?.some(Boolean);
+  const b=$('discard'), label=$('nextCard');
+  b.classList.remove('active');
+  if(G.plan.beat===1){
+    const ready=G.sim.routes[c.id]?.some(Boolean), d=c.lastDraw;
+    label.innerHTML=d?.round===G.sim.round && d.before!==d.after
+      ? 'Pioche <img alt="" src="'+pic({k:d.after})+'">'+CARTES[d.after].name
+      : '1 · Élan';
     b.disabled=!ready;
-    b.textContent=ready?'Viser l’anneau':'1 / 2 · Élan';
-    b.classList.remove('active'); pad.classList.remove('trash');
+    b.textContent=ready?'Viser l’anneau':'Glisse pour viser';
     return;
   }
-  b.disabled=used;
-  b.textContent=used?'Déjà utilisée':p.trash?'Annuler':'Défausser';
-  b.classList.toggle('active',!!p.trash); pad.classList.toggle('trash',!!p.trash);
+  const offer=G.sim.bonus(c);
+  label.textContent=offer?'Bonus facultatif':'2 · Joue une carte';
+  b.disabled=!offer;
+  b.textContent=offer?(offer.kind==='gold'?'★ Dorer ':'+ Prendre ')+namedCard(offer.k):
+    c.bonusRound===G.sim.round?'✓ Bonus utilisé':'★ Main dorée';
 }
+const sheet=$('cardSheet');
+function previewCard(q,desc){
+  return `<div class="previewCard${q.or?' golden':''}" data-family="${CARTES[q.k].famille}"><img alt="" src="${pic(q)}"><div><b class="fat">${q.or?'★ ':''}${cardName(q)}</b>${desc}</div></div>`;
+}
+function showSheet(title,html,confirm){
+  G.paused=true;
+  $('sheetKind').textContent=(confirm?'Bonus facultatif':'Ta main')+' · Temps en pause';
+  $('sheetTitle').textContent=title;
+  $('sheetBody').innerHTML=html;
+  $('sheetBack').textContent=confirm?'Annuler':'Retour aux cartes';
+  $('sheetApply').hidden=!confirm;
+  $('sheetApply').disabled=false;
+  $('sheetApply').textContent=confirm||'';
+  if(!confirm)$('sheetApply').onclick=null;
+  sheet.showModal();
+  sheet.scrollTop=0;
+}
+function closeSheet(){
+  sheet.close();
+  G.paused=false;
+  $('hint').textContent=playTip;
+}
+sheet.oncancel=e=>{e.preventDefault();closeSheet();};
+$('sheetBack').onclick=closeSheet;
+function inspectCard(i){
+  if(G.mode!=='plan'||G.paused||G.plan.beat!==2||hold||G.drag||G.plan.wait)return;
+  const q=G.sim.chars[G.cur].hand[i], [base,gold]=rulesCard[q.k], small=G.sim.jeu.length===4;
+  showSheet('Comment jouer ?',previewCard(q,base+(q.or?' '+gold:''))+
+    `<p>Glisse depuis la carte pour viser, puis relâche.</p><div class="afterPlay">${small?'Ton jeu contient 4 cartes. Tu récupères donc la même après avoir joué.':'Une autre carte de ton jeu prendra sa place au prochain tour.'}${q.or?' Tu utilises son effet doré une seule fois.':''}</div>`);
+}
+$('cartes').onkeydown=e=>{
+  if(e.target.matches('.carte') && (e.key==='Enter'||e.key===' ')){
+    e.preventDefault();inspectCard(+e.target.dataset.i);
+  }
+};
 $('discard').onclick=()=>{
   const p=G.plan;
-  if(G.mode!=='plan'||hold||!p.elan)return;
+  if(G.mode!=='plan'||G.paused||hold||G.drag||!p.elan||p.wait)return;
   if(p.beat===1)return ringAssist(p.assist);
-  p.trash=!p.trash; pull(0,0); draft(G.sim.chars[G.cur]);
-  $('hint').textContent=p.trash?'Touche la carte à remplacer':'Glisse depuis une carte';
+  const c=G.sim.chars[G.cur], offer=G.sim.bonus(c);
+  if(!offer)return;
+  const {kind,k}=offer, apply=$('sheetApply'), name=CARTES[k].name;
+  let i=offer.i;
+  if(kind==='gold'){
+    showSheet('Dorer cette carte ?',
+      '<p>Tu as déjà cette carte. Utilise le double pour renforcer son prochain effet.</p>'+
+      '<div class="comparison">'+previewCard({k},rulesCard[k][0])+'<strong>→</strong>'+previewCard({k,or:true},rulesCard[k][1])+'</div>'+
+      '<p>Tu gardes tes 4 cartes et tu peux encore jouer.</p>', '★ Dorer');
+  }else{
+    showSheet('Quelle carte remplacer ?',
+      previewCard({k},rulesCard[k][0])+
+      '<p>Choisis la carte qui quitte ta main.</p><div id="swapChoices">'+
+      c.hand.map((q,j)=>`<button data-i="${j}" aria-label="${cardName(q)}" aria-pressed="false" class="${q.or?'golden':''}" data-family="${CARTES[q.k].famille}"><img alt="" src="${pic(q)}">${q.or?'★ ':''}${CARTES[q.k].name}</button>`).join('')+
+      '</div><div id="swapResult" aria-live="polite">Tu pourras encore jouer ce tour.</div>', 'Remplacer');
+    apply.disabled=true;
+    $('swapChoices').onclick=e=>{
+      const choice=e.target.closest('button');
+      if(!choice)return;
+      i=+choice.dataset.i;
+      for(const b of $('swapChoices').children)b.setAttribute('aria-pressed',b===choice);
+      const old=c.hand[i];
+      $('swapResult').textContent=cardName(old)+' → '+name+(old.or?' · Tu perds l’or.':' · Tu peux encore jouer.');
+      apply.disabled=false;
+    };
+  }
+  apply.onclick=()=>{
+    if(!G.sim.applyBonus(c,i))return;
+    closeSheet();
+    p.i=p.k=p.or=null; pull(0,0);
+    hand4(c);draft(c);hud();
+    $('cartes').children[i].classList.add('changed');
+    $('hint').textContent=cardName(c.hand[i])+' ! Glisse pour jouer';
+    if(kind==='gold')Snd.feat(1);else Snd.pick();
+  };
 };
-function discard(i){
-  const c=G.sim.chars[G.cur], start=G.sim.events.length;
-  if(!G.sim.discard(c,i))return;
-  G.plan.trash=false;G.plan.k=null;pull(0,0);
-  const merged=G.sim.events.slice(start).filter(e=>e.t==='fusion');
-  hand4(c);draft(c);hud();
-  $('hint').textContent=merged.length?'Fusion ! '+merged.map(e=>dore(e.k)).join(' · '):'Pioché · '+CARTES[c.hand[i].k].name;
-  if(merged.length) Snd.feat(1);else Snd.pick();
-}
 
-/** Premier temps : la main en petit, pour préparer son coup. Les cartes qui viennent de fusionner brillent. */
+/** Premier temps : la main en petit, pour préparer son coup. Les cartes qui viennent de passer en or brillent. */
 function jeu4(c) {
   const n = G.sim.round + 1, f = c.hand.find(q => q.or && q.m === n); G.fus = f; $('main4').innerHTML = c.hand.map(q => `<i data-family="${CARTES[q.k].famille}" class="${q.or ? 'or ' : ''}${q.or && q.m === n ? 'fus' : q.n === n ? 'neuf' : ''}"><img alt="${q.or ? dore(q.k) : CARTES[q.k].name}" src="${pic(q)}"></i>`).join('');
-  if (f) { Snd.feat(1); $('hint').textContent = `${dore(f.k)} : ${CARTES[f.k].or.toLowerCase()}`; if (f.f) word('Fusion !', c.x, c.y - 96 * V.big, '#ffe25a', 32, 1.2); fx('ring', c.x, c.y, { s: .2, e: 1.5, l: .5, c: 0xffe25a, d: 45 }); }
+  if (f) { Snd.feat(1); $('hint').textContent = `${dore(f.k)} : ${CARTES[f.k].or.toLowerCase()}`; fx('ring', c.x, c.y, { s: .2, e: 1.5, l: .5, c: 0xffe25a, d: 45 }); }
 }
 /** Second temps : les quatre cartes de la main. */
-function hand4(c) { $('cartes').innerHTML = c.hand.map((q, i) => `<div data-family="${CARTES[q.k].famille}" class="carte ${q.k}${q.or ? ' or' : ''}" role="button" data-i="${i}" data-k="${q.k}" aria-label="${q.or ? dore(q.k) : CARTES[q.k].name}" aria-pressed="false"><img alt="" src="${pic(q)}"><b>${CARTES[q.k].name}</b><span>${q.or ? CARTES[q.k].or : CARTES[q.k].info}</span></div>`).join(''); }
+function hand4(c) { $('cartes').innerHTML = c.hand.map((q, i) => `<div data-family="${CARTES[q.k].famille}" class="carte ${q.k}${q.or ? ' or' : ''}" role="button" tabindex="0" data-i="${i}" data-k="${q.k}" aria-label="${q.or ? dore(q.k) : CARTES[q.k].name}" aria-pressed="false"><img alt="" src="${pic(q)}"><b>${CARTES[q.k].name}</b><span>${q.or ? CARTES[q.k].or : CARTES[q.k].info}</span></div>`).join(''); }
 function card(i) { const p = G.plan, q = G.sim.chars[G.cur].hand[i]; p.i = i; p.k = q.k; p.or = q.or; for (const e of $('cartes').children) e.setAttribute('aria-pressed', +e.dataset.i === i); }
-const cardInfo = () => { const p = G.plan; return p.k ? `${p.or ? dore(p.k) : CARTES[p.k].name} : ${(p.or ? CARTES[p.k].or : CARTES[p.k].info).toLowerCase()}` : '2 · Glisse depuis une carte'; };
+const cardInfo = () => { const p = G.plan; return p.k ? `${p.or ? dore(p.k) : CARTES[p.k].name} : ${(p.or ? CARTES[p.k].or : CARTES[p.k].info).toLowerCase()}` : playTip; };
 const PULL = 105;
 /** Glissement en cours, en pixels depuis le point de départ. */
 function pull(dx, dy) {
@@ -1133,14 +1225,23 @@ const up = e => {
 st.addEventListener('pointerup', up); st.addEventListener('pointercancel', up);
 // zone du pouce : même geste que sur le légume, sans rien cacher du terrain
 const pad = $('pad'); let hold = null;
-pad.addEventListener('pointerdown', e => { if (e.target.closest('button') || G.mode !== 'plan' || !G.plan.elan || hold) return; e.preventDefault();
-  if (G.plan.beat === 2) { const k = e.target.closest('.carte'); if (!k) return; if (G.plan.trash) return discard(+k.dataset.i); card(+k.dataset.i); $('hint').textContent = cardInfo(); Snd.tap(); } Snd.on(); pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); hold = { id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, p: G.plan }; G.plan.pull = true; pull(0, 0); knobAt(0, 0); });
+pad.addEventListener('pointerdown', e => { if (G.paused || e.button!==0 || e.target.closest('button') || G.mode !== 'plan' || !G.plan.elan || hold) return; e.preventDefault();
+  if (G.plan.beat === 2) { const k = e.target.closest('.carte'); if (!k) return; card(+k.dataset.i); $('hint').textContent = cardInfo(); Snd.tap(); } Snd.on(); pad.setPointerCapture(e.pointerId); const r = pad.getBoundingClientRect(); hold = { id: e.pointerId, x: e.clientX, y: e.clientY, l: r.left, t: r.top, p: G.plan }; G.plan.pull = true; pull(0, 0); knobAt(0, 0); });
 function knobAt(dx, dy) { const l = Math.hypot(dx, dy) || 1, k = Math.min(1, PULL / l); pad.classList.toggle('on', !!hold); if (!hold) return; pad.style.setProperty('--x', hold.x - hold.l - 3 + 'px'); pad.style.setProperty('--y', hold.y - hold.t - 3 + 'px'); pad.style.setProperty('--dx', dx * k + 'px'); pad.style.setProperty('--dy', dy * k + 'px'); }
-let padMove = null; pad.addEventListener('pointermove', e => { if (!hold || e.pointerId !== hold.id) return; if (!padMove) requestAnimationFrame(() => { const m = padMove; padMove = null; if (!m || !hold || hold.p !== G.plan || G.mode !== 'plan') return; pull(m[0], m[1]); knobAt(m[0], m[1]); }); padMove = [e.clientX - hold.x, e.clientY - hold.y]; });
-const padUp = e => { if (!hold || e.pointerId !== hold.id) return; const same = hold.p === G.plan && G.mode === 'plan', d = [e.clientX - hold.x, e.clientY - hold.y]; hold = padMove = null; knobAt(0, 0); if (same) { if (e.type === 'pointerup') pull(...d); else pull(0,0); release(); } };
+let padMove = null; pad.addEventListener('pointermove', e => { if (!hold || e.pointerId !== hold.id) return; if(Math.hypot(e.clientX-hold.x,e.clientY-hold.y)>=12)hold.moved=true; if (!padMove) requestAnimationFrame(() => { const m = padMove; padMove = null; if (!m || !hold || hold.p !== G.plan || G.mode !== 'plan') return; pull(m[0], m[1]); knobAt(m[0], m[1]); }); padMove = [e.clientX - hold.x, e.clientY - hold.y]; });
+const padUp = e => {
+  if(!hold || e.pointerId!==hold.id)return;
+  const same=hold.p===G.plan && G.mode==='plan', d=[e.clientX-hold.x,e.clientY-hold.y];
+  const tap=e.type==='pointerup' && !hold.moved && Math.hypot(...d)<12;
+  hold=padMove=null;knobAt(0,0);
+  if(!same)return;
+  if(e.type==='pointerup')pull(...d);else pull(0,0);
+  release();
+  if(tap && G.plan.beat===2)inspectCard(G.plan.i);
+};
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
 $('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); if(G.plan.assist===undefined) G.plan.v = G.plan.u = null; commit(); };
-$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 231; save(); show('elanHelp', false); launchElan(); };
+$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 232; save(); show('elanHelp', false); launchElan(); };
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
   if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
@@ -1217,7 +1318,7 @@ $('elanBack').onclick=()=>show('elanHelp',false);
 let selected;
 function album() {
   const active=pool(), q=CARTES[selected], used=active.includes(selected);
-  $('albumInfo').textContent=active.length+' cartes en jeu · '+(capacity()<8?'Termine une partie pour en ajouter deux.':'Choisis une carte pour la remplacer.');
+  $('albumInfo').textContent='4 cartes en main sur les '+active.length+' cochées. '+(capacity()<8?'Termine une partie pour en ajouter deux.':'Touche une carte sans coche pour l’ajouter.');
   $('powers').innerHTML=Elan.KINDS.map(k=>`<button data-k="${k}" data-family="${CARTES[k].famille}" aria-pressed="${k===selected}" class="${active.includes(k)?'picked':''}"><img src="${pic({k})}" alt="">${CARTES[k].name}</button>`).join('');
   $('details').innerHTML=`<b>${q.name}</b> · ${q.info}<br><b class="dor">Or</b> ${q.or}${q.contre?'<br>Contré par '+CARTES[q.contre].name:''}`;
   $('replaceRow').hidden=used;

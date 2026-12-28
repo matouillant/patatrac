@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 2.3.1</title>
+<title>Patatrac ! · Catapulte 2.3.2</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
@@ -112,14 +112,14 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 <div id="play-ui" hidden>
   <div id="hud"></div>
   <button id="zoomOut" class="zoom" aria-label="Dézoomer"><svg width="20" height="20"><path d="M2 8.200h16v3.600H2z" fill="#2c1730"/></svg></button><button id="zoomIn" class="zoom" aria-label="Zoomer"><svg width="20" height="20"><path d="M2 8.200h6.200V2h3.600v6.200H18v3.600h-6.200V18H8.200v-6.200H2z" fill="#2c1730"/></svg></button>
-  <button id="view" class="btn">Carte</button><div id="vent" hidden></div>
+  <button id="view" class="btn">Arène</button><div id="vent" hidden></div>
   <button id="emo" hidden aria-label="Dire quelque chose"><svg width="24" height="22" viewBox="0 0 24 22" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path d="M3 3h18v11H12l-5 5v-5H3z"/><path d="M8 8.500h.1M12 8.500h.1M16 8.500h.1" stroke-linecap="round"/></svg></button><div id="emos" hidden></div>
   <button id="pause" aria-label="Pause"><svg width="18" height="20"><path d="M3 2h4v16H3zM11 2h4v16h-4z" fill="#2c1730"/></svg></button>
   <section id="panel" class="down" aria-label="Ton plan">
     <p id="hint" aria-live="polite"></p><button id="arc" hidden aria-label="Changer la courbe du tir"><svg width="40" height="26" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-dasharray="1 7"><path class="lo" d="M4 20Q20 4 36 18"/><path class="hi" d="M8 22Q10 2 20 2Q30 2 32 22"/></svg><span></span></button><div class="time"><i id="bar"></i></div>
     <div id="arms"></div>
-    <div id="draft"><div id="nextCard"></div><button id="discard">Défausser</button></div>
-    <div id="pad"><div id="pow"><b>Ta main</b><div id="main4"></div><small>Glisse ici pour viser</small></div><button class="btn" id="hold"></button><div id="cartes"></div><i id="ring"></i><i id="knob"></i></div>
+    <div id="draft"><div id="nextCard"></div><button id="discard">Bonus</button></div>
+    <div id="pad"><div id="pow"><b>Tes 4 cartes</b><div id="main4"></div><small>Glisse ici pour viser</small></div><button class="btn" id="hold"></button><div id="cartes"></div><i id="ring"></i><i id="knob"></i></div>
     <div id="turn"><div class="beat" id="beat1"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button id="swap" aria-label="Inverser les deux temps"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h17M16 4l5 5-5 5M22 18H5M10 13l-5 5 5 5"/></svg></button><div class="beat" id="beat2"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button class="btn go" id="ready"></button></div>
   </section>
 </div>
@@ -171,16 +171,22 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
     <div class="opts" id="lvlRow"><div class="seg" id="oLvl" style="grid-column:1/-1"><button data-v="0">Bots mous</button><button data-v="1">Normaux</button><button data-v="2">Durs</button></div></div>
     <button class="btn go" id="persoOk">C’est bon</button></div></div>
 <div class="over" id="dress" hidden><div class="card"><div class="seg" id="tabs"></div><div class="stagey"><img id="look" alt=""></div><h2 id="lookName"></h2><p id="lookPow" hidden></p><div id="vegs"></div><div id="hats"></div><div class="two"><button class="btn" id="lucky">Au hasard</button><button class="btn go" id="dressOk">C'est moi !</button></div></div></div>
+<dialog id="cardSheet" aria-labelledby="sheetTitle">
+  <div id="sheetKind"></div>
+  <h2 id="sheetTitle"></h2>
+  <div id="sheetBody"></div>
+  <div class="sheetActions"><button id="sheetBack" autofocus>Annuler</button><button id="sheetApply"></button></div>
+</dialog>
 <div class="over" id="elanHelp" hidden><div class="card">
   <h2>C’est toi le projectile !</h2>
   <ol id="elanSteps">
     <li><b>Vise avec ton doigt</b>Glisse dans la zone du bas vers la cible. Ou touche un anneau pour voir son effet, puis « Partir » pour le viser.</li>
-    <li><b>Choisis ton pouvoir</b>En plein vol, tout se fige. Glisse depuis une carte pour viser. Relâche pour jouer.</li>
+    <li><b>Joue une carte sur quatre</b>En plein vol, touche une carte pour lire son effet. Glisse depuis la carte pour viser et relâche pour jouer.</li>
     <li><b>Éjecte tes adversaires</b>La soupe élimine dès la première chute. Les bandes bleues te font rebondir.</li>
   </ol>
   <div class="cuisson"><span>Cru</span><span>Al dente</span><span>Bien cuit</span><span>Purée</span></div>
   <p><b>Attrape un colis !</b> Son grappin de secours te ramène sur une plateforme une seule fois.</p>
-  <p>Un doublon crée une <b class="dor">carte dorée</b>. Tu peux défausser une carte par tour pour piocher celle annoncée.</p>
+  <p><b>Bonus facultatif avant de jouer</b> · Un double améliore ta carte. Une nouvelle carte peut remplacer celle de ton choix. Tu peux aussi jouer directement.</p>
   <div class="two"><button class="btn" id="elanBack">Retour</button><button class="btn go" id="elanGo">C’est parti</button></div></div></div>
 <div class="over" id="album" hidden><div class="card">
   <h2>Mes cartes</h2><p id="albumInfo"></p><div id="powers"></div>
@@ -197,13 +203,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=231">
+<link rel="stylesheet" href="patatrac.css?v=232">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=231"></script>
-<script src="elan.js?v=231"></script>
-<script src="univers.js?v=231"></script>
-<script src="art.js?v=231"></script>
-<script src="ambiance.js?v=231"></script>
-<script src="game.js?v=231"></script>
-<script src="net.js?v=231"></script>
+<script src="sim.js?v=232"></script>
+<script src="elan.js?v=232"></script>
+<script src="univers.js?v=232"></script>
+<script src="art.js?v=232"></script>
+<script src="ambiance.js?v=232"></script>
+<script src="game.js?v=232"></script>
+<script src="net.js?v=232"></script>
 </body></html>
