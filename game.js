@@ -873,11 +873,6 @@ function newRound() {
 /** Arrêt sur image : chacun choisit la direction de son pouvoir en voyant où sont les autres. */
 function frozen() {
   G.snapView=true; C.rh=V.r.h;
-  for(const c of G.sim.chars){
-    if(G.who[c.id]!=='bot')continue;
-    const offer=G.sim.bonus(c);
-    if(offer?.kind==='gold')G.sim.applyBonus(c,offer.i);
-  }
   const me=G.sim.chars[0]; if(me.fly && me.alive) word('Sauvé !',me.x,me.y-78,'#70ffe1',23);
   const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.think = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'bot').map(c => c.id); G.queue = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'j').map(c => c.id); G.vel = cs.filter(c => c.alive && !c.ground).map(c => ({ id: c.id, pts: G.sim.path({ ...c }, { v: { x: c.vx, y: c.vy } }, .5) })); G.velOf = {}; for (const c of cs) if (c.alive && !c.ground) G.velOf[c.id] = G.sim.path({ ...c }, { v: { x: c.vx, y: c.vy } }, 1.6); autoView(); next();
 }
@@ -914,6 +909,9 @@ function namedCard(k){
 }
 function draft(c) {
   const b=$('discard'), label=$('nextCard');
+  const result=$('bonusResult');
+  result.hidden=true;
+  b.hidden=false;
   b.classList.remove('active');
   if(G.plan.beat===1){
     const ready=G.sim.routes[c.id]?.some(Boolean), d=c.lastDraw;
@@ -924,11 +922,23 @@ function draft(c) {
     b.textContent=ready?'Viser l’anneau':'Glisse pour viser';
     return;
   }
-  const offer=G.sim.bonus(c);
-  label.textContent=offer?'Bonus facultatif':'2 · Joue une carte';
-  b.disabled=!offer;
-  b.textContent=offer?(offer.kind==='gold'?'★ Dorer ':'+ Prendre ')+namedCard(offer.k):
-    c.bonusRound===G.sim.round?'✓ Bonus utilisé':'★ Main dorée';
+  const k=G.sim.swapOffer(c);
+  if(k){
+    label.textContent='Échange facultatif';
+    b.disabled=false;
+    b.textContent='+ Prendre '+namedCard(k);
+    return;
+  }
+  b.hidden=true;
+  result.hidden=false;
+  const {gold,replaced}=c.bonus||{};
+  label.textContent=gold?'Doublon !':'2 · Joue une carte';
+  result.textContent=gold?'★ '+dore(gold):replaced?'✓ Carte remplacée':'★ Main dorée';
+  if(gold){
+    const i=c.hand.findIndex(q=>q.k===gold);
+    $('cartes').children[i].classList.add('changed');
+    Snd.feat(1);
+  }
 }
 const sheet=$('cardSheet');
 function previewCard(q,desc){
@@ -936,7 +946,7 @@ function previewCard(q,desc){
 }
 function showSheet(title,html,confirm){
   G.paused=true;
-  $('sheetKind').textContent=(confirm?'Bonus facultatif':'Ta main')+' · Temps en pause';
+  $('sheetKind').textContent=(confirm?'Échange facultatif':'Ta main')+' · Temps en pause';
   $('sheetTitle').textContent=title;
   $('sheetBody').innerHTML=html;
   $('sheetBack').textContent=confirm?'Annuler':'Retour aux cartes';
@@ -969,40 +979,33 @@ $('discard').onclick=()=>{
   const p=G.plan;
   if(G.mode!=='plan'||G.paused||hold||G.drag||!p.elan||p.wait)return;
   if(p.beat===1)return ringAssist(p.assist);
-  const c=G.sim.chars[G.cur], offer=G.sim.bonus(c);
-  if(!offer)return;
-  const {kind,k}=offer, apply=$('sheetApply'), name=CARTES[k].name;
-  let i=offer.i;
-  if(kind==='gold'){
-    showSheet('Dorer cette carte ?',
-      '<p>Tu as déjà cette carte. Utilise le double pour renforcer son prochain effet.</p>'+
-      '<div class="comparison">'+previewCard({k},rulesCard[k][0])+'<strong>→</strong>'+previewCard({k,or:true},rulesCard[k][1])+'</div>'+
-      '<p>Tu gardes tes 4 cartes et tu peux encore jouer.</p>', '★ Dorer');
-  }else{
-    showSheet('Quelle carte remplacer ?',
-      previewCard({k},rulesCard[k][0])+
-      '<p>Choisis la carte qui quitte ta main.</p><div id="swapChoices">'+
-      c.hand.map((q,j)=>`<button data-i="${j}" aria-label="${cardName(q)}" aria-pressed="false" class="${q.or?'golden':''}" data-family="${CARTES[q.k].famille}"><img alt="" src="${pic(q)}">${q.or?'★ ':''}${CARTES[q.k].name}</button>`).join('')+
-      '</div><div id="swapResult" aria-live="polite">Tu pourras encore jouer ce tour.</div>', 'Remplacer');
-    apply.disabled=true;
-    $('swapChoices').onclick=e=>{
-      const choice=e.target.closest('button');
-      if(!choice)return;
-      i=+choice.dataset.i;
-      for(const b of $('swapChoices').children)b.setAttribute('aria-pressed',b===choice);
-      const old=c.hand[i];
-      $('swapResult').textContent=cardName(old)+' → '+name+(old.or?' · Tu perds l’or.':' · Tu peux encore jouer.');
-      apply.disabled=false;
-    };
-  }
+  const c=G.sim.chars[G.cur], k=G.sim.swapOffer(c);
+  if(!k)return;
+  const apply=$('sheetApply'), name=CARTES[k].name;
+  let i=-1;
+  showSheet('Quelle carte remplacer ?',
+    previewCard({k},rulesCard[k][0])+
+    '<p>Choisis la carte qui quitte ta main.</p><div id="swapChoices">'+
+    c.hand.map((q,j)=>`<button data-i="${j}" aria-label="${cardName(q)}" aria-pressed="false" class="${q.or?'golden':''}" data-family="${CARTES[q.k].famille}"><img alt="" src="${pic(q)}">${q.or?'★ ':''}${CARTES[q.k].name}</button>`).join('')+
+    '</div><div id="swapResult" aria-live="polite">Tu pourras encore jouer ce tour.</div>', 'Remplacer');
+  apply.disabled=true;
+  $('swapChoices').onclick=e=>{
+    const choice=e.target.closest('button');
+    if(!choice)return;
+    i=+choice.dataset.i;
+    for(const b of $('swapChoices').children)b.setAttribute('aria-pressed',b===choice);
+    const old=c.hand[i];
+    $('swapResult').textContent=cardName(old)+' → '+name+(old.or?' · Tu perds l’or.':' · Tu peux encore jouer.');
+    apply.disabled=false;
+  };
   apply.onclick=()=>{
-    if(!G.sim.applyBonus(c,i))return;
+    if(!G.sim.replaceCard(c,i))return;
     closeSheet();
     p.i=p.k=p.or=null; pull(0,0);
     hand4(c);draft(c);hud();
     $('cartes').children[i].classList.add('changed');
     $('hint').textContent=cardName(c.hand[i])+' ! Glisse pour jouer';
-    if(kind==='gold')Snd.feat(1);else Snd.pick();
+    Snd.pick();
   };
 };
 

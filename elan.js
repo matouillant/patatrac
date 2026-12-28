@@ -1,6 +1,6 @@
 /* Patatrac : mode Catapulte. Le légume est le projectile.
    Temps 1 : tout le monde s'élance. Arrêt sur image en plein vol. Temps 2 : chacun joue une des quatre cartes de sa main.
-   Le bonus facultatif permet de dorer un doublon ou de remplacer une carte. Jouer renouvelle uniquement la carte utilisée. Un K.O. ou un colis dore aussi une carte.
+   Un doublon dore automatiquement sa carte. Une nouvelle carte peut être acceptée en échange. Jouer renouvelle uniquement la carte utilisée. Un K.O. ou un colis dore aussi une carte.
    Pas de points de vie : les chocs ramollissent, et plus on est mou, plus on vole loin. Seul le grappin de secours d’un colis permet de survivre à une chute. */
 (function (root) {
 'use strict';
@@ -183,7 +183,7 @@ class Elan extends Sim {
       const i=own.findIndex((k,i)=>i>0 && own.some((v,j)=>j!==i && FUITE.includes(v)));
       own[i]=this.pickOf(this.jeu.filter(k=>CARTES[k].famille==='attaque'));
     }
-    c.hand = own.map(k => ({ k, or: false, n: 0, m: 0 })); c.bag=[]; c.cycle=0; c.next=null;
+    c.hand = own.map(k => ({ k, or: false, n: 0, m: 0 })); c.bag=[]; c.cycle=0; c.bonus=null;
   }
   // Pioche indépendante par joueur. Un bonus ne modifie ni le terrain ni les mains adverses.
   take(c) {
@@ -207,29 +207,33 @@ class Elan extends Sim {
     c.hand[i]={k,or:false,n:this.round+1,m:0};
     c.lastDraw={round:this.round,before:old.k,after:k};
   }
+  // Un tirage par arrêt sur image, commun aux joueurs et aux bots.
   prepareBonus(c){
-    c.next=null;
-    if(!c.alive || c.fly || c.hand.every(q=>q.or))return;
-    // Un doublon doré n'a plus d'amélioration possible. Passer au suivant.
-    do { c.next=this.take(c); } while(c.hand.some(q=>q.k===c.next && q.or));
-  }
-  bonus(c){
-    if(this.phase!=='freeze' || !c.alive || c.fly || c.bonusRound===this.round || !c.next)return null;
-    const i=c.hand.findIndex(q=>q.k===c.next);
-    if(i>=0 && c.hand[i].or)return null;
-    return {k:c.next,kind:i<0?'swap':'gold',i};
-  }
-  applyBonus(c,i){
-    const offer=this.bonus(c);
-    if(!offer || !Number.isInteger(i) || !c.hand[i])return false;
-    if(offer.kind==='gold'){
-      if(i!==offer.i)return false;
-      Object.assign(c.hand[i],{or:true,m:this.round});
+    if(this.phase!=='freeze' || this.essai || !c.alive || c.fly || c.bonus?.round===this.round)return;
+    const bonus=c.bonus={round:this.round};
+    if(c.hand.every(q=>q.or))return;
+    // Si la carte est déjà dorée, continuer la pioche jusqu’à un résultat utile.
+    let k,match;
+    do {
+      k=this.take(c);
+      match=c.hand.find(q=>q.k===k);
+    } while(match?.or);
+    if(match){
+      Object.assign(match,{or:true,m:this.round});
+      bonus.gold=k;
     }else{
-      c.hand[i]={k:offer.k,or:false,n:this.round,m:0};
+      bonus.offer=k;
     }
-    c.bonusRound=this.round;
-    c.next=null;
+  }
+  swapOffer(c){
+    if(this.phase!=='freeze' || !c.alive || c.fly || c.bonus?.round!==this.round)return null;
+    return c.bonus.offer || null;
+  }
+  replaceCard(c,i){
+    const k=this.swapOffer(c);
+    if(!k || !Number.isInteger(i) || !c.hand[i])return false;
+    c.hand[i]={k,or:false,n:this.round,m:0};
+    c.bonus={round:this.round,replaced:k};
     return true;
   }
   /** Dore une carte de la main (K.O. ou colis). */

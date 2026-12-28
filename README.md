@@ -1,4 +1,4 @@
-# Patatrac ! · 2.3.2
+# Patatrac ! · 2.3.3
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -7,7 +7,7 @@
 ## Catapulte · solo contre 1 à 3 bots
 
 1. **Élan** — Glisse dans la zone du bas pour régler la direction et la force du saut. Tu peux aussi rester sur place.
-2. **Arrêt sur image** — Touche une carte pour lire son effet en pause. Pour jouer, glisse depuis la carte vers ta cible, puis relâche. Tu peux ignorer le bonus et jouer directement.
+2. **Arrêt sur image** — Touche une carte pour lire son effet en pause. Pour jouer, glisse depuis la carte vers ta cible, puis relâche. Un doublon dore automatiquement ta carte. Un échange reste facultatif.
 3. **Cuisson** — Les chocs ramollissent les légumes et les font voler plus loin. La soupe élimine au premier contact, même à 100 points.
 
 ### Éviter la soupe dans les trois modes
@@ -34,12 +34,12 @@ Chaque légume peut activer un anneau par manche, y compris après avoir joué s
 
 Dans **Mes cartes**, choisis une carte sans coche puis celle à remplacer. La sélection conserve la carte fétiche du légume, une attaque et une option de fuite. La première main contient la carte fétiche. Tu peux choisir parmi les 16 cartes dès le départ. Le nombre de cartes différentes en jeu passe de 4 à 6 puis à 8 après les deux premières parties terminées. La main reste à quatre cartes.
 
-### Le bonus facultatif
+### Le tirage en plein vol
 
-Avant de jouer, tu reçois au plus une offre par tour. Tu peux consulter son aperçu et l’annuler. La confirmer ne consomme pas ton action.
+À chaque arrêt sur image, si au moins une carte de ta main peut encore être améliorée, tu bénéficies d’un tirage gratuit. Tu peux toujours jouer immédiatement.
 
-- **Dorer** — Tu as déjà la carte proposée. Elle devient plus puissante pour sa prochaine utilisation. Tu gardes tes quatre cartes.
-- **Remplacer** — Tu n’as pas la carte proposée en main. Choisis celle qui sort, vérifie le résultat et confirme. Si tu retires une carte dorée, tu perds son amélioration. Ton choix ne modifie pas le jeu enregistré dans **Mes cartes**.
+- **Doublon** — La carte correspondante devient automatiquement dorée jusqu’à sa prochaine utilisation. Tu gardes tes quatre cartes. Si le tirage tombe sur une carte déjà dorée, le jeu en tire une autre.
+- **Nouvelle carte** — Tu peux l’ignorer ou choisir quelle carte de ta main remplacer. Tu peux annuler avant de confirmer l’échange. Si tu retires une carte dorée, tu perds son amélioration. Ton choix ne modifie pas le jeu enregistré dans **Mes cartes**.
 
 Après ton action, seule la case jouée se renouvelle. Avec quatre cartes dans le jeu, tu récupères la même carte en version normale. Avec six ou huit, tu reçois une carte différente parmi celles qui ne sont pas dans ta main. Un K.O., un colis ou une dragée peut aussi dorer une carte.
 

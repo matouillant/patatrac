@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 2.3.2</title>
+<title>Patatrac ! · Catapulte 2.3.3</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
@@ -118,7 +118,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <section id="panel" class="down" aria-label="Ton plan">
     <p id="hint" aria-live="polite"></p><button id="arc" hidden aria-label="Changer la courbe du tir"><svg width="40" height="26" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-dasharray="1 7"><path class="lo" d="M4 20Q20 4 36 18"/><path class="hi" d="M8 22Q10 2 20 2Q30 2 32 22"/></svg><span></span></button><div class="time"><i id="bar"></i></div>
     <div id="arms"></div>
-    <div id="draft"><div id="nextCard"></div><button id="discard">Bonus</button></div>
+    <div id="draft"><div id="nextCard"></div><div id="bonusResult" role="status" hidden></div><button id="discard">Bonus</button></div>
     <div id="pad"><div id="pow"><b>Tes 4 cartes</b><div id="main4"></div><small>Glisse ici pour viser</small></div><button class="btn" id="hold"></button><div id="cartes"></div><i id="ring"></i><i id="knob"></i></div>
     <div id="turn"><div class="beat" id="beat1"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button id="swap" aria-label="Inverser les deux temps"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h17M16 4l5 5-5 5M22 18H5M10 13l-5 5 5 5"/></svg></button><div class="beat" id="beat2"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button class="btn go" id="ready"></button></div>
   </section>
@@ -186,7 +186,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   </ol>
   <div class="cuisson"><span>Cru</span><span>Al dente</span><span>Bien cuit</span><span>Purée</span></div>
   <p><b>Attrape un colis !</b> Son grappin de secours te ramène sur une plateforme une seule fois.</p>
-  <p><b>Bonus facultatif avant de jouer</b> · Un double améliore ta carte. Une nouvelle carte peut remplacer celle de ton choix. Tu peux aussi jouer directement.</p>
+  <p><b>Un doublon ?</b> Ta carte devient automatiquement dorée pour sa prochaine utilisation. Si tu reçois une nouvelle carte, tu peux l’échanger ou jouer directement.</p>
   <div class="two"><button class="btn" id="elanBack">Retour</button><button class="btn go" id="elanGo">C’est parti</button></div></div></div>
 <div class="over" id="album" hidden><div class="card">
   <h2>Mes cartes</h2><p id="albumInfo"></p><div id="powers"></div>
@@ -203,13 +203,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=232">
+<link rel="stylesheet" href="patatrac.css?v=233">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=232"></script>
-<script src="elan.js?v=232"></script>
-<script src="univers.js?v=232"></script>
-<script src="art.js?v=232"></script>
-<script src="ambiance.js?v=232"></script>
-<script src="game.js?v=232"></script>
-<script src="net.js?v=232"></script>
+<script src="sim.js?v=233"></script>
+<script src="elan.js?v=233"></script>
+<script src="univers.js?v=233"></script>
+<script src="art.js?v=233"></script>
+<script src="ambiance.js?v=233"></script>
+<script src="game.js?v=233"></script>
+<script src="net.js?v=233"></script>
 </body></html>

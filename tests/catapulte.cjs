@@ -39,44 +39,54 @@ for(const fav of Object.values(FAVORI))for(const n of [4,6,8]) {
   for(const hero of arena(147,d,n).chars)assert.ok(Elan.valid(hero.hand.map(q=>q.k)));
   assert.equal(d.length,n);assert.equal(d[0],fav);assert.ok(Elan.valid(d));
 }
-{
-  const s=arena();flight(s,[]);const c=s.chars[0];
-  const before=JSON.stringify(s.chars[1]);
-  c.next=c.hand[1].k;
-  const kept=c.hand.map(q=>q.k);
-  assert.equal(s.bonus(c).kind,'gold');
-  assert.equal(s.applyBonus(c,0),false);
-  assert.ok(s.applyBonus(c,1));assert.equal(c.hand[1].or,true);
-  assert.deepEqual(c.hand.map(q=>q.k),kept);
-  assert.equal(JSON.stringify(s.chars[1]),before);
-  assert.equal(s.applyBonus(c,2),false);
-  assert.equal(s.bonus(c),null);
-  const old=c.hand[1].k;
-  s.draw(c,1);
-  assert.ok(!kept.includes(c.hand[1].k));assert.equal(c.hand[1].or,false);
-  assert.equal(c.lastDraw.before,old);
-}
 for(const size of [4,6,8]){
-  const s=arena(123,[],size);flight(s,[]);const c=s.chars[0];
+  const s=arena(123,[],size), c=s.chars[0];
   const hand=c.hand.map(q=>q.k);
-  assert.deepEqual(s.bonus(c),s.clone().bonus(s.clone().chars[0]));
-  if(size===4){
-    assert.equal(s.bonus(c).kind,'gold');
-    s.draw(c,0);assert.deepEqual(c.hand.map(q=>q.k),hand);
-  }else{
-    c.next=s.jeu.find(k=>!hand.includes(k));
-    const snap=JSON.stringify(c),offer=s.bonus(c);
-    assert.equal(offer.kind,'swap');assert.equal(JSON.stringify(c),snap);
-    assert.ok(!s.applyBonus(c,-1));assert.ok(!s.applyBonus(c,4));
-    assert.ok(s.applyBonus(c,2));hand[2]=offer.k;
-    assert.deepEqual(c.hand.map(q=>q.k),hand);assert.equal(s.bonus(c),null);
-    s.play([{u:{x:1,y:0},i:2}]);
-    assert.ok(s.events.some(e=>e.t==='power' && e.id===0 && e.k===offer.k));
-    assert.ok(!s.applyBonus(c,1));
-  }
-  for(const q of c.hand)q.or=true;
-  s.prepareBonus(c);assert.equal(c.next,null);
-  assert.equal(s.bonus(c),null);
+  c.bag=[hand[2],hand[1]];
+  s.prepareBonus(c);assert.equal(c.bonus,null);
+  flight(s,[]);
+  assert.equal(c.bonus.gold,hand[1]);
+  assert.deepEqual(c.hand.map(q=>q.or),[false,true,false,false]);
+  assert.deepEqual(c.hand.map(q=>q.k),hand);
+  assert.equal(s.swapOffer(c),null);
+  assert.equal(s.replaceCard(c,0),false);
+  const snap=JSON.stringify(c);
+  s.prepareBonus(c);assert.equal(JSON.stringify(c),snap);
+  assert.deepEqual(s.clone().chars[0].bonus,c.bonus);
+  s.play([{u:{x:1,y:0},i:1}]);
+  assert.ok(s.events.some(e=>e.t==='power' && e.id===0 && e.or && e.k===hand[1]));
+  assert.equal(c.hand[1].or,false);
+  assert.equal(c.lastDraw.before,hand[1]);
+  if(size===4)assert.deepEqual(c.hand.map(q=>q.k),hand);
+  else assert.ok(!hand.includes(c.hand[1].k));
+}
+for(const size of [6,8]){
+  const s=arena(123,[],size), c=s.chars[0], hand=c.hand.map(q=>q.k);
+  const offer=s.jeu.find(k=>!hand.includes(k));
+  c.bag=[offer];
+  flight(s,[]);
+  const before=JSON.stringify(s.chars[1]),snap=JSON.stringify(c);
+  assert.equal(s.swapOffer(c),offer);
+  const copy=s.clone();assert.ok(copy.replaceCard(copy.chars[0],1));assert.equal(s.swapOffer(c),offer);
+  assert.ok(!s.replaceCard(c,-1));assert.ok(!s.replaceCard(c,4));
+  assert.equal(JSON.stringify(c),snap);
+  assert.ok(s.replaceCard(c,2));hand[2]=offer;
+  assert.deepEqual(c.hand.map(q=>q.k),hand);assert.equal(s.swapOffer(c),null);
+  assert.ok(!s.replaceCard(c,1));
+  assert.equal(JSON.stringify(s.chars[1]),before);
+  s.play([{u:{x:1,y:0},i:2}]);
+  assert.ok(s.events.some(e=>e.t==='power' && e.id===0 && e.k===offer));
+}
+{
+  const s=arena(), [c,bot,full]=s.chars;
+  c.hand[0].or=true;
+  c.bag=[c.hand[1].k,c.hand[0].k];
+  bot.bag=[bot.hand[2].k];
+  for(const q of full.hand)q.or=true;
+  flight(s,[]);
+  assert.ok(c.hand[0].or && c.hand[1].or && bot.hand[2].or);
+  assert.equal(s.swapOffer(full),null);
+  assert.equal(full.cycle,0);
 }
 for (const k of Elan.KINDS)for(const or of [false,true]) {
   const s=arena(913,[k,'fusee']);flight(s,[]);
@@ -107,10 +117,8 @@ for(let i=0;i<count;i++){
     flight(s,plans());
     if(s.phase==='freeze'){
       for(const c of s.chars){
-        const bonus=s.bonus(c);
-        if(!bonus)continue;
-        if(bonus.kind==='gold'){assert.ok(s.applyBonus(c,bonus.i));golds++;}
-        else if(c.id===0){assert.ok(s.applyBonus(c,s.round%4));swaps++;}
+        if(c.bonus?.round===s.round && c.bonus.gold)golds++;
+        if(c.id===0 && s.swapOffer(c)){assert.ok(s.replaceCard(c,s.round%4));swaps++;}
       }
       settle(s,plans());
     }
