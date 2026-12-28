@@ -17,7 +17,7 @@ for(const [Mode,fast] of [[Elan,false],[Sim,false],[Sim,true]]){
   {
     const s=arena(),c=s.chars[0];
     const pickup=()=>{
-      s.crates=[{x:c.x,y:c.y,ground:true,kind:s.elan?'or':'soin'}];
+      s.crates=[{x:c.x,y:c.y,ground:true,kind:s.elan?'secours':'soin'}];
       s.stepCrates();assert.ok(c.rescue);
     };
     pickup();pickup();

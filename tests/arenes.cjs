@@ -31,7 +31,7 @@ for(const world of Univers)for(const [W,H] of [[742,1040],[1344,690]]){
     s.crossRing(c);
     assert.equal(c.ring,0);
     if(k==='potager')assert.equal(c.hp,39);
-    if(k==='bonbons')assert.equal(c.hand.filter(q=>q.or).length,1);
+    if(k==='bonbons')assert.equal(c.energy,4);
     if(k==='lune')assert.deepEqual([c.x,c.y,c.vx,c.vy],[b.x,b.y,90,40]);
     if(k==='volcan')assert.ok(c.vy<0);
     if(k==='banquise')assert.equal(c.vx,740*a.dir);

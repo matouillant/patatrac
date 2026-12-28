@@ -65,7 +65,48 @@ function panorama(w,h,B) {
   c.fillStyle=g;c.fillRect(0,0,w,h);
   return out;
 }
+// Les pictogrammes gardent le même contour à l'écran et dans l'atlas Phaser.
+const badges={
+  charge:'M34 10L17 35H29L25 55L47 26H35L40 10Z',
+  rare:'M32 10L47 30L32 54L17 30Z',
+  or:'M32 10L39 24L54 26L43 37L46 52L32 45L18 52L21 37L10 26L25 24Z',
+  secours:'M29 12H35V22H43V28H35V45Q44 43 45 37H40L49 28L55 41L51 39Q48 50 32 54Q16 50 13 39L9 41L15 28L24 37H19Q20 43 29 45V28H21V22H29Z',
+  apocalypse:'M6 38L37 5L32 21L59 7L42 34L56 30L29 57Q7 64 6 38Z',
+  tsunami:'M3 52Q15 7 39 11Q57 11 60 28Q46 18 42 32Q39 50 62 47L57 56H5Z',
+  trou:'M8 43C-3 15 33 -4 52 16Q17 5 13 37C27 7 67 21 55 42Q59 25 41 28C65 42 35 71 15 54Q41 58 38 40Q29 59 8 43Z',
+  mine:'M22 18Q20 3 35 11T50 6L53 12Q45 21 34 15Q29 11 29 20H44V58H10V18Z',
+  architecte:'M4 13H29V30H4ZM35 13H60V30H35ZM4 36H16V53H4ZM22 36H42V53H22ZM48 36H60V53H48Z',
+  voleur:'M5 19Q20 17 32 23Q44 17 59 19L55 40Q47 52 32 41Q17 52 9 40ZM15 29L25 32L19 36ZM49 29L45 36L39 32Z',
+  inversion:'M4 23L18 6L32 23H23V52H13V23ZM32 40H41V12H51V40H60L46 58Z',
+  demolition:'M8 14L20 3L52 33L40 46L30 35L12 59L3 51L23 29Z'
+};
+function badge(c,k,color){
+  const grad=c.createLinearGradient(0,8,0,55);
+  grad.addColorStop(0,'#fff');grad.addColorStop(.4,color);grad.addColorStop(1,'#e15842');
+  const path=D(badges[k]);
+  c.save();c.lineJoin='round';c.lineWidth=4;c.strokeStyle=INK;c.fillStyle=grad;c.stroke(path);c.fill(path,'evenodd');
+  if(k==='apocalypse'||k==='trou'){
+    const core=E(k==='trou'?32:21,k==='trou'?32:41,12,12);
+    c.fillStyle=k==='trou'?'#21074a':'#ffe700';c.fill(core);c.stroke(core);
+  }
+  c.restore();
+}
+function loot(c,k){
+  const color=Elan.LOOT[k].color;
+  c.save();c.lineJoin='round';c.strokeStyle=INK;c.lineWidth=4;
+  const body=D('M4 10Q4 5 9 5H55Q60 5 60 10V54Q60 59 55 59H9Q4 59 4 54Z');
+  c.fillStyle=color;c.fill(body);c.stroke(body);
+  c.fillStyle='#fff9';c.fillRect(8,9,48,5);c.fillStyle='#21123266';c.fillRect(7,48,50,8);
+  c.fillStyle=INK;c.fillRect(5,25,53,5);
+  c.fill(E(32,32,22,22));c.translate(5,5);c.scale(.84,.84);
+  badge(c,k,k==='or'?'#ffe956':'#fcffff');c.restore();
+}
 function power(c,k,x=0,y=0,w=64,h=64){
+  if(Elan.LEGENDS.includes(k)){
+    c.save();c.translate(x,y);c.scale(w/64,h/64);
+    badge(c,k,({tsunami:'#57edff',inversion:'#83fed0',apocalypse:'#ffad28',mine:'#ff574a',architecte:'#ffa951'})[k]||'#e3a9ff');
+    c.restore();return;
+  }
   const n=Elan.KINDS.indexOf(k);
   if(!pouvoirs.naturalWidth || n<0) return weapon(c,k);
   // L'aile de l'abeille déborde sur la case du boomerang dans la planche.
@@ -427,5 +468,5 @@ function puff(c) { // 64 x 64, à teinter
 }
 function glow(c, s) { const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, s, s); }
 
-window.Art = { panorama, ready, power, INK, VEG, HATS, look, hat, cv, E, D, veg, weapon, crate, box, terrain, crater, tuft, sky, hills, cloud, puff, glow };
+window.Art = { loot, panorama, ready, power, INK, VEG, HATS, look, hat, cv, E, D, veg, weapon, crate, box, terrain, crater, tuft, sky, hills, cloud, puff, glow };
 })();

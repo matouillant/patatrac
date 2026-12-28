@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 2.3.4</title>
+<title>Patatrac ! · Catapulte 3.0</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
-<meta name="description" content="Patatrac ! Catapulte ton légume, utilise un pouvoir en plein vol et expédie tes adversaires dans la soupe. 16 pouvoirs, 5 univers et deux modes d’artillerie sur mobile et PC.">
+<meta name="description" content="Patatrac ! Catapulte ton légume, utilise un pouvoir en plein vol et expédie tes adversaires dans la soupe. 16 pouvoirs, 8 légendaires, 5 univers et deux modes d’artillerie sur mobile et PC.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#7fd0ee">
 <link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icone-192.png"><link rel="icon" href="icone-192.png">
@@ -60,7 +60,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
     <button class="btn sq fat float" id="help" aria-label="Comment jouer">?</button><button class="btn sq float right" id="cfg" aria-label="Réglages"><svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button><button class="btn float mid" id="skin">Vestiaire</button>
     <button class="btn go" id="play">Jouer</button><p id="sum"></p>
     <div><div class="seg" id="oMode"><button data-v="catapulte">Catapulte</button><button data-v="eclair">Éclair</button><button data-v="classique">Classique</button></div><p id="modeNote"></p></div>
-    <div class="last"><button class="btn" id="custom">Personnaliser</button><button class="btn" id="collection">Mes pouvoirs</button><button class="btn" id="online">En ligne</button></div>
+    <div class="last"><button class="btn" id="custom">Personnaliser</button><button class="btn" id="collection">Mes decks</button><button class="btn" id="online">En ligne</button></div>
   </div>
 </section>
 
@@ -118,11 +118,11 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <section id="panel" class="down" aria-label="Ton plan">
     <p id="hint" aria-live="polite"></p><button id="arc" hidden aria-label="Changer la courbe du tir"><svg width="40" height="26" viewBox="0 0 40 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-dasharray="1 7"><path class="lo" d="M4 20Q20 4 36 18"/><path class="hi" d="M8 22Q10 2 20 2Q30 2 32 22"/></svg><span></span></button><div class="time"><i id="bar"></i></div>
     <div id="arms"></div>
-    <div id="draft"><div id="nextCard"></div><div id="bonusResult" role="status" hidden></div><button id="discard">Bonus</button></div>
+    <div id="draft"><div id="nextCard"></div><div id="energy" role="status"></div><button id="discard">Bonus</button></div>
     <div id="pad"><div id="pow"><div id="launchTip">
       <svg viewBox="0 0 64 60" aria-hidden="true" fill="none" stroke="#ffe37a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><circle cx="14" cy="46" r="10" stroke="#fff"/><path d="M24 36 51 9m-19 0h19v19"/></svg>
-      <div><b>Glisse ici pour sauter</b><small>Ensuite, choisis un pouvoir.</small></div>
-    </div><b>Tes 4 cartes</b><div id="main4"></div><small>Glisse ici pour viser</small></div><button class="btn" id="hold"></button><div id="cartes"></div><i id="ring"></i><i id="knob"></i></div>
+      <div><b>Glisse ici pour sauter</b><small>Puis joue une carte.</small></div>
+    </div></div><button class="btn" id="hold"></button><div id="cartes"></div><i id="ring"></i><i id="knob"></i></div>
     <div id="turn"><div class="beat" id="beat1"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button id="swap" aria-label="Inverser les deux temps"><svg width="26" height="26" viewBox="0 0 26 26" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9h17M16 4l5 5-5 5M22 18H5M10 13l-5 5 5 5"/></svg></button><div class="beat" id="beat2"><button></button><button class="x" aria-label="Annuler cette action">×</button></div><button class="btn go" id="ready"></button></div>
   </section>
 </div>
@@ -178,7 +178,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <div id="sheetKind"></div>
   <h2 id="sheetTitle"></h2>
   <div id="sheetBody"></div>
-  <div class="sheetActions"><button id="sheetBack" autofocus>Annuler</button><button id="sheetApply"></button></div>
+  <div class="sheetActions"><button id="sheetBack" autofocus>Retour aux cartes</button></div>
 </dialog>
 <div class="over" id="elanHelp" hidden><div class="card">
   <h2>C’est toi le projectile !</h2>
@@ -187,18 +187,32 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
     <li><b>Utilise un pouvoir</b>Quand le jeu se fige, glisse depuis un pouvoir vers ta cible et relâche. Un simple appui affiche son effet.</li>
     <li><b>Éjecte tes adversaires</b>La soupe élimine au premier contact. Chaque barre bleue casse après un rebond ou une explosion.</li>
   </ol>
-  <p id="powerRule"></p>
-  <p>Un colis te donne un grappin qui te sauve d’une seule chute.</p>
+  <p id="powerRule"><b>3 énergies au départ · +2 par tour · 6 max</b><br>Fusée et Bouclier sont gratuits. Tu gardes tes cartes après usage.</p>
+  <div id="lootHelp" class="lootGuide"></div>
   <div class="two"><button class="btn" id="elanBack">Retour</button><button class="btn go" id="elanGo">C’est parti</button></div></div></div>
-<div class="over" id="album" hidden><div class="card">
-  <h2>Mes pouvoirs</h2>
-  <div class="seg" id="powerMode" role="group" aria-label="Pouvoirs en partie"><button data-mode="fixed">4 pouvoirs fixes</button><button data-mode="draw">Pioche</button></div>
-  <p id="albumInfo"></p><div id="powers"></div>
-  <div id="details"></div>
-  <label id="replaceRow" hidden>Remplacer <select id="replaceCard"></select></label><div class="two"><button class="btn" id="choose"></button><button class="btn go" id="albumOk">Terminer</button></div>
+<div class="over" id="album" hidden><div class="card deckPanel" role="dialog" aria-labelledby="deckTitle">
+  <header class="deckHeader">
+    <h2 id="deckTitle">Prépare ton deck</h2><b id="budget"></b>
+  </header>
+  <div class="deckSide">
+    <div class="loadRow">
+      <select id="deckList" aria-label="Choisir un deck"></select>
+      <button id="saveDeck">Sauvegarder</button>
+    </div>
+    <div id="saveSlots" hidden></div>
+    <div id="always"></div>
+    <div class="deckCount"><b id="slotCount"></b><button id="clearDeck">Tout retirer</button></div>
+    <div id="slots"></div>
+    <div id="deckTip" aria-live="polite"></div>
+  </div>
+  <div class="deckLibrary">
+    <div class="deckLegend"><b>Ajoute ou retire une carte</b><div><i class="coin">P</i> deck &nbsp; <i class="bolt">ϟ</i> en jeu</div></div>
+    <div id="pool"></div>
+  </div>
+  <div class="deckActions"><button class="btn" id="albumBack">Retour</button><button class="btn go" id="albumOk">Combattre</button></div>
 </div></div>
 <div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><div class="two"><button class="btn" id="school">Tutoriel</button><button class="btn go" id="rulesOk">Compris</button></div></div></div>
-<div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2><p id="ringNote" hidden></p><p id="waterNote" hidden></p>
+<div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2><p id="ringNote" hidden></p><p id="waterNote" hidden></p><div id="lootPause" class="lootGuide" hidden></div>
   <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>
   <div class="line"><span>Façon de viser</span><div class="seg" id="oAim"><button data-v="cible">Toucher</button><button data-v="fronde">Lance-pierre</button></div></div>
   <div class="line"><span>Graphismes</span><div class="seg" id="oQ"><button data-v="auto">Auto</button><button data-v="1">Fluides</button><button data-v="2">Sublimes</button></div></div>
@@ -207,13 +221,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=234">
+<link rel="stylesheet" href="patatrac.css?v=300">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=234"></script>
-<script src="elan.js?v=234"></script>
-<script src="univers.js?v=234"></script>
-<script src="art.js?v=234"></script>
-<script src="ambiance.js?v=234"></script>
-<script src="game.js?v=234"></script>
-<script src="net.js?v=234"></script>
+<script src="sim.js?v=300"></script>
+<script src="elan.js?v=300"></script>
+<script src="univers.js?v=300"></script>
+<script src="art.js?v=300"></script>
+<script src="ambiance.js?v=300"></script>
+<script src="game.js?v=300"></script>
+<script src="net.js?v=300"></script>
 </body></html>

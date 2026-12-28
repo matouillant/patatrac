@@ -704,6 +704,12 @@ class Sim {
     const pool = ['soin', 'soin', 'soin', 'soin', 'soin', 'citrouille', 'carotte', 'pasteque', 'artichaut', 'asperge', 'banane', 'mais', 'noix', 'ail', 'haricot', 'ressort', 'grappin'].filter(k => k === 'soin' || !this.arms || this.arms.includes(k));
     this.nextCrate = { x: best.x, y: best.y, kind: pool[Math.floor(this.rand() * pool.length)] };
   }
+  collect(c,k){
+    if(k.kind==='soin')c.hp=Math.min(100,c.hp+35);else c.ammo[k.kind]++;
+    const armed=!c.rescue;
+    c.rescue=true;
+    this.events.push({t:'pick',armed,id:c.id,kind:k.kind,x:k.x,y:k.y});
+  }
   stepCrates() {
     for (const k of this.crates) {
       if (k.ground && !this.touch(k.x, k.y + 2, 15)) k.ground = false;
@@ -711,10 +717,7 @@ class Sim {
       if (k.y > this.soup) { k.gone = true; this.events.push({ t: 'splash', x: k.x, y: this.soup }); continue; }
       for (const c of [...this.chars].sort((a, b) => Math.hypot(a.x - k.x, a.y - k.y) - Math.hypot(b.x - k.x, b.y - k.y))) if (!k.gone && c.alive && !c.fly && !c.dying && Math.hypot(c.x - k.x, c.y - k.y) < R + 19) {
         k.gone = true;
-        if (k.kind === 'soin') c.hp = Math.min(100, c.hp + 35); else if (k.kind !== 'or') c.ammo[k.kind]++;
-        const armed=!c.rescue;
-        c.rescue=true;
-        this.events.push({ t: 'pick', armed, id: c.id, kind: k.kind, x: k.x, y: k.y });
+        this.collect(c,k);
       }
     }
     this.crates = this.crates.filter(k => !k.gone);

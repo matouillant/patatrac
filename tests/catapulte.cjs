@@ -1,12 +1,14 @@
 'use strict';
 // node tests/catapulte.cjs [nombre de parties entre bots]
 const assert=require('node:assert/strict');
-const {Elan,FAVORI}=require('../elan.js');
+const {Elan}=require('../elan.js');
 const {Univers}=require('../univers.js');
 const {rng}=require('../sim.js').Patatrac;
 const players=['patate','piment','radis','brocoli'].map(id=>({veg:{id}}));
-function arena(seed=907, selection=[],cartes=8,portrait=true, uni=0) {
-  return new Elan({players, seed, selection, cartes, W:portrait?742:1344,H:portrait?1040:690,uni:Univers[uni].phys});
+function arena(seed=907, selection=[]) {
+  const s=new Elan({players,seed,selection,W:742,H:1040,uni:Univers[0].phys});
+  s.nextCrate=null;
+  return s;
 }
 function flight(s,plans) {
   s.play(plans); for(let i=0;i<120 && s.phase==='act';i++)s.step();
@@ -17,7 +19,7 @@ function settle(s,plans) {
   assert.ok(['plan','over'].includes(s.phase));
   for (const c of s.chars) {
     assert.ok([c.x,c.y,c.hp,c.vx,c.vy].every(Number.isFinite));
-    assert.equal(new Set(c.hand.map(q=>q.k)).size,4);
+    assert.ok(c.energy>=0 && c.energy<=6);
   }
 }
 {
@@ -34,110 +36,120 @@ for (const hp of [0,22,23,100]){
   assert.equal(c.alive,false);
 }
 assert.deepEqual([100,76,75,51,50,23,22,0].map(Elan.cooking),[0,0,1,1,2,2,3,3]);
-for(const fav of Object.values(FAVORI))for(const n of [4,6,8]) {
-  const d=Elan.deck(fav,Elan.KINDS.slice(8),n);
-  for(const hero of arena(147,d,n).chars)assert.ok(Elan.valid(hero.hand.map(q=>q.k)));
-  assert.equal(d.length,n);assert.equal(d[0],fav);assert.ok(Elan.valid(d));
+const u={x:.8,y:-.6};
+for(const deck of Object.values(Elan.DECKS)){
+  assert.ok(Elan.valid(deck) && Elan.price(deck)<=10);
+  const s=arena(147,deck);
+  assert.deepEqual(s.chars[0].hand.map(q=>q.k),[...Elan.BASE,...deck]);
+  for(const c of s.chars){
+    assert.deepEqual(c.hand.slice(0,2).map(q=>q.k),['fusee','bouclier']);
+    assert.ok(Elan.valid(c.hand.slice(2).map(q=>q.k)));
+    assert.equal(c.energy,3);
+  }
+}
+for(const bad of [null,['fusee'],['bouclier'],['mine'],['inconnu'],['gant','gant'],
+  ['geant','echange','portail'],['gant','glace','ballon','ressort','ancre']])assert.ok(!Elan.valid(bad));
+{
+  const s=arena(123,['geant']),c=s.chars[0];
+  flight(s,[]);
+  assert.deepEqual(Elan.choices(c),[0,1]);
+  for(const i of [2,-1,3,1.5]){
+    const f=s.clone(); f.play([{i,u}]);
+    assert.equal(f.chars[0].energy,3);
+    assert.ok(!f.events.some(e=>e.t==='power'));
+  }
+  for(const i of [0,1]){
+    const f=s.clone(); f.chars[0].energy=0; f.play([{i,u}]);
+    assert.ok(f.events.some(e=>e.t==='power'));
+    assert.equal(f.chars[0].energy,0);
+  }
+  settle(s,[]);assert.equal(c.energy,5);
+  s.nextCrate=null;flight(s,[]);settle(s,[]);assert.equal(c.energy,6);
+}
+function pick(s,c,kind,card){
+  s.crates=[{x:c.x,y:c.y,ground:true,kind,card}];
+  s.stepCrates();
+  assert.equal(s.crates.length,0);
+  assert.equal(s.events.at(-1).kind,kind);
 }
 {
-  const fixed=new Elan({players,seed:123,W:742,H:1040,uni:Univers[0].phys,
-    fixed:true,fav:'bombe',selection:['gant','ballon','portail','ancre','geant'],cartes:8});
-  const c=fixed.chars[0],keys=['bombe','gant','ballon','portail'];
-  assert.deepEqual(c.hand.map(q=>q.k),keys);
-  flight(fixed,[]);
-  assert.equal(fixed.swapOffer(c),null);
-  const i=c.hand.findIndex(q=>q.or);assert.ok(i>=0);
-  fixed.play([{u:{x:1,y:0},i}]);
-  assert.deepEqual(c.hand.map(q=>q.k),keys);
-  assert.equal(c.hand[i].or,false);
-}
-for(const size of [4,6,8]){
-  const s=arena(123,[],size), c=s.chars[0];
-  const hand=c.hand.map(q=>q.k);
-  c.bag=[hand[2],hand[1]];
-  s.prepareBonus(c);assert.equal(c.bonus,null);
-  flight(s,[]);
-  assert.equal(c.bonus.gold,hand[1]);
-  assert.deepEqual(c.hand.map(q=>q.or),[false,true,false,false]);
-  assert.deepEqual(c.hand.map(q=>q.k),hand);
-  assert.equal(s.swapOffer(c),null);
-  assert.equal(s.replaceCard(c,0),false);
-  const snap=JSON.stringify(c);
-  s.prepareBonus(c);assert.equal(JSON.stringify(c),snap);
-  assert.deepEqual(s.clone().chars[0].bonus,c.bonus);
-  s.play([{u:{x:1,y:0},i:1}]);
-  assert.ok(s.events.some(e=>e.t==='power' && e.id===0 && e.or && e.k===hand[1]));
-  assert.equal(c.hand[1].or,false);
-  assert.equal(c.lastDraw.before,hand[1]);
-  if(size===4)assert.deepEqual(c.hand.map(q=>q.k),hand);
-  else assert.ok(!hand.includes(c.hand[1].k));
-}
-for(const size of [6,8]){
-  const s=arena(123,[],size), c=s.chars[0], hand=c.hand.map(q=>q.k);
-  const offer=s.jeu.find(k=>!hand.includes(k));
-  c.bag=[offer];
-  flight(s,[]);
-  const before=JSON.stringify(s.chars[1]),snap=JSON.stringify(c);
-  assert.equal(s.swapOffer(c),offer);
-  const copy=s.clone();assert.ok(copy.replaceCard(copy.chars[0],1));assert.equal(s.swapOffer(c),offer);
-  assert.ok(!s.replaceCard(c,-1));assert.ok(!s.replaceCard(c,4));
-  assert.equal(JSON.stringify(c),snap);
-  assert.ok(s.replaceCard(c,2));hand[2]=offer;
-  assert.deepEqual(c.hand.map(q=>q.k),hand);assert.equal(s.swapOffer(c),null);
-  assert.ok(!s.replaceCard(c,1));
-  assert.equal(JSON.stringify(s.chars[1]),before);
-  s.play([{u:{x:1,y:0},i:2}]);
-  assert.ok(s.events.some(e=>e.t==='power' && e.id===0 && e.k===offer));
-}
-{
-  const s=arena(), [c,bot,full]=s.chars;
-  c.hand[0].or=true;
-  c.bag=[c.hand[1].k,c.hand[0].k];
-  bot.bag=[bot.hand[2].k];
-  for(const q of full.hand)q.or=true;
-  flight(s,[]);
-  assert.ok(c.hand[0].or && c.hand[1].or && bot.hand[2].or);
-  assert.equal(s.swapOffer(full),null);
-  assert.equal(full.cycle,0);
+  const s=arena(118,['bombe']),c=s.chars[0];
+  c.energy=1;pick(s,c,'charge');assert.equal(c.energy,4);
+  pick(s,c,'charge');assert.equal(c.energy,6);
+  pick(s,c,'or');assert.equal(c.hand.filter(q=>q.or).length,1);
+  c.energy=0;pick(s,c,'secours');assert.ok(c.rescue);
+  pick(s,c,'secours');assert.equal(c.energy,2);
+  pick(s,c,'rare','mine');pick(s,c,'rare','trou');
+  assert.equal(c.energy,4);assert.equal(c.hand.length,4);assert.equal(c.hand[3].k,'mine');
+  pick(s,c,'or');pick(s,c,'or');pick(s,c,'or');assert.equal(c.energy,6);
+  assert.equal(c.hand[3].or,false);
 }
 for (const k of Elan.KINDS)for(const or of [false,true]) {
-  const s=arena(913,[k,'fusee']);flight(s,[]);
-  const c=s.chars[0], u={x:.8,y:-.6};
-  c.hand=[k,...s.jeu.filter(a=>a!==k)].slice(0,4).map((a,i)=>({k:a,or:or&&!i}));
-  const plans=[{i:0,u}];
-  const snap=JSON.stringify(s.chars);
+  const s=arena(913,Elan.BASE.includes(k)?[]:[k]);flight(s,[]);
+  const c=s.chars[0],i=c.hand.findIndex(q=>q.k===k);
+  c.energy=6;c.hand[i].or=or;
+  const plans=[{i,u}],snap=JSON.stringify(s.chars);
   const v=s.vise(c,{k,or,u});assert.ok(v.pts.length);
   s.finale(plans);assert.equal(JSON.stringify(s.chars),snap);
+  const f=s.clone();f.play(plans);
+  assert.equal(f.chars[0].energy,6-Elan.cost(c.hand[i]));
+  assert.deepEqual(f.chars[0].hand[i],{k,or:false});
   settle(s,plans);assert.ok(s.events.some(e=>e.t==='power' && e.k===k && e.or===or));
 }
+for(const k of Elan.LEGENDS){
+  const s=arena(913,Elan.DECKS.Chaos);flight(s,[]);
+  const c=s.chars[0],plans=[{i:6,u}],soup=s.soup;
+  pick(s,c,'rare',k);
+  const snap=JSON.stringify(s.chars);
+  s.vise(c,{k,u});s.finale(plans);
+  assert.equal(JSON.stringify(s.chars),snap);
+  const f=s.clone();f.play(plans);
+  assert.equal(f.chars[0].hand.length,6);
+  assert.equal(f.chars[0].energy,k==='voleur'?5:3);
+  switch(k){
+    case 'apocalypse':assert.equal(f.projs.length,5);break;
+    case 'tsunami':assert.ok(f.soup<soup);break;
+    case 'trou':assert.equal(f.vortex.t,1);break;
+    case 'mine':assert.equal(f.projs[0].w,'dynamite');break;
+    case 'architecte':f.placeRings();assert.ok(f.ices[0].permanent);break;
+    case 'voleur':assert.equal(f.chars.filter(q=>q.energy===1).length,1);break;
+    case 'inversion':assert.ok(f.reverse>0);break;
+    case 'demolition':assert.equal(f.brokenRails,15);break;
+    default:assert.fail(k);
+  }
+  settle(s,plans);
+}
 for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
-  const s=arena(911,[a,b]);flight(s,[]);
-  const [c,o]=s.chars;Object.assign(c,{x:200,y:40});Object.assign(o,{x:268,y:40});
-  c.hand[0]={k:a};o.hand[0]={k:b,or:true};
-  s.play([{i:0,u:{x:1,y:0}},{i:0,u:{x:-1,y:0}}]);assert.equal(o.hp,100);
+  const s=arena(911,[a]);flight(s,[]);
+  const [c,o]=s.chars;Object.assign(c,{x:200,y:40,energy:6});Object.assign(o,{x:268,y:40});
+  o.hand[0]={k:b,or:true};
+  s.play([{i:2,u:{x:1,y:0}},{i:0,u:{x:-1,y:0}}]);assert.equal(o.hp,100);
   if(a==='bombe')assert.ok(c.hp<100);else assert.equal(c.x,200);
 }
-console.log('Prévisions, cuisson, bonus, pioche, contres et 32 variantes OK');
-const count=Number(process.argv[2]||0);
-let rounds=0,ko=0,swaps=0,golds=0;const powers=new Set();
-for(let i=0;i<count;i++){
-  const rand=rng(17321+i),selection=Elan.KINDS.slice(i%16).concat(Elan.KINDS.slice(0,i%16));
-  const s=arena(500+i,selection,[4,6,8][i%3],i%2===0,i%5);
-  while(s.phase!=='over'){
-    assert.ok(s.round<30,'Partie bloquée '+i);
-    const plans=()=>s.chars.map(c=>s.think(c.id,1,rand));
-    flight(s,plans());
-    if(s.phase==='freeze'){
-      for(const c of s.chars){
-        if(c.bonus?.round===s.round && c.bonus.gold)golds++;
-        if(c.id===0 && s.swapOffer(c)){assert.ok(s.replaceCard(c,s.round%4));swaps++;}
-      }
-      settle(s,plans());
-    }
-    for(const ev of s.events) if(ev.t==='power')powers.add(ev.k);
-    s.events.length=0;
-  }
-  assert.ok(s.winner>=0 && s.winner<4);
-  rounds+=s.round;ko+=s.chars.filter(c=>!c.alive).length;
-  if((i+1)%10===0)console.log(i+1, 'parties',rounds,'manches',ko,'K.O.',powers.size,'pouvoirs',swaps,'remplacements',golds,'améliorations');
+console.log('Decks, énergie, caisses, cuisson, contres, prévisions, 32 variantes et 8 légendaires OK');
+if(Number(process.argv[2])>0){
+const games=Number(process.argv[2]||30), rows=[];
+const T=Date.now();
+for(let i=0;i<games;i++){
+ const n=2+i%3,tall=(Math.floor(i/3)%2)===0, seed=500+i+Number(process.argv[3]||0);
+ const rand=rng(seed*901);
+ const s=new Elan({W:tall?742:1344,H:tall?1040:690,uni:Univers[i%5].phys,seed,players:['patate','brocoli','avocat','chou'].slice(0,n).map(id=>({veg:{id}}))});
+ let pick=0,first=0;
+ while(s.phase!=='over'){
+  assert.ok(s.round<=23,seed);
+  const plans=s.chars.map(c=>s.think(c.id,Number(process.argv[4]||1),rand));
+  if(s.phase==='freeze') for(const [j,p] of plans.entries())if(p) assert.ok(Elan.usable(s.chars[j],p.i));
+  s.play(plans);
+  for(let t=0;t<1000&&['act','after'].includes(s.phase);t++)s.step();
+  pick+=s.events.filter(e=>e.t==='pick').length;
+  if(!first && s.chars.some(c=>!c.alive))first=s.round;
+  s.events.length=0;
+ }
+ const r={seed,n,tall,round:s.round,pick,first};rows.push(r);
+ console.log([seed,n,tall?'P':'L',s.round,first,pick].join(' '));
+}
+for(const j of [2,3,4,0]){
+ const a=rows.filter(q=>!j||q.n===j); const mean=key=>(a.reduce((s,o)=>s+o[key],0)/a.length).toFixed(2);
+ console.log('RESULT',j,a.length,mean('round'),mean('first'),mean('pick'),a.filter(o=>o.round>=5&&o.round<=8).length,(Date.now()-T)/1000);
+}
 }

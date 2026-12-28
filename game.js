@@ -11,12 +11,9 @@ try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-2') || '{}'))
 if (set.games < 0) set.games = set.tut >= 2 || set.recent.length ? 9 : 0; // qui a déjà joué garde tout son arsenal, sans tutoriel
 if (!set.mode || set.release!==22) set.mode='catapulte';
 set.release=22;
-// Reprendre la sélection existante à la migration, puis garder deux listes indépendantes.
-if(!set.fixedSelection)set.fixedSelection=(set.selection||[]).slice(0,4);
-const capacity=()=>set.drawMode?4+2*Math.min(2,set.cat):4;
-const favorite=()=>FAVORI[set.skins[0].v] || 'enclume';
-const defaults=['enclume','bombe','fusee','ballon','bouclier','gant','tornade','portail'];
-const pool=()=>Elan.deck(favorite(),[...((set.drawMode?set.selection:set.fixedSelection)||[]), ...defaults],capacity());
+// Les prix sont contrôlés par les mêmes règles à la lecture et au lancement.
+if(!Elan.valid(set.deck))set.deck=[...Elan.DECKS.Destructeur];
+set.savedDecks=Array.from({length:3},(_,i)=>Elan.valid(set.savedDecks?.[i])?set.savedDecks[i]:null);
 const cookingLabels=['Cru','Al dente','Bien cuit','Purée'];
 const heat=['#49ce82','#ffc934','#ff8339','#ff344e'];
 const DEBUT = ['tomate', 'citrouille', 'carotte', 'pois', 'asperge', 'noix', 'saut', 'ressort', 'grappin'], ECOLE = ['tomate', 'citrouille', 'carotte', 'saut'];
@@ -98,10 +95,11 @@ let S = null, K = 1, gSoup, gAim, gBar, gTalk, gDim, ghost, hand, lens, mark, nu
 
 // ---------- atlas : tous les sprites dans une seule texture ----------
 function buildAtlas() {
-  K = L.atlas; const c = Art.cv(640 * K, 1360 * K), x = c.x, fr = {}; let px = 0, py = 0, rowH = 0;
+  K = L.atlas; const c = Art.cv(640 * K, 1536 * K), x = c.x, fr = {}; let px = 0, py = 0, rowH = 0;
   const put = (n, w, h, draw) => { if (px + w > 640) { px = 0; py += rowH; rowH = 0; } x.save(); x.scale(K, K); x.translate(px, py); draw(x); x.restore(); fr[n] = [px, py, w, h]; px += w + 2; rowH = Math.max(rowH, h + 2); };
   for (const q of G.sim.chars) for (const e of ['idle', 'air', 'hurt', 'win', 'blink']) put('p' + q.id + e, 124, 178, c => Art.look(c, q.veg, e));
   for (const w of [...ARSENAL, 'pea', 'pepin', 'popcorn', 'grain', 'soin', 'ressort', 'grappin', 'tonneau', 'tremplin', 'meteore', 'fantome', 'petard', 'or', ...Object.keys(CARTES).filter(k => k !== 'ressort')]) put(w, 64, 66, c => CARTES[w] && w!=='ressort' ? Art.power(c,w) : Art.weapon(c,w));
+  for(const kind of Object.keys(Elan.LOOT))put('loot-'+kind,64,64,c=>Art.loot(c,kind));
   put('box', 64, 64, Art.box); put('chute', 64, 66, Art.crate); put('puff', 66, 64, Art.puff); put('glow', 64, 64, c => Art.glow(c, 64));
   put('cloud', 220, 92, Art.cloud); for (let i = 0; i < 3; i++) put('tuft' + i, 42, 40, c => Art.tuft(c, G.B, i));
   put('ring', 128, 128, c => { c.strokeStyle = '#fff'; c.lineWidth = 9; c.beginPath(); c.arc(64, 64, 56, 0, 7); c.stroke(); });
@@ -120,7 +118,7 @@ const spr = (n, x, y, d) => S.add.image(x, y, 'atl', n).setScale(1 / K).setDepth
 const urls = {}; // vignettes HTML
 /** Vignette d'un personnage habillé. */
 const face = (k, ex) => { const n = 'look' + k.id + (k.hat || '') + ex; return urls[n] || (urls[n] = (() => { const c = Art.cv(248, 356); c.x.scale(2, 2); Art.look(c.x, k, ex); return c.toDataURL(); })()); };
-const thumb = (kind, id, ex) => urls[kind + id + ex] || (urls[kind + id + ex] = (() => { const c = kind === 'veg' ? Art.cv(248, 292) : Art.cv(128, 132); c.x.scale(2, 2); kind === 'veg' ? Art.veg(c.x, id, ex) : kind==='power' ? Art.power(c.x,id) : Art.weapon(c.x, id); return c.toDataURL(); })());
+const thumb = (kind, id, ex) => urls[kind + id + ex] || (urls[kind + id + ex] = (() => { const c = kind === 'veg' ? Art.cv(248, 292) : Art.cv(128, 132); c.x.scale(2, 2); kind === 'veg' ? Art.veg(c.x, id, ex) : kind==='power' ? Art.power(c.x,id) : kind==='loot'?Art.loot(c.x,id):Art.weapon(c.x, id); return c.toDataURL(); })());
 
 // ---------- monde ----------
 const T = 200; let tiles = [], TS = 1, dirty = new Set(), tufts = [], actors = [], shots = new Map(), boxes = new Map(), props = new Map(), bg = [], clouds = [], floats = [], motes = [];
@@ -137,7 +135,7 @@ function newSpec(menu, players = 4, net = false) {
   if (menu) { H = 260; W = Math.round(clamp(260 * r.w / r.h, 420, 1600)); } else [W, H] = worldSize(r.h / r.w, players, set.mode === 'eclair');
   const elan = !menu && !net && set.mode === 'catapulte'; if (elan) [W, H] = r.h / r.w >= .95 ? [742, Math.round(clamp(742 * r.h / r.w, 860, 1040))] : [1344, 690]; // petite arène : tout le monde est à portée
   const u = set.uni === 'hasard' ? pick(UNI.filter(x => x.id !== G.lastU)).id : set.uni; if (!menu) G.lastU = u;
-  return { seed: Math.floor(Math.random() * 2 ** 31), uni: u, pal: rnd() < .6 ? 0 : 1, W, H, avoid: set.recent, fast: !menu && set.mode === 'eclair', elan, ...(elan && { fixed:!set.drawMode, cartes:capacity(), fav:favorite(), selection:pool() }) };
+  return { seed: Math.floor(Math.random() * 2 ** 31), uni: u, pal: rnd() < .6 ? 0 : 1, W, H, avoid: set.recent, fast: !menu && set.mode === 'eclair', elan, ...(elan && { selection:[...set.deck] }) };
 }
 /** Habille les joueurs. list[i] = { v, h } choisi, ou null pour un bot : il prend un légume encore libre et parfois un accessoire. Chacun a sa couleur. */
 function dress(list, seed) {
@@ -370,7 +368,6 @@ function handle(e) {
       if (e.k === 'ressort') Snd.spring(); else if (e.k === 'geant') Snd.tone(140, 420, .35, 'square', .1); else if (e.k === 'aimant') Snd.tone(520, 180, .5, 'sawtooth', .07); else if (e.k === 'ballon') Snd.tone(300, 760, .3, 'sine', .2); else if (e.k === 'fusee') Snd.whoosh(); else if (e.k !== 'bombe') Snd.shoot(); if (e.k === 'fusee' && e.or) Snd.noise(.5, 900, .3, 400);
       for (let i = 0; i < N(16); i++) { const q = Math.atan2(-e.u.y, -e.u.x) + rnd(-.7, .7), z = rnd(80, 380); fx('puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .25, e: .7, l: .5, c: pick([k, 0xffffff]), d: 20 }); } break; }
     case 'swap': { Snd.pop(); Snd.tone(700, 260, .16, 'sine', .2); word('Hop, à ma place !', e.x1, e.y1 - 84, '#9fe0ff', 26); for (const [x, y] of [[e.x, e.y], [e.x1, e.y1]]) { fx('ring', x, y, { s: 1.2, e: .1, l: .35, c: 0x9fe0ff, d: 45 }); for (let i = 0; i < N(12); i++) { const q = rnd(6.283), z = rnd(60, 260); fx('puff', x, y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .2, e: .6, l: .4, c: pick([0x9fe0ff, 0xffffff]), d: 35 }); } } for (const id of [e.by, e.to]) { const o = G.sim.chars[id]; o.px = o.x; o.py = o.y; } break; }
-    case 'gild': Snd.feat(1); fx('glow', e.x, e.y, { s: 2.6, e: .3, l: .5, c: 0xffe25a, add: true, d: 36 }); if (G.who[e.id] === 'j') { word(dore(e.k) + ' !', e.x, e.y - 96, '#ffe25a', 30, 1.3); $('hint').textContent = `${dore(e.k)} : ${CARTES[e.k].or.toLowerCase()}`; } else word('Carte dorée !', e.x, e.y - 90, '#ffe25a', 22); break;
     case 'smash': { const f = clamp(e.v / 1200, .15, 1.2); G.stop = calm ? 0 : .03 + f * .07; Snd.boom(18 + f * 50); if (!calm) S.cameras.main.shake(90 + f * 160, .003 + f * .008); if (phone && f > .4) try { navigator.vibrate && navigator.vibrate(12 + f * 30); } catch (_) { /* sans vibreur */ }
       fx('ring', e.x, e.y, { s: .15, e: .7 + f * 1.3, l: .3, c: 0xffffff, d: 36 }); fx('glow', e.x, e.y, { s: 1.5 + f * 3, e: .4, l: .22, c: 0xfff0a0, add: true, d: 36 }); for (let i = 0, n = N(8 + f * 22); i < n; i++) { const q = rnd(6.283), z = rnd(120, 300 + f * 420); fx(i % 3 ? 'drop' : 'puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, g: i % 3 ? 700 : 0, dr: 2, s: rnd(.3, .8), e: .1, l: rnd(.35, .7), c: pick([hex(G.sim.chars[e.by].veg.col), hex(G.sim.chars[e.to].veg.col), 0xffffff]), d: 35 }); }
       actors[e.by].sv = 8; actors[e.to].sv = -8; if (e.big) word('ÉCRASÉ !', e.x, e.y - 50, '#ffe25a', 28); else if (f > .85) feat('CARTON !', e.x, e.y, 1, e.by); else if (f > .4) word(pick(['SBAM !', 'POC !', 'BIM !']), e.x, e.y - 46, '#ffffff', 26); break; }
@@ -409,7 +406,16 @@ function handle(e) {
       if (e.by >= 0 && e.by !== e.id && G.who[e.by] === 'bot') setTimeout(() => talk(e.by, pick(boast)), 500); say(e.how === 'soup' ? `${called(d)} finit dans la soupe !` : `${called(d)} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
     case 'beat': if (!G.sim.elan && (G.game && !G.sim.fast || e.n === 2)) say(e.n === 1 ? '1er temps' : '2e temps', 700); break;
     case 'warn': say('Attention, la soupe va monter !', 1400); break;
+    case 'steal':
+      word('−'+e.gain+' ϟ',e.x,e.y-64,'#ffd957',23);
+      word('+'+e.gain+' ϟ',a.c.x,a.c.y-64,'#70ffff',23);break;
     case 'pick': Snd.pick();
+      if(G.sim.elan){
+        const label=e.armed?'Grappin prêt !':e.card?(e.kind==='or'?dore(e.card):CARTES[e.card].name+' !'):e.gain?'+'+e.gain+' énergie'+(e.gain>1?'s':''):'Énergie max';
+        word(label,e.x,e.y-65,Elan.LOOT[e.kind].color,24,1.3);
+        fx('glow',e.x,e.y,{s:2,e:.3,l:.45,c:hex(Elan.LOOT[e.kind].color),add:true,d:36});
+        hud();break;
+      }
       if(e.armed && G.who[e.id]==='j')word('Grappin prêt !',e.x,e.y-136,'#70ffe1',25,1.25);
        if (e.kind !== 'or') word(e.kind === 'soin' ? '+35 PV' : '+1 ' + (WEAPONS[e.kind] || MOVES[e.kind]).name, e.x, e.y - 40, '#b9ff6b', 24); fx('glow', e.x, e.y, { s: 2, e: .3, l: .4, c: 0xb9ff6b, add: true, d: 36 }); hud(); break;
     case 'rise': say('La soupe monte !', 1200); break;
@@ -444,12 +450,12 @@ const RINGS={
   banquise:{name:'Bourrasque',note:'Le vent te propulse dans le sens des flèches.',hint:'Accélération',light:0x83edff,dark:0x1362c6},
   volcan:{name:'Geyser',note:'Le jet te relance vers le haut et ralentit ta course horizontale.',hint:'Propulsion verticale',light:0xffcf48,dark:0xd33818},
   lune:{name:'Trou de ver',note:'Entre dans un anneau pour ressortir par l’autre avec la même vitesse.',hint:'Téléportation',light:0xdba0ff,dark:0x6432c8},
-  bonbons:{name:'Dragée',note:'Un de tes pouvoirs devient doré.',hint:'Pouvoir doré',light:0xff9adc,dark:0xc53583}
+  bonbons:{name:'Dragée',note:'Récupère 1 énergie, jusqu’à 6.',hint:'+1 énergie',light:0xff9adc,dark:0xc53583}
 };
 function ringEffect(kind,c,r){
   if(kind==='potager' && c.hp===100)return 'Bouclier';
   if(kind==='banquise')return r.dir<0?'Vers la gauche':'Vers la droite';
-  if(kind==='bonbons' && c.hand.every(q=>q.or))return 'Main déjà dorée';
+  if(kind==='bonbons' && c.energy===Elan.MAX_ENERGY)return 'Énergie max';
   return RINGS[kind].hint;
 }
 function drawRings(g){
@@ -511,7 +517,7 @@ function ringBurst(e){
     if(e.kind==='volcan')Snd.spring();
     else if(e.kind!=='bonbons')Snd.tone(330,910,.23,'sine',.13);
   }
-  if(e.kind!=='bonbons')word(label,e.x,e.y-50,'#fff5b5',26);
+  word(e.kind==='bonbons'?(e.gain?'+1 énergie':'Énergie max'):label,e.x,e.y-50,'#fff5b5',26);
   for(const r of e.kind==='lune'?[e,c]:[e]){
     fx('ring',r.x,r.y,{s:.35,e:1.75,l:.38,c:style.light,d:37});
     if(!calm)for(let j=0;j<(L.hi?12:6);j++){
@@ -578,6 +584,18 @@ function drawActors(dt) {
   gBar.clear(); gTalk.clear(); drawRails(gBar);
   if(G.sim.elan){
     drawRings(gBar);
+    const hole=G.sim.vortex;
+    if(hole){
+      gBar.fillStyle(0x291537,.85).fillCircle(hole.x,hole.y,38);
+      for(let j=0;j<3;j++){
+        const a=V.t*7+j*2.094;
+        gBar.lineStyle(7,0xdd98ff,.85).beginPath().arc(hole.x,hole.y,45+12*j,a,a+3).strokePath();
+      }
+    }
+    if(G.sim.reverse>0)for(let x=50;x<G.sim.W;x+=98){
+      const y=(V.t*250+x)%G.sim.H;
+      gBar.fillStyle(0xd38aff,.7).fillTriangle(x,y-20,x-12,y,x+12,y);
+    }
     for(const ice of G.sim.ices) iceBar(gBar,ice,1);
     for(const g of G.sim.gates) for(const [x,y] of [[g.x,g.y],[g.x1,g.y1]]) portal(gBar,x,y);
   }
@@ -623,7 +641,7 @@ function portal(g,x,y) {
   g.lineStyle(6,0xc578ff,1).strokeEllipse(x,y,46,87);
   g.lineStyle(3,0xffdaff,.9).strokeEllipse(x,y,27+7*Math.sin(V.t*9),68);
 }
-const TEINTE = { bouclier:0x48ffdf,ancre:0x4bd4ff,tornade:0x5afffa,glace:0x82eaff,portail:0xe594ff,gant:0xff5252,retour:0xffcc48,essaim:0xffd21e, enclume: 0xffc12e, bombe: 0xff5a2a, fusee: 0xff8a5a, ballon: 0xff7a9a, ressort: 0xffe9c0, geant: 0xffd05a, aimant: 0xff6a6a, echange: 0x9fe0ff };
+const TEINTE = { ...Object.fromEntries(Elan.LEGENDS.map(k=>[k,0xd990ff])), bouclier:0x48ffdf,ancre:0x4bd4ff,tornade:0x5afffa,glace:0x82eaff,portail:0xe594ff,gant:0xff5252,retour:0xffcc48,essaim:0xffd21e, enclume: 0xffc12e, bombe: 0xff5a2a, fusee: 0xff8a5a, ballon: 0xff7a9a, ressort: 0xffe9c0, geant: 0xffd05a, aimant: 0xff6a6a, echange: 0x9fe0ff };
 /** Ce que porte un légume pendant sa carte : enclume, fusée, ballon ou aimant. */
 function kit(a, c, x, y, b) {
   if(c.shield || c.frozen>0) {
@@ -648,7 +666,7 @@ function drawShots() {
   const sim = G.sim, seen = new Set(sim.projs);
   shots.forEach((im, p) => { if (!seen.has(p)) { im.destroy(); shots.delete(p); } });
   for (const p of sim.projs) {
-    let im = shots.get(p); const w = p.w === 'pois' ? 'pea' : p.w, zs = { pea: .26, pepin: .32, popcorn: .36, grain: .34, meteore: .95, fantome: .5, petard: .5 }[w] || .56; if (!im) { im = spr(w === 'fantome' ? 'tomate' : w, p.x, p.y, 26); im.setScale(zs / K); shots.set(p, im); p.tr = []; }
+    let im = shots.get(p); const w = p.w === 'pois' ? 'pea' : p.w, zs = { pea: .26, pepin: .32, popcorn: .36, grain: .34, meteore: .95, fantome: .5, petard: .5 }[w] || .56; if (!im) { im = spr(w === 'fantome' ? 'tomate' : w==='dynamite'?'mine':w, p.x, p.y, 26); im.setScale(zs / K); shots.set(p, im); p.tr = []; }
     const x = mix(p, 'x'), y = mix(p, 'y'); im.setScale(zs * V.big / K).setPosition(x, y).setRotation(p.w === 'carotte' || p.w === 'asperge' ? Math.atan2(p.vy, p.vx) : p.stuck ? 0 : V.t * (p.vx < 0 ? -9 : 9));
     if (WEAPONS[p.w].fuse && WEAPONS[p.w].fuse - p.age < .7) im.setScale((.56 + Math.sin(V.t * 34) * .09) * V.big / K);
     p.tr.push(x, y); if (p.tr.length > 26) p.tr.splice(0, 2);
@@ -657,7 +675,7 @@ function drawShots() {
     if (rnd() < (L.hi ? .8 : L.rich ? .45 : .16)) fx('puff', x, y, { s: .22 * k, e: .5 * k, l: .5, a: .55, vr: 2, r: rnd(6), d: 24 }); if (L.rich) fx('glow', x, y, { s: .9 * k, e: .1, l: .25, c: col, add: true, a: .5, d: 25 });
   }
   const now = new Set(sim.crates); boxes.forEach((o, k) => { if (!now.has(k)) { o.b.destroy(); o.c.destroy(); boxes.delete(k); } });
-  for (const k of sim.crates) { let o = boxes.get(k); if (!o) boxes.set(k, o = { c: spr('chute', 0, 0, 17), b: spr('box', 0, 0, 18) }); const y = mix(k, 'y'); o.b.setPosition(k.x, y + 18 - 18 * V.big).setScale(.56 * V.big / K); o.c.setPosition(k.x, y + 18 - 52 * V.big).setScale(.85 * V.big / K).setVisible(!k.ground); }
+  for (const k of sim.crates) { let o = boxes.get(k); if (!o) boxes.set(k, o = { c: spr('chute', 0, 0, 17), b: spr(sim.elan?'loot-'+k.kind:'box', 0, 0, 18) }); const y = mix(k, 'y'); o.b.setPosition(k.x, y + 18 - 18 * V.big).setScale((sim.elan?.79:.56) * V.big / K); o.c.setPosition(k.x, y + 18 - 52 * V.big).setScale(.85 * V.big / K).setVisible(!k.ground); }
 }
 /** Tonneaux et trampolines. */
 function drawProps(dt) {
@@ -674,7 +692,7 @@ function drawSoon() {
   if (k) {
     const u = V.t * 1.1 % 1, b = Math.sin(V.t * 4) * 3; gAim.lineStyle(3, 0xffffff, .8 * (1 - u)).strokeCircle(k.x, k.y + 4, 18 + u * 26);
     gAim.fillStyle(0xffffff, .5); for (let y = k.y - 100; y < k.y - 58; y += 14) gAim.fillTriangle(k.x - 8, y + V.t * 30 % 14, k.x + 8, y + V.t * 30 % 14, k.x, y + 8 + V.t * 30 % 14);
-    mark.box.setPosition(k.x, k.y + 22 - 17 * V.big).setScale(.5 * V.big / K).setAlpha(.6); mark.ic.setFrame(k.kind).setPosition(k.x, k.y + 22 - 54 * V.big + b).setScale(.5 * V.big / K);
+    mark.box.setPosition(k.x, k.y + 22 - 17 * V.big).setScale(.5 * V.big / K).setAlpha(.6); mark.ic.setFrame(sim.elan?'loot-'+k.kind:k.kind).setPosition(k.x, k.y + 22 - 54 * V.big + b).setScale(.5 * V.big / K);
   }
   if (G.mode === 'plan' || G.mode === 'ready' || G.mode === 'resolve') for (const m of sim.meteors) { // points de chute annoncés
     const u = V.t * 1.4 % 1, r = 78, z = 1 / V.z; gAim.fillStyle(0xff3b2a, .16 + .08 * Math.sin(V.t * 7)).fillCircle(m.x, m.y, r); gAim.lineStyle(4 * z, 0xff4b45, .95).strokeCircle(m.x, m.y, r); gAim.lineStyle(3 * z, 0xffd05a, .9 * (1 - u)).strokeCircle(m.x, m.y, r * (1 - u) + 6);
@@ -754,6 +772,7 @@ function drawElan(p, c, col, a) {
 /** L'effet exact de la carte sur le terrain : zone touchée, rivaux concernés, et de quel côté ils partiront. */
 function drawCard(p, c, col) {
   const v = p.vise, z = 1 / V.z, b = V.big, k = TEINTE[p.k], o = v.zone; if (!v) return;
+  if(p.k==='tsunami')gAim.lineStyle(5*z,0xec5099,.95).lineBetween(0,G.sim.soup-G.sim.H*.07,G.sim.W,G.sim.soup-G.sim.H*.07);
   if(v.ice) iceBar(gAim,v.ice,.8);
   if(v.portal) portal(gAim,v.portal.x1,v.portal.y1);
   if(o?.w && WEAPONS[o.w]?.hole) gAim.lineStyle(2*z,0xfff8ec,.9).strokeCircle(o.x,o.y,WEAPONS[o.w].hole);
@@ -876,7 +895,7 @@ function lesson() {
   Snd.on(); if (G.busy) return; const r = region(), tall = innerHeight > innerWidth; set.tut = 0; begin(['j', 'bot'], { seed: 7, uni: 'potager', pal: 0, W: tall ? 760 : 1000, H: tall ? 900 : 620, avoid: [], tuto: true, arms: ECOLE });
 }
 /** Mode Catapulte : seul contre des bots pour l'instant. */
-function launchElan() { if (set.vu !== 234) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
+function launchElan() { if (set.vu !== 300) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
 function start() { if (set.mode === 'catapulte') { Snd.on(); return launchElan(); } if (!set.games && set.local === 1) return lesson(); Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
 /** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
 function begin(who, spec, names, skins) {
@@ -884,7 +903,7 @@ function begin(who, spec, names, skins) {
   G.names = names || null; G.result = null; G.best = G.fin = null; G.dead = []; G.kegs = 0; G.n = 0;
   G.game = (G.game || 0) + 1; G.who = who; G.humans = who.filter(k => k === 'j').length; G.paused = false; G.lastW = {}; G.lastF = {}; G.plan = null; G.view = 'auto'; G.look = null; hot.length = 0;
   for (const i of ['menu', 'end', 'pass', 'opts']) show(i, false); show('play-ui', true); $('hud').innerHTML = '<div class="who"></div>'; $('hud').dataset.k = ''; arms({ ammo: {} }); $('panel').classList.add('down'); $('panel').classList.toggle('elan', spec ? !!spec.elan : set.mode === 'catapulte' && !G.net); G.mode = 'intro'; G.fz = G.stop = 0; G.vel = null;
-  spec = spec || newSpec(false, who.length); if (!G.net && !spec.tuto && G.humans === 1 && set.games < 3) spec.arms = DEBUT; /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; G.tuto = !!spec.tuto; breeze(); G.tuto ? say('Première leçon', 1600) : spec.elan ? say(G.level, 1500, set.drawMode && set.neuf ? 'Deux places de plus dans ta pioche !' : 'Anneaux · '+RINGS[G.sim.arenaKind].name) : say(G.level, spec.fast ? 1500 : 2100, spec.arms || set.games !== 3 || G.net ? `${G.U.note} · soupe de ${G.B.soupName}` : 'Tout l’arsenal est débloqué !'); if (!spec.elan && !spec.arms && set.games === 3) { set.games = 4; save(); } G.wait = spec.elan ? 1.2 : spec.fast ? 1.4 : 1.9; G.mode = 'intro';
+  spec = spec || newSpec(false, who.length); if (!G.net && !spec.tuto && G.humans === 1 && set.games < 3) spec.arms = DEBUT; /* mesuré une fois l'interface de jeu affichée */ newWorld(false, dress(list, spec.seed).map(veg => ({ veg })), spec); if (G.net) G.sim.base = G.sim.mask.slice(); $('hud').innerHTML = ''; hud(); layout(false); applyPost(); $('msg').textContent = ''; G.tuto = !!spec.tuto; breeze(); G.tuto ? say('Première leçon', 1600) : spec.elan ? say(G.level, 1500, 'Anneaux · '+RINGS[G.sim.arenaKind].name) : say(G.level, spec.fast ? 1500 : 2100, spec.arms || set.games !== 3 || G.net ? `${G.U.note} · soupe de ${G.B.soupName}` : 'Tout l’arsenal est débloqué !'); if (!spec.elan && !spec.arms && set.games === 3) { set.games = 4; save(); } G.wait = spec.elan ? 1.2 : spec.fast ? 1.4 : 1.9; G.mode = 'intro';
 }
 function newRound() {
   const cs = G.sim.chars; G.plans = cs.map(() => null); G.gen = null; G.dead = []; G.kegs = 0; G.fin = null; breeze(); G.think = G.tuto ? [] : cs.filter(c => G.who[c.id] === 'bot' && (!G.net || Net.host)).map(c => c.id); if (G.net) { Net.round(); document.querySelectorAll('#hud .ok').forEach(e => e.classList.remove('ok')); } G.queue = cs.filter(c => G.who[c.id] === 'j' && (c.alive || !G.sim.elan)).sort((a, b) => b.alive - a.alive).map(c => c.id); G.many = G.humans > 1 && G.queue.length > 0 && !G.sim.elan;
@@ -898,13 +917,13 @@ function frozen() {
 }
 function planElan() {
   const c = G.sim.chars[G.cur], two = G.sim.phase === 'freeze'; hold=padMove=null;pad.classList.remove('on'); G.plan = { elan: true, beat: two ? 2 : 1, first: 'jump', m: 'saut', wait: 0 }; G.mode = 'plan'; G.step = 1; G.drag = G.knob = null; G.gens = {}; G.reach = null;
-  $('pad').classList.toggle('fixed',G.sim.fixed);
-  G.left = G.full = set.essai < 3 ? Infinity : (two?13:10); $('panel').classList.remove('down', 'ghost'); $('pad').dataset.b = two ? 2 : 1; $('pad').classList.remove('busy'); $('hold').textContent = 'Rester'; if(two)hand4(c);else if(!G.sim.fixed)jeu4(c);else G.fus=null; draft(c); pull(0, 0);
-  if (two || !G.fus) $('hint').textContent = two ? playTip : launchHint(); hud();
+  $('pad').classList.add('fixed');
+  G.left = G.full = set.essai < 3 ? Infinity : (two?13:10); $('panel').classList.remove('down', 'ghost'); $('pad').dataset.b = two ? 2 : 1; $('pad').classList.remove('busy'); $('hold').textContent = 'Rester'; if(two)showHand(c); draft(c); pull(0, 0);
+  $('hint').textContent = two ? playTip : launchHint(); hud();
 }
 const dore = k => `${CARTES[k].name} doré${CARTES[k].fem ? 'e' : ''}`;
 const pic = q => thumb('power', q.k, '');
-const launchHint=()=>G.sim.fixed?'Vise le terrain ou touche un anneau':'1 · Glisse pour t’élancer';
+const launchHint=()=>'Vise le terrain ou touche un anneau';
 const playTip='Touche pour lire · Glisse pour jouer';
 const rulesCard={
   enclume:['Vise le sol près d’un rival. Le choc à l’arrivée le projette.', 'Le séisme à l’arrivée frappe plus fort et plus loin.'],
@@ -931,80 +950,33 @@ const purpose={
   portail:'Traverse un mur',gant:'Frappe devant',retour:'Fais demi-tour',essaim:'Vise un rival'
 };
 const cardName=q=>q.or?dore(q.k):CARTES[q.k].name;
-function namedCard(k){
-  const {name,fem}=CARTES[k];
-  return (/^[AEÉ]/.test(name)?'l’':fem?'la ':'le ')+name.toLowerCase();
-}
 function draft(c) {
-  const b=$('discard'), label=$('nextCard');
-  const result=$('bonusResult');
-  result.hidden=true;
-  b.hidden=false;
-  b.classList.remove('active');
-  if(G.plan.beat===1){
-    const ready=G.sim.routes[c.id]?.some(Boolean), d=c.lastDraw;
-    label.innerHTML=d?.round===G.sim.round && d.before!==d.after
-      ? 'Pioche <img alt="" src="'+pic({k:d.after})+'">'+CARTES[d.after].name
-      : '1 · Élan';
-    b.disabled=!ready;
-    b.textContent=ready?'Viser l’anneau':'Glisse pour viser';
-    return;
+  const b=$('discard'), two=G.plan.beat===2;
+  b.classList.remove('active');b.hidden=two;
+  if(!two){
+    b.disabled=!G.sim.routes[c.id]?.some(Boolean);
+    b.textContent=b.disabled?'Élan libre':'Viser l’anneau';
   }
-  const k=G.sim.swapOffer(c);
-  if(k){
-    label.textContent='Échange facultatif';
-    b.disabled=false;
-    b.textContent='+ Prendre '+namedCard(k);
-    return;
-  }
-  b.hidden=true;
-  result.hidden=false;
-  const {gold,replaced}=c.bonus||{};
-  label.textContent=G.sim.fixed?'2 · Choisis un pouvoir':gold?'Doublon !':'2 · Joue une carte';
-  result.textContent=gold?'★ '+dore(gold):replaced?'✓ Carte remplacée':'★ Tous renforcés';
-  if(gold){
-    const i=c.hand.findIndex(q=>q.k===gold);
-    $('cartes').children[i].classList.add('changed');
-    Snd.feat(1);
-  }
+  $('nextCard').textContent='Tour '+(G.sim.round+(two?0:1))+(two?' · 1 action':'');
+  $('energy').innerHTML='<span>ϟ '+c.energy+'/6</span><div>'+Array.from({length:6},(_,i)=>'<i class="'+(i<c.energy?'lit':'')+'"></i>').join('')+'</div>';
+  $('energy').setAttribute('aria-label',c.energy+' énergies sur 6. Deux de plus au prochain tour.');
 }
 const sheet=$('cardSheet');
-function previewCard(q,desc){
-  return `<div class="previewCard${q.or?' golden':''}" data-family="${CARTES[q.k].famille}"><img alt="" src="${pic(q)}"><div><b class="fat">${q.or?'★ ':''}${cardName(q)}</b>${desc}</div></div>`;
-}
-function showSheet(title,html,confirm){
-  G.paused=true;
-  $('sheetKind').textContent=(confirm?'Échange facultatif':G.sim.fixed?'Ton pouvoir':'Ta main')+' · Temps en pause';
-  $('sheetTitle').textContent=title;
-  $('sheetBody').innerHTML=html;
-  $('sheetBack').textContent=confirm?'Annuler':G.sim.fixed?'Retour aux pouvoirs':'Retour aux cartes';
-  $('sheetApply').hidden=!confirm;
-  $('sheetApply').disabled=false;
-  $('sheetApply').textContent=confirm||'';
-  if(!confirm)$('sheetApply').onclick=null;
-  sheet.showModal();
-  sheet.scrollTop=0;
-}
-function closeSheet(){
-  sheet.close();
-  G.paused=false;
-  $('hint').textContent=playTip;
-}
-sheet.oncancel=e=>{e.preventDefault();closeSheet();};
-$('sheetBack').onclick=closeSheet;
 function inspectCard(i){
   if(G.mode!=='plan'||G.paused||G.plan.beat!==2||hold||G.drag||G.plan.wait)return;
-  const q=G.sim.chars[G.cur].hand[i], [base,gold]=rulesCard[q.k], small=G.sim.jeu.length===4;
-  if(G.sim.fixed){
-    showSheet('Comment viser ?',previewCard(q,base)+
-      (q.or?'<div class="goldEffect">★ '+gold+'</div>':'')+
-      '<p>Glisse depuis '+namedCard(q.k)+' vers ta cible, puis relâche.</p>'+
-      '<div class="afterPlay">Tu peux réutiliser ce pouvoir à chaque tour.'+(q.or?' Seul le bonus doré disparaît après usage.':'')+'</div>');
-    return;
-  }
-  showSheet('Comment jouer ?',previewCard(q,base+(q.or?' '+gold:''))+
-    `<p>Glisse depuis la carte pour viser, puis relâche.</p><div class="afterPlay">${small?'Ton jeu contient 4 cartes. Tu récupères donc la même après avoir joué.':'Une autre carte de ton jeu prendra sa place au prochain tour.'}${q.or?' Tu utilises son effet doré une seule fois.':''}</div>`);
+  const c=G.sim.chars[G.cur],q=c.hand[i],d=CARTES[q.k],missing=d.cost-c.energy;
+  G.paused=true;
+  $('sheetKind').textContent=(q.once?'Légendaire · Usage unique':d.cost?'Coût · '+d.cost+' énergie'+(d.cost>1?'s':''):'Gratuit')+' · Temps en pause';
+  $('sheetTitle').textContent=cardName(q);
+  $('sheetBody').innerHTML=`<div class="previewCard${q.or?' golden':''}" data-family="${d.famille}">${deckPic(q.k)}<div>${d.detail||rulesCard[q.k][0]}</div></div>`+
+    (q.or?'<div class="goldEffect">★ '+rulesCard[q.k][1]+'</div>':'')+
+    (missing>0?`<p>Il te manque ${missing} énergie${missing>1?'s':''}. Tu en regagnes 2 au prochain tour.</p>`:'<p>Glisse depuis cette carte vers la cible, puis relâche.</p>')+
+    '<div class="afterPlay">'+(q.once?'Carte de caisse gratuite. Elle disparaît après usage.':q.or?'Le bonus doré disparaît après usage. Tu gardes la carte.':d.cost?'Tu gardes cette carte. Tu paies uniquement quand tu la joues.':'Tu peux utiliser ce pouvoir même à zéro énergie.')+'</div>';
+  sheet.showModal();sheet.scrollTop=0;
 }
+function closeSheet(){sheet.close();G.paused=false;$('hint').textContent=playTip;}
+sheet.oncancel=e=>{e.preventDefault();closeSheet();};
+$('sheetBack').onclick=closeSheet;
 $('cartes').onkeydown=e=>{
   if(e.target.matches('.carte') && (e.key==='Enter'||e.key===' ')){
     e.preventDefault();inspectCard(+e.target.dataset.i);
@@ -1012,46 +984,22 @@ $('cartes').onkeydown=e=>{
 };
 $('discard').onclick=()=>{
   const p=G.plan;
-  if(G.mode!=='plan'||G.paused||hold||G.drag||!p.elan||p.wait)return;
-  if(p.beat===1)return ringAssist(p.assist);
-  const c=G.sim.chars[G.cur], k=G.sim.swapOffer(c);
-  if(!k)return;
-  const apply=$('sheetApply'), name=CARTES[k].name;
-  let i=-1;
-  showSheet('Quelle carte remplacer ?',
-    previewCard({k},rulesCard[k][0])+
-    '<p>Choisis la carte qui quitte ta main.</p><div id="swapChoices">'+
-    c.hand.map((q,j)=>`<button data-i="${j}" aria-label="${cardName(q)}" aria-pressed="false" class="${q.or?'golden':''}" data-family="${CARTES[q.k].famille}"><img alt="" src="${pic(q)}">${q.or?'★ ':''}${CARTES[q.k].name}</button>`).join('')+
-    '</div><div id="swapResult" aria-live="polite">Tu pourras encore jouer ce tour.</div>', 'Remplacer');
-  apply.disabled=true;
-  $('swapChoices').onclick=e=>{
-    const choice=e.target.closest('button');
-    if(!choice)return;
-    i=+choice.dataset.i;
-    for(const b of $('swapChoices').children)b.setAttribute('aria-pressed',b===choice);
-    const old=c.hand[i];
-    $('swapResult').textContent=cardName(old)+' → '+name+(old.or?' · Tu perds l’or.':' · Tu peux encore jouer.');
-    apply.disabled=false;
-  };
-  apply.onclick=()=>{
-    if(!G.sim.replaceCard(c,i))return;
-    closeSheet();
-    p.i=p.k=p.or=null; pull(0,0);
-    hand4(c);draft(c);hud();
-    $('cartes').children[i].classList.add('changed');
-    $('hint').textContent=cardName(c.hand[i])+' ! Glisse pour jouer';
-    Snd.pick();
-  };
+  if(G.mode==='plan'&&!G.paused&&!hold&&!G.drag&&p.elan&&p.beat===1&&!p.wait)ringAssist(p.assist);
 };
-
-/** Premier temps : la main en petit, pour préparer son coup. Les cartes qui viennent de passer en or brillent. */
-function jeu4(c) {
-  const n = G.sim.round + 1, f = c.hand.find(q => q.or && q.m === n); G.fus = f; $('main4').innerHTML = c.hand.map(q => `<i data-family="${CARTES[q.k].famille}" class="${q.or ? 'or ' : ''}${q.or && q.m === n ? 'fus' : q.n === n ? 'neuf' : ''}"><img alt="${q.or ? dore(q.k) : CARTES[q.k].name}" src="${pic(q)}"></i>`).join('');
-  if (f) { Snd.feat(1); $('hint').textContent = `${dore(f.k)} : ${CARTES[f.k].or.toLowerCase()}`; fx('ring', c.x, c.y, { s: .2, e: 1.5, l: .5, c: 0xffe25a, d: 45 }); }
+function showHand(c){
+  const pane=$('cartes');
+  pane.style.setProperty('--count',c.hand.length);
+  const slot=(q,i)=>{
+    const d=CARTES[q.k],cost=d.cost,locked=cost>c.energy;
+    const label=q.once?'Unique':cost?'ϟ '+cost:'Gratuit';
+    return `<div data-family="${d.famille}" class="carte ${q.k}${q.or?' or':''}${locked?' locked':''}" role="button" tabindex="0" data-i="${i}" data-k="${q.k}" aria-label="${cardName(q)}, ${label}${locked?', énergie insuffisante':''}" aria-pressed="false">
+      <em>${label}</em>${deckPic(q.k)}<b>${d.name}</b><span>${q.or?d.or:purpose[q.k]||d.info}</span></div>`;
+  };
+  const group=base=>c.hand.map((q,i)=>(i<2||!!q.once)===base?slot(q,i):'').join('');
+  pane.innerHTML='<div class="freeSkills">'+group(true)+'</div><div class="paidSkills">'+group(false)+'</div>';
+  pane.classList.toggle('noPaid',!c.hand.some(q=>CARTES[q.k].cost));
 }
-/** Second temps : les quatre cartes de la main. */
-function hand4(c) { $('cartes').innerHTML = c.hand.map((q, i) => `<div data-family="${CARTES[q.k].famille}" class="carte ${q.k}${q.or ? ' or' : ''}" role="button" tabindex="0" data-i="${i}" data-k="${q.k}" aria-label="${q.or ? dore(q.k) : CARTES[q.k].name}" aria-pressed="false"><img alt="" src="${pic(q)}"><b>${CARTES[q.k].name}</b><span>${G.sim.fixed ? purpose[q.k] : q.or ? CARTES[q.k].or : CARTES[q.k].info}</span></div>`).join(''); }
-function card(i) { const p = G.plan, q = G.sim.chars[G.cur].hand[i]; p.i = i; p.k = q.k; p.or = q.or; for (const e of $('cartes').children) e.setAttribute('aria-pressed', +e.dataset.i === i); }
+function card(i) { const p = G.plan, q = G.sim.chars[G.cur].hand[i]; p.i = i; p.k = q.k; p.or = q.or; for (const e of $('cartes').querySelectorAll('.carte')) e.setAttribute('aria-pressed', +e.dataset.i === i); }
 const cardInfo = () => { const p = G.plan; return p.k ? `${p.or ? dore(p.k) : CARTES[p.k].name} : ${(p.or ? CARTES[p.k].or : CARTES[p.k].info).toLowerCase()}` : playTip; };
 const PULL = 105;
 /** Glissement en cours, en pixels depuis le point de départ. */
@@ -1061,7 +1009,14 @@ function pull(dx, dy) {
     delete p.assist; $('hold').textContent='Rester'; draft(c);
   }
   p.wait = 0; if (l < 12) { p.v = p.u = p.path = p.vise = null; return; }
-  const q = Math.min(1, l / PULL), x = dx / l, y = dy / l, k = G.sim.vMax * q; Object.assign(p, { dx: x, dy: y, q: p.beat === 1 ? q : .8 }); if (p.beat === 1) { p.v = { x: x * k, y: y * k }; p.path = G.sim.path(c, { v: p.v }); p.stop = Math.round(G.sim.gel * 20); } else { if (!p.k) return; p.u = { x, y }; p.vise = G.sim.vise(c, { k: p.k, or: p.or, u: p.u }, G.velOf); p.path = p.vise.pts; p.stop = 99;
+  const q = Math.min(1, l / PULL), x = dx / l, y = dy / l, k = G.sim.vMax * q; Object.assign(p, { dx: x, dy: y, q: p.beat === 1 ? q : .8 }); if (p.beat === 1) { p.v = { x: x * k, y: y * k }; p.path = G.sim.path(c, { v: p.v }); p.stop = Math.round(G.sim.gel * 20); } else {
+    if (!p.k)return;
+    if (!Elan.usable(c,p.i)){
+      p.u=p.path=p.vise=null;
+      $('hint').textContent='Énergie insuffisante · Choisis une autre carte';
+      return;
+    }
+    p.u = { x, y }; p.vise = G.sim.vise(c, { k: p.k, or: p.or, u: p.u }, G.velOf); p.path = p.vise.pts; p.stop = 99;
     const danger=!!p.path.fall;
     const n=p.vise.foes.length;
     const hint=danger ? (c.rescue?'Grappin utilisé si chute':'Chute fatale !') : n ? n+' cible'+(n>1?'s':'')+' possible'+(n>1?'s':'') : (p.or?CARTES[p.k].or:CARTES[p.k].info);
@@ -1078,7 +1033,9 @@ function pull(dx, dy) {
 /** Doigt levé : on part après un court instant, sauf si on retouche. */
 const fallsBeforeChoice=p=>p.path?.fall && (p.beat===2 || p.path.fall<=Math.ceil(G.sim.gel/DT));
 const waterRisk=c=>c.rescue?'Chute · Grappin de secours':'Chute fatale !';
-function release() { const p = G.plan; p.pull = false; if (!p.path) { $('hint').textContent = p.beat === 1 ? launchHint() : cardInfo(); return; } p.wait = p.wait0 = set.essai < 3 ? 1.1 : .7; $('hint').textContent = fallsBeforeChoice(p)?waterRisk(G.sim.chars[G.cur])+' · Retouche !':'Ça part ! Retouche pour corriger'; }
+function release() { const p = G.plan; p.pull = false; if (!p.path) {
+    $('hint').textContent=p.beat===1?launchHint():!Elan.usable(G.sim.chars[G.cur],p.i)?'Énergie insuffisante · Choisis une autre carte':cardInfo();return;
+  } p.wait = p.wait0 = set.essai < 3 ? 1.1 : .7; $('hint').textContent = fallsBeforeChoice(p)?waterRisk(G.sim.chars[G.cur])+' · Retouche !':'Ça part ! Retouche pour corriger'; }
 function next() {
   if (!G.queue.length && G.net) { G.mode = 'await'; $('panel').classList.add('down'); hud(); Net.mine(G.plans[Net.slot]); return; }
   if (!G.queue.length && G.sim.elan) { G.mode = 'ready'; G.wait = .12; hud(); return; }
@@ -1121,7 +1078,7 @@ function flow(dt) {
 }
 function endRound() {
   if (G.net && G.result) { const st = G.result; G.result = null; if (!G.sim.same(st)) { const log = [...G.sim.log.slice(1, -1), st.cuts]; G.sim.load(st); redraw(log); } else G.sim.load(st); hud(); }
-  if (G.sim.phase === 'over') { G.mode = 'over'; G.wait = 1.7; $('msg').textContent = ''; show('vent', false); if (!G.net && !G.sim.elan && set.games < 3) { set.games++; save(); } if (G.sim.elan) { set.neuf = set.cat < 2; set.cat++; save(); } if (G.sim.winner >= 0) Voix.dit('youpi', G.sim.chars[G.sim.winner].veg.id, .3, .25); const w = G.sim.winner; if (w >= 0) { G.wins[w] = (G.wins[w] || 0) + 1; } w >= 0 && (G.who[w] === 'j' || !G.humans) ? Snd.win() : Snd.lose(); hud(); }
+  if (G.sim.phase === 'over') { G.mode = 'over'; G.wait = 1.7; $('msg').textContent = ''; show('vent', false); if (!G.net && !G.sim.elan && set.games < 3) { set.games++; save(); } if (G.sim.winner >= 0) Voix.dit('youpi', G.sim.chars[G.sim.winner].veg.id, .3, .25); const w = G.sim.winner; if (w >= 0) { G.wins[w] = (G.wins[w] || 0) + 1; } w >= 0 && (G.who[w] === 'j' || !G.humans) ? Snd.win() : Snd.lose(); hud(); }
   else { G.mode = 'between'; newRound(); }
 }
 /** Remet le terrain et son dessin d'accord avec l'hôte. */
@@ -1288,7 +1245,7 @@ pad.addEventListener('click',()=>{
 });
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
 $('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); if(G.plan.assist===undefined) G.plan.v = G.plan.u = null; commit(); };
-$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 234; save(); show('elanHelp', false); launchElan(); };
+$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 300; save(); show('elanHelp', false); launchElan(); };
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
   if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
@@ -1352,7 +1309,7 @@ function wardrobe() {
   const k = set.skins[who] = cleanSkin(set.skins[who]), v = VEG.find(x => x.id === k.v); $('look').src = face({ id: k.v, hat: k.h }, 'win'); $('dress').style.setProperty('--c', v.col);
   $('lookName').textContent = v.name + (k.h ? ` · ${HATS.find(h => h.id === k.h).name.toLowerCase()}` : ''); const many = set.local > 1 && set.mode!=='catapulte' && !Net.on; $('tabs').hidden = !many;
   $('tabs').innerHTML = Array.from({ length: set.local }, (_, i) => `<button data-i="${i}" aria-pressed="${i === who}">Joueur ${i + 1}</button>`).join('');
-  const cat = set.mode === 'catapulte' && !Net.on, w = CARTES[FAVORI[k.v]]; $('lookPow').hidden = !cat; $('lookPow').innerHTML = `<img alt="" src="${thumb('power', FAVORI[k.v], '')}">Pouvoir fétiche · ${w.name}`;
+  $('lookPow').hidden=true;
   $('vegs').innerHTML = VEG.map(x => `<button data-v="${x.id}" aria-pressed="${x.id === k.v}" aria-label="${x.name}" style="--c:${x.col}"><img alt="" src="${face({ id: x.id, hat: '' }, 'idle')}"></button>`).join('');
   $('hats').innerHTML = HATS.map(h => `<button data-h="${h.id}" aria-pressed="${h.id === k.h}" aria-label="${h.name}">${h.id ? `<img alt="" src="${mini(h.id, c => { c.translate(60, h.id === 'lunettes' || h.id === 'noeud' ? 58 : 76); c.scale(1.05, 1.05); Art.hat(c, h.id); })}">` : '<b>Rien</b>'}</button>`).join('');
 }
@@ -1363,47 +1320,102 @@ $('dressOk').onclick = () => { Snd.tap(); show('dress', false); if (G.mode === '
 $('help').onclick = () => { Snd.on(); Snd.tap(); if(set.mode==='catapulte')powerHelp();else show('rules',true); }; $('rulesOk').onclick = () => show('rules', false);
 $('elanBack').onclick=()=>show('elanHelp',false);
 function powerHelp(){
-  $('powerRule').innerHTML=set.drawMode
-    ? 'Un doublon dore ta carte. Tu peux accepter ou ignorer une nouvelle carte.'
-    : '<b>Tu gardes tes 4 pouvoirs à chaque tour.</b> Une étoile ★ renforce le prochain usage de ce pouvoir.';
+  $('lootHelp').innerHTML=lootGuide();
   show('elanHelp',true);
 }
-let selected;
-$('powerMode').onclick=e=>{
-  const button=e.target.closest('button');
-  if(!button)return;
-  set.drawMode=button.dataset.mode==='draw';
-  selected=favorite();save();album();Snd.tap();
-};
-function album() {
-  const active=pool(), q=CARTES[selected], used=active.includes(selected);
-  for(const button of $('powerMode').children)button.setAttribute('aria-pressed',(button.dataset.mode==='draw')===!!set.drawMode);
-  $('albumInfo').textContent=set.drawMode
-    ? '4 cartes en main sur '+active.length+'. '+(capacity()===4?'Termine une partie pour passer à 6 cartes.':'La carte jouée change au tour suivant.')
-    : 'Tu gardes les 4 pouvoirs cochés à chaque tour. Touche un autre pouvoir pour en remplacer un.';
-  $('powers').innerHTML=Elan.KINDS.map(k=>`<button data-k="${k}" data-family="${CARTES[k].famille}" aria-pressed="${k===selected}" class="${active.includes(k)?'picked':''}"><img src="${pic({k})}" alt="">${CARTES[k].name}</button>`).join('');
-  $('details').innerHTML=`<b>${q.name}</b> · ${q.info}<br><b class="dor">Or</b> ${q.or}${q.contre?'<br>Contré par '+CARTES[q.contre].name:''}`;
-  $('replaceRow').hidden=used;
-  $('choose').disabled=used;
-  $('choose').textContent=selected===favorite()?'Fétiche':used?'Équipé':'Ajouter';
-  if(!used) {
-    const replace=k=>active.map(t=>t===k?selected:t);
-    const options=active.slice(1).reverse().filter(k=>Elan.valid(replace(k)));
-    $('replaceCard').innerHTML=options.map(k=>`<option value="${k}">${CARTES[k].name}</option>`).join('');
-    $('choose').textContent='Confirmer';
-    $('choose').onclick=()=>{set[set.drawMode?'selection':'fixedSelection']=replace($('replaceCard').value);save();album();Snd.tap();};
-  }
+function lootGuide(){
+  return Object.entries(Elan.LOOT).map(([k,l])=>`<div><img src="${thumb('loot',k,'')}" alt=""><span><b>${l.name}</b>${l.info}</span></div>`).join('');
 }
-$('collection').onclick=()=>{selected=favorite();album();show('album',true);};
-$('powers').onclick=e=>{const b=e.target.closest('button');if(b){selected=b.dataset.k;album();}};
-$('albumOk').onclick=()=>show('album',false);
-$('play').onclick = () => { Snd.tap(); start(); };
+let draftDeck=[],deckStart=false;
+const deckKeys=Object.keys(Elan.DECKS);
+const spend=(n,unit)=>`<i class="${unit==='P'?'coin':'bolt'}">${unit}</i>${n}`;
+const deckPic=k=>`<img alt="" src="${pic({k})}">`;
+function deckOptions(){
+  $('deckList').innerHTML='<option disabled value="">Personnalisé</option>'+
+    '<optgroup label="Prêts à jouer">'+deckKeys.map(n=>`<option value="${n}">${n}</option>`).join('')+'</optgroup>'+
+    '<optgroup label="Mes decks">'+[0,1,2].filter(i=>Elan.valid(set.savedDecks[i])).map(i=>`<option value="${i}">Mon deck ${i+1}</option>`).join('')+'</optgroup>';
+}
+function showDeck(startGame){
+  Snd.on();Snd.tap();deckStart=startGame;
+  draftDeck=[...set.deck];
+  $('albumOk').textContent=startGame?'Combattre':'Valider';
+  $('saveSlots').hidden=true;
+  deckOptions();
+  $('always').innerHTML=Elan.BASE.map(k=>deckPic(k)+CARTES[k].name).join('')+'<b>Gratuits</b>';
+  $('pool').innerHTML=Elan.KINDS.filter(k=>!Elan.BASE.includes(k)).sort((a,b)=>CARTES[a].price-CARTES[b].price).map(k=>{
+    const q=CARTES[k];
+    return `<button data-k="${k}" data-family="${q.famille}" aria-label="${q.name}, ${q.price} points de deck, ${q.cost} énergies">
+      <div class="prices"><span>${spend(q.price,'P')}</span><span>${spend(q.cost,'ϟ')}</span></div>${deckPic(k)}<b>${q.name}</b></button>`;
+  }).join('');
+  refreshDeck();
+  show('album',true);$('album').scrollTop=0;
+}
+function refreshDeck(message){
+  const n=Elan.price(draftDeck);
+  $('budget').innerHTML=spend(n+' / '+Elan.LIMIT,'P');
+  $('budget').title='Points utilisés sur 10';
+  $('slotCount').textContent='Tes cartes · '+draftDeck.length+' / 4';
+  $('slots').innerHTML=Array.from({length:4},(_,i)=>{
+    const k=draftDeck[i];
+    return k?`<button data-k="${k}" aria-label="Retirer ${CARTES[k].name}">${deckPic(k)}<b>${CARTES[k].name}</b><i>×</i></button>`:'<div>+</div>';
+  }).join('');
+  $('clearDeck').disabled=!draftDeck.length;
+  for(const b of $('pool').children){
+    const used=draftDeck.includes(b.dataset.k);
+    b.setAttribute('aria-pressed',used);
+    b.classList.toggle('overBudget',!used && n+CARTES[b.dataset.k].price>Elan.LIMIT);
+  }
+  $('deckTip').innerHTML=message || (draftDeck.length
+    ? 'Tu gardes tes cartes. Une seule par tour, avec <b>3 énergies au départ</b> puis <b>+2 par tour</b>.'
+    : 'Choisis jusqu’à 4 cartes avec tes 10 points ou essaie un deck prêt à jouer.');
+  const same=a=>a && a.join()===draftDeck.join();
+  const slot=set.savedDecks.findIndex(same);
+  $('deckList').value=slot>=0?String(slot):deckKeys.find(n=>same(Elan.DECKS[n]))||'';
+}
+function editDeck(e){
+  const k=e.target.closest('button')?.dataset.k;
+  if(!k)return;
+  const q=CARTES[k],used=draftDeck.includes(k);
+  let note;
+  if(used){draftDeck=draftDeck.filter(t=>t!==k);note='Retiré.';}
+  else if(draftDeck.length>=4)note='Deck plein. Retire une carte pour l’ajouter.';
+  else if(Elan.price(draftDeck)+q.price>Elan.LIMIT)note='Budget dépassé. Retire une carte.';
+  else{draftDeck.push(k);note='Ajouté.';}
+  Snd.tap();refreshDeck(`<b>${q.name}</b> · ${rulesCard[k][0]} ${note}`);
+}
+$('pool').onclick=$('slots').onclick=editDeck;
+$('clearDeck').onclick=()=>{draftDeck=[];refreshDeck();};
+$('deckList').onchange=e=>{
+  const id=e.target.value;
+  draftDeck=[...(Elan.DECKS[id]||set.savedDecks[id])];refreshDeck();
+  $('deckList').value=id;
+};
+$('saveDeck').onclick=()=>{
+  const area=$('saveSlots');area.hidden=!area.hidden;
+  area.innerHTML=[0,1,2].map(i=>`<button data-i="${i}">${set.savedDecks[i]?'Remplacer':'Créer'} n°${i+1}</button>`).join('');
+};
+$('saveSlots').onclick=e=>{
+  const i=e.target.closest('button')?.dataset.i;if(i===undefined)return;
+  set.savedDecks[i]=[...draftDeck];save();$('saveSlots').hidden=true;
+  deckOptions();refreshDeck('Deck n°'+(+i+1)+' sauvegardé sur cet appareil.');
+  $('deckList').value=i;Snd.pick();
+};
+$('albumBack').onclick=()=>show('album',false);
+$('collection').onclick=()=>showDeck(false);
+$('albumOk').onclick=()=>{
+  if(!Elan.valid(draftDeck))return;
+  set.deck=[...draftDeck];save();show('album',false);
+  if(deckStart)start();
+};
+$('play').onclick=()=>{if(set.mode==='catapulte')showDeck(true);else{Snd.tap();start();}};
 const options = game => {
   const ring=game && G.sim.elan && RINGS[G.sim.arenaKind];
   show('ringNote',!!ring);
   if(ring)$('ringNote').textContent=ring.name+' · '+ring.note+' Un passage par manche et par légume.';
   show('waterNote',!!game);
-  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':'Chute fatale ! Un colis donne un grappin de secours. ')+'Chaque barre bleue casse après un rebond ou une explosion.';
+  show('lootPause',!!game && G.sim.elan);
+  if(game && G.sim.elan)$('lootPause').innerHTML=lootGuide();
+  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':G.sim.elan?'Chute fatale sans grappin. ':'Un colis donne un grappin de secours. ')+'Chaque barre bleue casse après un rebond ou une explosion.';
   G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
 $('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : G.tuto ? lesson() : start(); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();

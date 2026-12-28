@@ -1,4 +1,4 @@
-# Patatrac ! · 2.3.4
+# Patatrac ! · 3.0
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -6,15 +6,52 @@
 
 ## Catapulte · solo contre 1 à 3 bots
 
-1. **Élan** — Glisse dans la zone du bas pour régler la direction et la force du saut. Tu peux aussi rester sur place.
-2. **Pouvoir** — Quand tout se fige, choisis un de tes quatre pouvoirs. Touche son icône pour lire son effet en pause. Glisse depuis l’icône vers la cible et relâche pour l’utiliser. Par exemple, pour remonter, glisse depuis le Ballon vers la plateforme où tu veux atterrir.
-3. **Cuisson** — Les chocs ramollissent les légumes et les font voler plus loin. La soupe élimine au premier contact, même à 100 points.
+### Préparer son deck
+
+**Fusée** et **Bouclier** sont disponibles gratuitement pour tout le monde. Avant de jouer, dépense jusqu’à **10 points de deck** pour choisir jusqu’à quatre autres cartes différentes. Le prix jaune sert uniquement à construire ton deck. L’éclair bleu indique combien d’énergie tu dépenses pour jouer la carte.
+
+Tu peux partir de Destructeur, Stratège, Survivant ou Chaos, puis adapter ta sélection. **Mes decks** permet de conserver trois configurations dans le navigateur. Les adversaires utilisent les mêmes budgets.
+
+| Cartes | Points de deck | Énergie par utilisation |
+| --- | ---: | ---: |
+| Fusée, Bouclier | 0 | 0 |
+| Ballon, Ressort, Glaçon | 1 | 1 |
+| Ancre | 2 | 1 |
+| Enclume, Bombe, Gant, Boomerang | 2 | 2 |
+| Aimant, Essaim | 3 | 2 |
+| Tornade, Portail | 3 | 3 |
+| Géant, Échange | 4 | 4 |
+
+### Jouer un tour
+
+1. **Élan** — Glisse dans la zone violette pour régler la direction et la force du saut. Tu peux aussi rester sur place.
+2. **Pouvoir** — Quand tout se fige, touche une carte pour lire son effet en pause. Glisse depuis la carte vers la cible et relâche pour la jouer. Tu peux jouer une seule carte par tour, y compris si elle est gratuite.
+3. **Recharge** — Tu gardes toutes les cartes du deck et l’énergie restante. Tu commences la partie avec **3 énergies** et tu en regagnes **2** à chaque nouveau tour, jusqu’à **6**. Une carte grisée coûte plus que ta réserve actuelle.
+
+Par exemple, jouer Bouclier au premier tour te laisse 5 énergies au deuxième tour, de quoi jouer Géant. Si tu joues Bombe au premier tour, tu en auras 3 au deuxième, sauf bonus.
+
+Les chocs ramollissent les légumes et les projettent plus loin. Les plateformes basses destructibles amortissent les premières chutes. La soupe commence à monter à la fin du cinquième tour. L’objectif est de finir en 5 à 8 tours. La partie s’arrête quand il reste un seul légume, même si cela arrive plus tôt.
+
+### Ramasser une caisse
+
+Traverse la caisse avec ton légume. Sa couleur et son symbole annoncent le type de bonus.
+
+| Caisse | Probabilité | Effet |
+| --- | ---: | --- |
+| Bleue · Énergie | 35 % | +3 énergies dans la limite de 6 |
+| Violette · Légendaire | 30 % | Une carte supplémentaire gratuite, utilisable une fois |
+| Dorée · Or | 20 % | Renforce une carte au hasard pour sa prochaine utilisation |
+| Verte · Grappin | 15 % | Sauvetage automatique pour une chute |
+
+Une seule légendaire et un seul grappin peuvent être conservés à la fois. Si l’emplacement correspondant est occupé, ou si toutes les cartes sont déjà dorées pour une caisse d’or, tu gagnes jusqu’à 2 énergies à la place.
+
+Les huit légendaires sont **Apocalypse** (cinq météores), **Tsunami** (montée immédiate de la soupe), **Trou noir** (aspiration), **Dynamite** (explosion après 1,2 seconde), **Architecte** (plateforme persistante), **Voleur** (jusqu’à deux énergies prises à un rival), **Inversion** (gravité inversée brièvement) et **Démolisseur** (destruction des barres latérales).
 
 ### Éviter la soupe dans les trois modes
 
 Il y a deux barres bleues par côté. Chaque barre fait rebondir un légume **une seule fois**, puis elle se brise pour le reste de la partie. Un tir direct ou une explosion à portée peut aussi la détruire. Entre les barres et dans les brèches, une éjection reste possible. En Catapulte, une barre qui va casser devient orange pendant la visée. Une croix indique un risque de chute.
 
-Chaque colis ramassé donne aussi un **grappin de secours**. Le crochet turquoise près du portrait et du légume indique qu'il est prêt. Il s'active automatiquement lors d'une chute et se consomme en te ramenant sur le terrain, s’il reste un point d’accroche hors de l’eau. Les charges ne se cumulent pas. Tu peux reprendre un colis après utilisation. Le grappin de déplacement, le Ressort et le Bouclier ne protègent pas de la soupe.
+En Catapulte, seule la caisse verte donne un **grappin de secours**. En Éclair et Classique, tous les colis en donnent un. Le crochet turquoise près du portrait et du légume indique qu'il est prêt. Il s'active automatiquement lors d'une chute et se consomme en te ramenant sur le terrain, s’il reste un point d’accroche hors de l’eau. Les charges ne se cumulent pas. Le grappin de déplacement, le Ressort et le Bouclier ne protègent pas de la soupe.
 
 ### Les anneaux des arènes
 
@@ -28,35 +65,7 @@ Chaque légume peut activer un anneau par manche, y compris après avoir joué s
 | Banquise | Bourrasque | Accélère dans le sens des flèches. |
 | Volcan | Geyser | Relance vers le haut et réduit la vitesse horizontale. |
 | Lune | Trou de ver | Ressort par l’autre anneau en gardant sa vitesse. |
-| Bonbons | Dragée | Dore une carte ordinaire de la main s’il en reste une. |
-
-### Quatre pouvoirs fixes par défaut
-
-Tu gardes les mêmes quatre pouvoirs au même emplacement pendant la partie. Chaque tour, tu en utilises un. Une étoile indique que son prochain effet sera renforcé. Après utilisation, le pouvoir redevient normal et reste disponible au tour suivant.
-
-Dans **Mes pouvoirs**, les coches indiquent tes quatre choix. Touche un autre pouvoir, indique lequel remplacer et confirme. Ton légume garde son pouvoir fétiche. Tu dois conserver au moins une attaque et une option de fuite.
-
-### Variante avec pioche
-
-Active **Mes pouvoirs → Pioche** pour retrouver le jeu de cartes. La sélection est enregistrée séparément. La pioche passe de quatre à six puis à huit cartes après les deux premières parties terminées. Ta main en contient toujours quatre.
-
-À chaque arrêt sur image, si au moins une carte de ta main peut encore être améliorée, tu bénéficies d’un tirage gratuit. Tu peux toujours jouer immédiatement.
-
-- **Doublon** — La carte correspondante devient automatiquement dorée jusqu’à sa prochaine utilisation. Tu gardes tes quatre cartes. Si le tirage tombe sur une carte déjà dorée, le jeu en tire une autre.
-- **Nouvelle carte** — Tu peux l’ignorer ou choisir quelle carte de ta main remplacer. Tu peux annuler avant de confirmer l’échange. Si tu retires une carte dorée, tu perds son amélioration. Ton choix ne modifie pas le jeu enregistré dans **Mes pouvoirs**.
-
-Après ton action, seule la case jouée se renouvelle. Avec quatre cartes dans le jeu, tu récupères la même carte en version normale. Avec six ou huit, tu reçois une carte différente parmi celles qui ne sont pas dans ta main. Un K.O., un colis ou une dragée peut aussi dorer une carte.
-
-### Les familles de cartes
-
-| Famille | Cartes |
-| --- | --- |
-| Attaque | Enclume, Bombe, Géant, Gant, Essaim |
-| Vol | Fusée, Ballon, Ressort, Portail, Boomerang |
-| Défense | Bouclier, Ancre, Glaçon |
-| Ruse | Aimant, Échange, Tornade |
-
-Les protections s’activent avant les attaques. L’Ancre bloque par exemple un Échange, et le Bouclier doré peut renvoyer un choc. Les effets dorés et les contres sont consultables dans **Mes pouvoirs**.
+| Bonbons | Dragée | Rend 1 énergie, dans la limite de 6. |
 
 ## Éclair et Classique · artillerie
 
@@ -105,7 +114,7 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 
 ## Vérifier Catapulte
 
-Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, la cuisson, les bonus, les pioches, les contres et les variantes normales et dorées. Ajoute `60` à la commande pour simuler 60 parties dans les cinq univers en portrait et paysage.
+Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, la cuisson, les decks, l’énergie, les caisses, les contres, les variantes normales et dorées et les huit légendaires. Ajoute `36` à la commande pour simuler 36 parties de deux à quatre joueurs dans les cinq univers en portrait et paysage.
 
 Lance `node tests/arenes.cjs` pour vérifier le placement, la prévision et les effets sur 100 arènes.
 

@@ -1,11 +1,9 @@
-/* Patatrac : mode Catapulte. Le légume est le projectile.
-   Temps 1 : tout le monde s'élance. Arrêt sur image en plein vol. Temps 2 : chacun joue une des quatre cartes de sa main.
-   Un doublon dore automatiquement sa carte. Une nouvelle carte peut être acceptée en échange. Jouer renouvelle uniquement la carte utilisée. Un K.O. ou un colis dore aussi une carte.
-   Pas de points de vie : les chocs ramollissent, et plus on est mou, plus on vole loin. Seul le grappin de secours d’un colis permet de survivre à une chute. */
+/* Catapulte 3.0. Une manche comprend un élan puis un pouvoir en plein vol.
+   Fusée et Bouclier restent gratuits. Le deck est permanent, le butin violet à usage unique. */
 (function (root) {
 'use strict';
 const P = root.Patatrac || (typeof require === 'function' ? require('./sim.js').Patatrac : null), { Sim, WEAPONS, R, DT, rng, clamp } = P;
-const ELAN = 900, GEL = .72, VIES = 1, PUREE = 22;
+const ELAN = 775, GEL = .72, VIES = 1, PUREE = 22;
 /** Les cartes, dans l'ordre où on les découvre. or = effet de la version dorée. */
 const CARTES = {
   enclume: { name: 'Enclume', fem: 1, info: 'Fracas à l’impact',      or: 'Séisme géant' },
@@ -25,13 +23,43 @@ const CARTES = {
   retour:  { name: 'Boomerang', info: 'Reviens au départ', or: 'Percute au retour' },
   essaim:  { name: 'Essaim', info: 'Pique une cible', or: 'Pique deux cibles' }
 };
-const KINDS = Object.keys(CARTES), FUITE = ['ballon', 'fusee', 'ressort', 'echange', 'portail', 'glace'];
+const KINDS = Object.keys(CARTES);
 const FAMILLES = ['attaque','attaque','vol','vol','vol','attaque','ruse','ruse','defense','defense','ruse','defense','vol','attaque','vol','attaque'];
 const CONTRES = { enclume:'ressort', bombe:'bouclier', fusee:'geant', ballon:'aimant', ressort:'aimant', geant:'echange', aimant:'bombe', echange:'ancre', gant:'bouclier', essaim:'bouclier', tornade:'ancre', retour:'ancre' };
 KINDS.forEach((k,i) => Object.assign(CARTES[k], { famille:FAMILLES[i], contre:CONTRES[k] }));
 const cooking = hp => hp > 75 ? 0 : hp > 50 ? 1 : hp > PUREE ? 2 : 3;
-/** Carte fétiche de chaque légume, toujours dans sa première main. */
-const FAVORI = { patate: 'enclume', piment: 'bombe', radis: 'fusee', brocoli: 'ballon', champignon: 'ressort', aubergine: 'geant', avocat: 'aimant', chou: 'echange' };
+// Les deux colonnes donnent le prix de construction et le coût de chaque utilisation.
+const PRICES={
+  fusee:[0,0],bouclier:[0,0],ressort:[1,1],ballon:[1,1],glace:[1,1],
+  gant:[2,2],enclume:[2,2],bombe:[2,2],ancre:[2,1],retour:[2,2],
+  aimant:[3,2],tornade:[3,3],portail:[3,3],essaim:[3,2],geant:[4,4],echange:[4,4]
+};
+for(const [k,[price,cost]] of Object.entries(PRICES)) Object.assign(CARTES[k],{price,cost});
+const BASE=['fusee','bouclier'], LIMIT=10, MAX_ENERGY=6;
+const DECKS={
+  Destructeur:['bombe','enclume','geant','gant'],
+  Stratège:['echange','aimant','portail'],
+  Survivant:['ballon','ressort','portail','glace'],
+  Chaos:['tornade','aimant','bombe','gant']
+};
+const RARES={
+  apocalypse:['Apocalypse','Pluie de météores','Choisis une direction. Cinq météorites frappent la zone visée. Éloigne-toi de leur point de chute.'],
+  tsunami:['Tsunami','Monte la soupe','La soupe monte immédiatement de 7 % de la hauteur du terrain. Les joueurs les plus bas sont en danger, toi compris.'],
+  trou:['Trou noir','Aspire tout','Vise le centre du vortex. Il attire tous les légumes pendant une seconde, toi compris.'],
+  mine:['Dynamite','Bombe à retardement','Dépose une bombe dans la direction visée. Elle explose après 1,2 seconde.'],
+  architecte:['Architecte','Crée une plateforme','Crée sous toi une plateforme permanente, décalée dans la direction choisie.'],
+  voleur:['Voleur','Vole 2 énergies','Vise un rival pour lui voler jusqu’à 2 énergies après paiement de son action. Ta réserve ne dépasse pas 6.'],
+  inversion:['Inversion','Inverse la gravité','La gravité s’inverse pour tout le monde pendant un court instant.'],
+  demolition:['Démolisseur','Brise les barres','Détruis toutes les protections latérales jusqu’à la fin de la partie.']
+};
+for(const [k,[name,info,detail]] of Object.entries(RARES)) CARTES[k]={name,info,detail,cost:0,legend:true,famille:'legende'};
+const LEGENDS=Object.keys(RARES);
+const LOOT={
+  charge:{name:'Énergie',info:'+3 énergies',color:'#37c8ff'},
+  rare:{name:'Légendaire',info:'Carte gratuite à usage unique',color:'#b88aff'},
+  or:{name:'Or',info:'Renforce le prochain usage d’un pouvoir',color:'#ffcd41'},
+  secours:{name:'Grappin',info:'Sauve d’une chute',color:'#51edac'}
+};
 const ATTIRE = [340, 900], TAILLE = [1.9, 2.9];
 Object.assign(WEAPONS, {
   enclume: { name: 'Enclume', ammo: 0, r: 118, dmg: 9, push: 270, hole: 30 }, seisme: { name: 'Séisme', ammo: 0, r: 225, dmg: 15, push: 430, hole: 46 },
@@ -53,18 +81,23 @@ const ARENES = {
 class Elan extends Sim {
   constructor(o) {
     const d = o.uni && o.uni.decor || {}; super({ ...o, arms: [], uni: { ...o.uni, decor: { tonneaux: 2, tremplins: d.tremplins ? 2 : 1 } } });
-    this.elan = true; this.fixed=!!o.fixed; this.soupRound = 5; this.vMax = ELAN * (this.slow < 1 ? this.slow * 1.08 : 1); this.gel = GEL / this.slow; this.clock = 0; this.last = {}; this.beat = 0;
+    this.elan = true; this.soupRound = 6; this.vMax = ELAN * (this.slow < 1 ? this.slow * 1.08 : 1); this.gel = GEL / this.slow; this.clock = 0; this.last = {}; this.beat = 0;
     this.ices = []; this.gates = [];
-    // Le premier tirage comporte une attaque et une sortie. Les cartes choisies au vestiaire passent en priorité.
-    const count = this.fixed ? 4 : clamp(o.cartes || 8, 4, 8), fav = KINDS.includes(o.fav) ? o.fav : 'enclume';
-    this.jeu=Elan.deck(fav,o.selection,count);
-    for (const c of this.chars) { c.lives = VIES; this.rest(c); c.fav = FAVORI[c.veg.id] || 'enclume'; this.deal(c); }
+    this.reverse=0; this.vortex=null;
+    const presets=Object.values(DECKS);
+    for(const c of this.chars){
+      c.lives=VIES;this.rest(c);
+      const selection=o.decks?.[c.id] ?? (c.id===0?o.selection:null);
+      const deck=Elan.valid(selection)?selection:presets[(o.seed+c.id) % presets.length];
+      c.hand=[...BASE,...deck].map(k=>({k,or:false}));
+      c.energy=3;
+    }
     this.arenaKind=o.uni?.arenaKind;
     this.placeRings();
   }
-  // Flux séparé pour que le placement ne modifie ni la pioche ni le relief.
+  // Flux séparé pour que le placement ne modifie ni les caisses ni le relief.
   placeRings(){
-    this.rings=[]; this.routes=[]; this.ices=[]; this.gates=[];
+    this.rings=[]; this.routes=[]; this.ices=this.ices.filter(f=>f.permanent && f.y<this.soup); this.gates=[];
     for(const c of this.chars) c.ring=-1;
     if(!this.arenaKind || this.soup<140)return;
     const random=rng(this.seed ^ Math.imul(this.round+1,0x4ab79));
@@ -88,7 +121,7 @@ class Elan extends Sim {
         const b={x:from.x,y:from.y,hops:0};
         this.leave(b,v);
         const steps=Math.floor((18+random()*19)/this.slow);
-        for(let t=0;t<steps;t++)this.stepBody(b);
+        for(let t=0;t<steps;t++){b.vx*=this.airDrag;this.stepBody(b);}
         const {x,y}=b;
         if(!clear(x,y))continue;
         const value=(i?Math.abs(x-origin.x)/this.W:1-Math.abs(x/this.W-.5))+.3*random();
@@ -127,7 +160,7 @@ class Elan extends Sim {
         if(gain>0)c.hp+=gain;
         else c.shield=Math.max(1,c.shield);
       }else if(kind==='bonbons'){
-        if(!ghost)this.gild(c.id,'dragée');
+        gain=Math.min(1,MAX_ENERGY-c.energy);c.energy+=gain;
       }else{
         c.ground=false; c.rub=0;
         if(kind==='lune'){
@@ -144,27 +177,30 @@ class Elan extends Sim {
       break;
     }
   }
-  static deck(fav,selection,count) {
-    const pool=[...new Set([fav,...(selection||[]),...KINDS].filter(k=>KINDS.includes(k)))].slice(0,count);
-    if(!pool.some(k=>FUITE.includes(k))) pool[count-1]='fusee';
-    if(!pool.some(k=>CARTES[k].famille==='attaque')) pool[count-2]='bombe';
-    return pool;
+  static price(keys){return keys.reduce((n,k)=>n+(CARTES[k]?.price??Infinity),0);}
+  static valid(keys){
+    return Array.isArray(keys) && keys.length<=4 && new Set(keys).size===keys.length &&
+      keys.every(k=>KINDS.includes(k) && !BASE.includes(k)) && Elan.price(keys)<=LIMIT;
   }
-  static valid(pool) {
-    return pool.some(k=>FUITE.includes(k)) && pool.some(k=>CARTES[k].famille==='attaque');
+  static cost(q){return q ? CARTES[q.k].cost : Infinity;}
+  static usable(c,i){
+    return Number.isInteger(i) && i>=0 && i<c.hand.length && Elan.cost(c.hand[i])<=c.energy;
   }
+  static choices(c){return c.hand.map((q,i)=>i).filter(i=>Elan.usable(c,i));}
   ile(x, y, w, under, amp = 7) { w = Math.min(.475,w*1.34); const j = () => (this.rand() - .5) * .05, cx = clamp(x + j(), w + .015, .985 - w) * this.W; this.land(cx - w * this.W, cx + w * this.W, (y + j()) * this.H, amp, under * this.between(.85, 1.2)); }
   makeLevel(n) {
     if (this.menu) return super.makeLevel(n); const names = Object.keys(ARENES).filter(k => !this.avoid.includes(k)); let best = null;
     for (let t = 0; t < 12; t++) {
       this.mask.fill(0); this.lands = []; this.cuts = []; if (t % 4 === 0) this.layout = names[Math.floor(this.rand() * names.length)]; ARENES[this.layout](this);
-      // Des îlots bas sur les flancs exposés. Ils restent destructibles et la montée les engloutit.
-      if(['marches','couronne','duel','piliers'].includes(this.layout)){
-        for(const side of [.14,.86]){
-          const x=this.W*side,y=this.soup-79,half=this.W*.105;
-          const blocked=this.lands.some(l=>l.x0<x+half && l.x1>x-half && l.y>y-109);
-          if(!blocked)this.land(x-half,x+half,y,5,28);
-        }
+      // Une dernière ligne de terre destructible que la soupe finit par avaler.
+      const shelf=this.soup-58;
+      if(this.layout!=='piliers'){
+        const gap=this.W*.024;
+        for(const [x0,x1] of [[.02,.32],[.32,.68],[.68,.98]])
+          this.land(x0*this.W+gap/2,x1*this.W-gap/2,shelf,5,21);
+      }
+      if(n===2){
+        for(const x of [.1,.9])this.land((x-.095)*this.W,(x+.095)*this.W,this.soup-70,6,25);
       }
       const spots = this.spawns(n); if (!spots) continue;
       let d = 1e9; spots.forEach((a, i) => spots.slice(i + 1).forEach(b => d = Math.min(d, Math.hypot(a.x - b.x, a.y - b.y)))); if (!best || d > best.d) best = { d, spots, mask: this.mask.slice(), lands: this.lands, cuts: this.cuts, layout: this.layout }; if (d > 190) break;
@@ -172,98 +208,108 @@ class Elan extends Sim {
     Object.assign(this, { mask: best.mask, lands: best.lands, cuts: best.cuts, layout: best.layout }); return best.spots;
   }
   rest(c) { Object.assign(c, { shield:0, anchor:0, frozen:0, whirl:0, boomer:null, punch:0, bees:[], slideT:0, gateLock:0, anvil: 0, drill: 0, boing: 0, ux: 0, uy: 0, hook: null, hops: 0, fly: null, dash: 0, big: 1, bigT: 0, bal: 0, glide: false, eggs: 0, mag: 0, pull: 0, or: false, k: '', tic: 0 }); }
-  get rise() { return Math.round(this.H * .06); }
+  // En duel, la première chute met fin à toute la partie. Freiner les longs vols au début.
+  get airDrag(){
+    const turn=this.round+(this.phase==='plan'?1:0);
+    if(this.chars.length===2 && turn<5)return this.W<900?.949:.961;
+    return this.W<900?.972:.983;
+  }
+  get rise() { return Math.round(this.H * (this.round<6?.065:this.round<8?.14:.24)); }
 
-  // ---------- main ----------
-  pickOf(a) { return a[Math.floor(this.rand() * a.length)]; }
-  deal(c) {
-    const own = this.jeu.includes(c.fav) ? [c.fav] : [], rest = this.jeu.filter(k => !own.includes(k)); while (own.length < 4 && rest.length) own.push(rest.splice(Math.floor(this.rand() * rest.length), 1)[0]);
-    if (!own.some(k => FUITE.includes(k))) own[3] = this.pickOf(this.jeu.filter(k => FUITE.includes(k)));
-    if (!own.some(k => CARTES[k].famille==='attaque')) {
-      const i=own.findIndex((k,i)=>i>0 && own.some((v,j)=>j!==i && FUITE.includes(v)));
-      own[i]=this.pickOf(this.jeu.filter(k=>CARTES[k].famille==='attaque'));
-    }
-    c.hand = (this.fixed ? this.jeu : own).map(k => ({ k, or: false, n: 0, m: 0 })); c.bag=[]; c.cycle=0; c.bonus=null;
+  // Un seul emplacement de butin. Un second exemplaire donne de l'énergie sans écraser le premier.
+  collect(c,box){
+    const kind=box.kind, before=c.energy;
+    let card,armed=false;
+    if(kind==='secours' && !c.rescue){c.rescue=armed=true;}
+    else if(kind==='rare' && !c.hand.some(q=>q.once)){
+      card=box.card;
+      c.hand.push({k:card,or:false,once:true});
+    }else if(kind==='or' && c.hand.some(q=>!q.or && !q.once)){
+      const eligible=c.hand.filter(q=>!q.or && !q.once);
+      const q=eligible[Math.floor(this.rand()*eligible.length)];
+      q.or=true;card=q.k;
+    }else c.energy=Math.min(MAX_ENERGY,c.energy+(kind==='charge'?3:2));
+    this.events.push({t:'pick',id:c.id,kind,card,armed,gain:c.energy-before,x:box.x,y:box.y});
   }
-  // Pioche indépendante par joueur. Un bonus ne modifie ni le terrain ni les mains adverses.
-  take(c) {
-    if (!c.bag.length) {
-      const rand = rng((this.seed ^ (c.id+1)*19373 ^ (++c.cycle)*104729) >>> 0);
-      c.bag = this.jeu.slice();
-      for (let j=c.bag.length-1;j>0;j--) {
-        const i=Math.floor(rand()*(j+1)); [c.bag[i],c.bag[j]]=[c.bag[j],c.bag[i]];
+  planCrate(){
+    super.planCrate();
+    if(!this.nextCrate)return;
+    const r=this.rand(), kind=r<.35?'charge':r<.65?'rare':r<.85?'or':'secours';
+    this.nextCrate.kind=kind;
+    if(kind==='rare')this.nextCrate.card=LEGENDS[Math.floor(this.rand()*LEGENDS.length)];
+  }
+  targetPoint(c,u,d=210){
+    return {x:clamp(c.x+u.x*d,24,this.W-24),y:clamp(c.y+u.y*d,35,this.soup-34)};
+  }
+  platform(c,u){
+    return {x:clamp(c.x+u.x*78,108,this.W-108),y:Math.min(c.y+R+23,this.soup-15),w:108,permanent:true};
+  }
+  legend(c,k,u,ghost){
+    const target=this.targetPoint(c,u);
+    c.vx=u.x*245; c.vy=u.y*245;
+    if(k==='architecte'){
+      const floor=this.platform(c,u);
+      if(ghost)c.previewIce=floor;else this.ices.push(floor);
+      c.vy=0;
+    }
+    if(ghost){
+      if(k==='inversion')c.previewReverse=.68;
+      if(k==='trou')c.previewHole={...target,t:1};
+      if(k==='demolition')c.previewBroken=15;
+      return;
+    }
+    switch(k){
+      case 'apocalypse':
+        for(let i=-2;i<=2;i++)this.projs.push({w:'meteore',owner:c.id,x:clamp(target.x+i*86,20,this.W-20),y:-35-55*Math.abs(i),vx:0,vy:465,age:0,r:14});
+        break;
+      case 'tsunami':
+        this.soup-=Math.round(this.H*.07);this.events.push({t:'rise'});this.checkSoup();break;
+      case 'trou':this.vortex={...target,t:1};break;
+      case 'mine':
+        this.projs.push({w:'dynamite',owner:c.id,...this.targetPoint(c,u,145),vx:0,vy:0,r:10,age:0,stuck:true});break;
+      case 'voleur':{
+        const o=this.prey(c,u);if(!o)break;
+        const n=Math.min(2,o.energy,MAX_ENERGY-c.energy);
+        c.energy+=n;o.energy-=n;
+        this.events.push({t:'steal',id:c.id,to:o.id,gain:n,x:o.x,y:o.y});
+        break;
       }
-    }
-    return c.bag.pop();
-  }
-  // La carte jouée et le bonus sont séparés. Une action ne modifie qu'une case.
-  draw(c,i) {
-    const old=c.hand[i], large=this.jeu.length>c.hand.length;
-    let k=old.k;
-    if(large){
-      // Chaque sac contient toutes les cartes du jeu, donc il existe une carte absente.
-      do { k=this.take(c); } while(c.hand.some(q=>q.k===k));
-    }
-    c.hand[i]={k,or:false,n:this.round+1,m:0};
-    c.lastDraw={round:this.round,before:old.k,after:k};
-  }
-  // Un tirage par arrêt sur image, commun aux joueurs et aux bots.
-  prepareBonus(c){
-    if(this.phase!=='freeze' || this.essai || !c.alive || c.fly || c.bonus?.round===this.round)return;
-    const bonus=c.bonus={round:this.round};
-    if(c.hand.every(q=>q.or))return;
-    // Si la carte est déjà dorée, continuer la pioche jusqu’à un résultat utile.
-    let k,match;
-    do {
-      k=this.take(c);
-      match=c.hand.find(q=>q.k===k);
-    } while(match?.or);
-    if(match){
-      Object.assign(match,{or:true,m:this.round});
-      bonus.gold=k;
-    }else{
-      bonus.offer=k;
+      case 'inversion':this.reverse=.68;break;
+      case 'demolition':this.breakRails(15);break;
     }
   }
-  swapOffer(c){
-    if(this.phase!=='freeze' || !c.alive || c.fly || c.bonus?.round!==this.round)return null;
-    return c.bonus.offer || null;
-  }
-  replaceCard(c,i){
-    const k=this.swapOffer(c);
-    if(!k || !Number.isInteger(i) || !c.hand[i])return false;
-    c.hand[i]={k,or:false,n:this.round,m:0};
-    c.bonus={round:this.round,replaced:k};
-    return true;
-  }
-  /** Dore une carte de la main (K.O. ou colis). */
-  gild(id, why) { const c = this.chars[id]; if (!c || !c.alive || this.essai) return; const q = this.pickOf(c.hand.filter(k => !k.or)); if (!q) return; q.or = true; q.m = this.phase === 'plan' ? this.round : this.round + 1; this.events.push({ t: 'gild', id, k: q.k, why, x: c.x, y: c.y }); }
 
   // ---------- déroulement ----------
   /** plans[i] = { v } au premier temps (élan), { i, u } au second (case de la main et direction, vecteur unité). null = ne rien faire. */
   play(plans) {
     if (this.phase === 'freeze') {
       this.beat = 2; this.phase = 'act'; this.t = 0; this.events.push({ t: 'beat', n: 2 });
-      const go = this.chars.filter(c => c.alive && plans[c.id] && plans[c.id].u && c.hand[plans[c.id].i]).map(c => { const p = plans[c.id], q = c.hand[p.i]; return [c, { k: q.k, or: q.or, u: p.u, i: p.i }]; }); // les échanges d'abord : c'est l'image figée qui compte
-      // Installer les parades avant de résoudre les attaques, quel que soit le numéro du joueur.
-      const priorite = {ancre:0, bouclier:0, echange:1, bombe:4, gant:3};
-      go.sort((a,b)=>(priorite[a[1].k]??2)-(priorite[b[1].k]??2));
-      for (const [c,p] of go) {
-        if (c.fly) continue;
-        this.unleash(c,p);
-        if (!this.essai) this.draw(c,p.i);
+      // Réserver l'énergie de tous avant de résoudre le vol ou une contre-attaque.
+      const go=[];
+      for(const c of this.chars){
+        const p=plans[c.id];
+        if(!c.alive || c.fly || !p?.u || !Elan.usable(c,p.i))continue;
+        const q=c.hand[p.i];
+        c.energy-=Elan.cost(q);
+        go.push([c,{k:q.k,or:q.or,u:p.u}]);
+        if(q.once)c.hand.splice(p.i,1);else q.or=false;
       }
+      const order={ancre:0,bouclier:0,echange:1,gant:3,bombe:4,tsunami:5};
+      go.sort((a,b)=>(order[a[1].k]??2)-(order[b[1].k]??2));
+      for(const [c,p] of go)if(c.alive && !c.fly)this.unleash(c,p);
       return;
     }
-    this.ices = []; this.gates = []; this.round++; this.log[this.round] = []; this.beat = 1; this.phase = 'act'; this.t = 0; this.events.push({ t: 'beat', n: 1 });
-    if (this.nextCrate) { const k = this.nextCrate; this.nextCrate = null; this.crates.push({ x: k.x, y: Math.max(-30, k.y - 430), ground: false, kind: k.kind }); }
+    this.reverse=0;this.vortex=null;
+    this.ices=this.ices.filter(f=>f.permanent && f.y<this.soup); this.gates = []; this.round++; this.log[this.round] = []; this.beat = 1; this.phase = 'act'; this.t = 0; this.events.push({ t: 'beat', n: 1 });
+    if (this.nextCrate) { const k = this.nextCrate; this.nextCrate = null; this.crates.push({ ...k, y: Math.max(-30,k.y-310), ground:false }); }
     for (const c of this.chars) { c.lastHit = -1; this.rest(c); const p = c.alive && plans[c.id]; if (!p || !p.v) continue; const z = Math.hypot(p.v.x, p.v.y) || 1, k = Math.min(1, this.vMax / z); this.leave(c, { x: p.v.x * k, y: p.v.y * k }); this.events.push({ t: 'jump', id: c.id, m: 'saut', ok: true, x: c.x, y: c.y }); }
   }
   /** Le rival le plus proche de la direction visée : il y en a toujours un. */
   prey(c, u) { let best = null, bs = 1e9; for (const o of this.chars) { if (o.id === c.id || !o.alive || o.fly) continue; const dx = o.x - c.x, dy = o.y - c.y, d = Math.hypot(dx, dy) || 1, s = (1 - (dx * u.x + dy * u.y) / d) * 900 + d * .15; if (s < bs) { bs = s; best = o; } } return best; }
   unleash(c, { k, or = false, u = { x: 0, y: -1 } }, ghost) {
-    const w = this.slow, go = v => { c.vx = u.x * v * w; c.vy = u.y * v * w; }; c.ground = false; c.rub = 0; c.y -= 1; c.ux = u.x; c.uy = u.y; c.or = or; c.k = k;
+    const w = this.slow*(this.W<900?.78:.90), go = v => { c.vx = u.x * v * w; c.vy = u.y * v * w; }; c.ground = false; c.rub = 0; c.y -= 1; c.ux = u.x; c.uy = u.y; c.or = or; c.k = k;
     if (!ghost) this.events.push({ t: 'power', id: c.id, k, or, x: c.x, y: c.y, u });
+    if(CARTES[k].legend)return this.legend(c,k,u,ghost);
     if (k === 'bouclier') { c.shield=or?2:1; go(440); }
     else if (k === 'ancre') {
       c.anchor=1.35; c.vx=c.vy=0;
@@ -293,7 +339,7 @@ class Elan extends Sim {
       go(260);
     }
     else if (k === 'enclume') { c.anvil = 1; go(1000); }
-    else if (k === 'fusee') { if (or) { c.drill = .62; c.vx = u.x * 1050; c.vy = u.y * 1050; } else { c.dash = .46; go(1040); } }
+    else if (k === 'fusee') { if (or) { c.drill = .62; c.vx = u.x * 1050; c.vy = u.y * 1050; } else { c.dash = .35; go(960); } }
     else if (k === 'bombe') { go(or ? 900 : 780); if (!ghost) this.explode(or ? 'mega' : 'dynamite', c.x, c.y, c.id); }
     else if (k === 'ballon') { c.bal = 1.35; c.glide = true; c.eggs = or ? 3 : 0; c.vx *= .3; c.vy = Math.min(c.vy * .3, -120 * w); }
     else if (k === 'ressort') { c.boing = or ? 2 : 1.6; go(880); }
@@ -383,18 +429,31 @@ class Elan extends Sim {
     c.hit = 0;
     if(c.fly)return this.retrieve(c);
     if(this.powers(c,ghost)) return;
+    const hole=c.previewHole||this.vortex;
+    if(hole?.t>0 && c.anchor<=0){
+      const dx=hole.x-c.x,dy=hole.y-c.y,d=Math.hypot(dx,dy)||1;
+      c.ground=false;c.vx+=(dx/d*480-c.vx)*.19;c.vy+=(dy/d*480-c.vy)*.19-this.G*DT;
+      if(c.previewHole)hole.t-=DT;
+    }
+    if(this.reverse>0 || c.previewReverse>0){
+      c.ground=false;c.vy-=2*this.G*DT;
+      if(c.previewReverse)c.previewReverse-=DT;
+    }
     const prev=c.y;
-    if (c.dash > 0) { c.dash -= DT; c.vy -= this.G * DT * .9; if (c.dash <= 0) { c.vx *= .7; c.vy *= .7; } }
+    if (c.dash > 0) { c.dash -= DT; c.vy -= this.G * DT * .9; if (c.dash <= 0) { c.vx *= .52; c.vy *= .65; } }
     if (c.anvil) c.vy += this.G * 1.1 * DT;
     if (c.bigT > 0) { c.vy += this.G * .5 * DT; if ((c.bigT -= DT) <= 0) c.big = 1; }
     if (c.glide) { const f = Math.min(1, DT * 5); c.bal -= DT; c.vy -= this.G * DT; if (c.bal > 0) { c.vx += (c.ux * 330 - c.vx) * f; c.vy += ((-250 + c.uy * 130) * this.slow - c.vy) * f; } else { c.vx += (c.ux * 150 - c.vx) * f * .5; c.vy += (285 * this.slow - c.vy) * f * .6; } if (c.eggs && c.bal < .3 * c.eggs + .1) { c.eggs--; if (!ghost) this.projs.push({ w: 'petard', x: c.x, y: c.y + 22, vx: c.vx * .4, vy: 60, r: 8, age: 0, owner: c.id }); } if (c.ground) c.glide = false; }
     if (c.mag > 0) { c.mag -= DT; c.vy -= this.G * DT * .8; if (!ghost) for (const o of this.chars) { if (o === c || !o.alive || o.fly) continue; const dx = c.x - o.x, dy = c.y - o.y, d = Math.hypot(dx, dy) || 1; if (d > c.pull || o.anchor>0) continue; o.boing=0; o.glide=false; const f = Math.min(1, DT * 7), v = (430 + d * .5) * this.slow * (.8 + .2 * this.soft(o)); if (d > 2 * R + 12) { o.vx += (dx / d * v - o.vx) * f; o.vy += (dy / d * v - o.vy) * f - this.G * DT * .8; } if (o.ground) { o.ground = false; o.y -= 2; } o.rub = 0; if (!(c.took & 1 << o.id)) { c.took |= 1 << o.id; this.hurt(o, 5, c.id); } o.lastHit = c.id; } }
     if (c.drill > 0) { const prevX=c.x; c.drill -= DT; c.vx = c.ux * 1050; c.vy = c.uy * 1050; if (ghost) { c.x += c.vx * DT; c.y += c.vy * DT; } else { if (this.touch(c.x + c.ux * 18, c.y + c.uy * 18, R + 3)) this.carve(c.x + c.ux * 16, c.y + c.uy * 16, R + 6); c.vy -= this.G * DT; } if (c.drill <= 0) { c.vx *= .42; c.vy *= .42; } if (ghost) { this.rails(c,prevX); c.solo = true; return; } }
     const b = this.bounce, s = this.slide; if (c.boing > 0) { c.boing -= DT; if (c.boing <= 0) { c.vx *= .4; c.vy *= .4; } this.bounce = .97; this.slide = 1; } if(c.slideT>0) {this.slide=.995;c.slideT-=DT;}
+    if(!c.ground && !(c.drill>0) && !c.boomer){
+      c.vx*=this.airDrag;
+    }
     this.stepBody(c);
     for(const ice of c.previewIce?[...this.ices,c.previewIce]:this.ices){
       if(Math.abs(c.x-ice.x)<ice.w && prev+R<=ice.y+1 && c.y+R>=ice.y && c.vy>=0) {
-        c.y=ice.y-R; c.vy=0; c.vx*=.985; c.ground=Math.abs(c.vx)<20;
+        c.y=ice.y-R; c.vy=0; c.vx*=ice.permanent?.79:.985; c.ground=Math.abs(c.vx)<20;
       }
     }
     this.bounce = b; this.slide = s;
@@ -404,7 +463,6 @@ class Elan extends Sim {
     if (c.bigT > 0 && c.hit > 220 && !(c.tic > 0)) { c.tic = .3; if (!ghost) this.explode(c.or ? 'pasor' : 'pas', c.x, c.y + R * .6, c.id); else c.solo = true; }
     if (c.anvil && (c.hit > 0 || c.ground)) { c.anvil = 0; if (!ghost) { this.explode(c.or ? 'seisme' : 'enclume', c.x, c.y + R * .6, c.id); c.vx *= .1; c.vy = 0; } else c.ground = c.solo = true; }
   }
-  calm() { return this.chars.every(c => !c.alive || (c.ground && !c.bees.length && !c.boomer && !(c.whirl>0 || c.punch>0))); }
   step() {
     if (this.phase !== 'act' && this.phase !== 'after') return; this.t += DT; this.clock += DT;
     this.checkSoup();
@@ -412,15 +470,32 @@ class Elan extends Sim {
     for (const c of live) { const air = !c.ground; this.drive(c); if (air && c.hit > 160 && !c.boing) this.events.push({ t: 'land', id: c.id, x: c.x, y: c.y + R, v: c.hit }); else if (c.boing > 0 && c.hit > 160) this.events.push({ t: 'bounce', x: c.x, y: c.y }); if(this.inSoup(c))this.scald(c); }
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) this.bump(live[i], live[j]);
     this.checkSoup();
-    const ne = this.events.length; this.stepCrates(); for (const e of this.events.slice(ne)) if (e.t === 'pick') this.gild(e.id, 'colis'); this.stepEggs(); this.stepProps(); const still = !this.projs.length && this.crates.every(k => k.ground) && this.props.every(o => o.ground && !o.fuse);
+    if(this.reverse>0)this.reverse-=DT;
+    if(this.vortex && (this.vortex.t-=DT)<=0)this.vortex=null;
+    this.stepCrates(); this.stepEggs(); this.stepProps(); const still = !this.projs.length && this.crates.every(k => k.ground) && this.props.every(o => o.ground && !o.fuse);
     if (this.phase === 'act') {
-      if (this.beat === 1) { if (this.t >= this.gel) { this.phase = 'freeze'; if(!this.essai)for(const c of live)this.prepareBonus(c); this.events.push({ t: 'freeze' }); if (this.chars.filter(c => c.alive).length < 2 && this.over()) this.finish(); } }
+      if (this.beat === 1) { if (this.t >= this.gel) { this.phase = 'freeze'; this.events.push({ t: 'freeze' }); if (this.chars.filter(c => c.alive).length < 2 && this.over()) this.finish(); } }
       else if ((this.t > .5 && this.calm() && still) || this.t > 7) { this.phase = 'after'; this.t = 0; if (this.essai) return; this.sweep(); if (!this.over()) { if (this.round >= this.soupRound - 1) { this.soup -= this.rise; this.events.push({ t: 'rise' }); this.checkSoup(); } else if (this.round === this.soupRound - 2) this.events.push({ t: 'warn' }); if (!this.over() && this.crates.length < 2) this.planCrate(); } }
     } else if ((this.t > .45 && this.calm() && still) || this.t > 5) this.finish();
   }
-  /** Les bombes lâchées du ballon. */
-  stepEggs() { for (const p of this.projs) { p.age += DT; p.vy = Math.min(p.vy + this.G * DT, 900); p.x += p.vx * DT; p.y += p.vy * DT; if (p.y > this.soup) { p.dead = true; this.events.push({ t: 'splash', x: p.x, y: this.soup }); } else if (this.railAt(p.x,p.y,9) || this.touch(p.x, p.y, 9) || this.chars.some(c => c.alive && c.id !== p.owner && Math.hypot(c.x - p.x, c.y - p.y) < R + 9)) { p.dead = true; this.explode('petard', p.x, p.y, p.owner); } } if (this.projs.some(p => p.dead)) this.projs = this.projs.filter(p => !p.dead); }
-  planCrate() { super.planCrate(); if (this.nextCrate) this.nextCrate.kind = 'or'; }
+  stepEggs(){
+    for(const p of this.projs){
+      p.age+=DT;
+      if(p.stuck){
+        if(p.age<1.2)continue;
+      }else{
+        p.vy=Math.min(p.vy+this.G*DT,900);
+        p.x+=p.vx*DT;p.y+=p.vy*DT;
+        if(!this.railAt(p.x,p.y,p.r) && !this.touch(p.x,p.y,p.r) && p.y<=this.soup &&
+          !this.chars.some(c=>c.alive && c.id!==p.owner && Math.hypot(c.x-p.x,c.y-p.y)<R+p.r))continue;
+      }
+      p.dead=true;
+      if(p.y>this.soup)this.events.push({t:'splash',x:p.x,y:this.soup});
+      else this.explode(p.w,p.x,p.y,p.owner);
+    }
+    if(this.projs.some(p=>p.dead))this.projs=this.projs.filter(p=>!p.dead);
+  }
+  calm(){return !this.vortex && !(this.reverse>0) && this.chars.every(c=>!c.alive || (c.ground && !c.bees.length && !c.boomer && !(c.whirl>0 || c.punch>0)));}
   over() { return this.chars.filter(c => c.lives > 0).length < 2; }
   finish() {
     const rest = this.chars.filter(c => c.lives > 0); if (rest.length > 1) for (const c of rest) if (!c.alive) { // on revient tout frais, loin des autres
@@ -428,11 +503,15 @@ class Elan extends Sim {
       if (!far) { c.lives = 0; continue; } this.rest(c); Object.assign(c, { x: far.q.x, y: far.q.y, vx: 0, vy: 0, ground: true, alive: true, hp: 100, rub: 0, burns: 0 }); this.events.push({ t: 'back', id: c.id, x: c.x, y: c.y });
     }
     const end = this.chars.filter(c => c.lives > 0); if (end.length < 2) { this.phase = 'over'; this.winner = (end[0] || [...this.chars].sort((a, b) => (b.fell || 0) - (a.fell || 0))[0]).id; // tous tombés : le dernier à toucher la soupe l'emporte
-      } else { this.phase = 'plan'; this.placeRings(); }
+      } else {
+        this.phase='plan';
+        for(const c of end)c.energy=Math.min(MAX_ENERGY,c.energy+2);
+        this.placeRings();
+      }
   }
 
   // ---------- chocs ----------
-  soft(c) { return 1 + 2 * (1 - c.hp / 100); }
+  soft(c) { return (this.round<5?.64:1) * (1 + 1.65 * (1 - c.hp / 100)); }
   hurt(c, n, owner) { if (owner >= 0) c.lastHit = owner; n = Math.round(n); if (n <= 0) return; const real = Math.min(n, c.hp); c.hp -= real; if (owner >= 0 && owner !== c.id) this.chars[owner].dealt += real; this.events.push({ t: 'hurt', id: c.id, n, x: c.x, y: c.y }); }
   bump(a, b) {
     if (!a.alive || !b.alive || a.fly || b.fly || (a.ground && b.ground && a.big + b.big < 2.1)) return; const ra = R * a.big, rb = R * b.big, dx = b.x - a.x, dy = (b.y - rb) - (a.y - ra), d = Math.hypot(dx, dy) || 1; if (d > ra + rb + 5) return; // un géant grandit vers le haut
@@ -457,12 +536,12 @@ class Elan extends Sim {
   }
   scald(c) {
     if(!c.alive || c.fly || this.tryRescue(c))return;
-    const by = c.lastHit; c.lives--; c.fell = this.clock; c.alive = false; c.hp=0; c.round = this.round; this.rest(c); c.vx = c.vy = 0; if (by >= 0 && by !== c.id) { this.chars[by].kills++; this.gild(by, 'ko'); }
+    const by = c.lastHit; c.lives--; c.fell = this.clock; c.alive = false; c.hp=0; c.round = this.round; this.rest(c); c.vx = c.vy = 0; if (by >= 0 && by !== c.id) this.chars[by].kills++;
     this.events.push({ t: 'splash', x: c.x, y: this.soup, big: true }, { t: 'die', id: c.id, how: 'soup', by, x: c.x, y: this.soup, last: c.lives < 1 });
   }
 
   // ---------- prévisions ----------
-  clone() { const log = [...this.log]; log[this.round] = [...log[this.round]]; const o = Object.assign(Object.create(Elan.prototype), this, { mask: this.mask.slice(), ices:this.ices.slice(), gates:this.gates.slice(), chars: this.chars.map(c => ({ ...c, ammo: {}, bag:c.bag.slice(), bees:c.bees.map(b=>({...b})), boomer:c.boomer && {...c.boomer}, hand: c.hand.map(q => ({ ...q })), fly: c.fly && { ...c.fly }, hook: c.hook && { ...c.hook } })), crates: this.crates.map(k => ({ ...k })), props: this.props.map(k => ({ ...k })), projs: this.projs.map(p => ({ ...p })), events: [], last: { ...this.last }, log, rand: rng(0) }); o.rand.load(this.rand.state()); return o; }
+  clone() { const log = [...this.log]; log[this.round] = [...log[this.round]]; const o = Object.assign(Object.create(Elan.prototype), this, { mask: this.mask.slice(), ices:this.ices.slice(), vortex:this.vortex && {...this.vortex}, gates:this.gates.slice(), chars: this.chars.map(c => ({ ...c, ammo: {},  bees:c.bees.map(b=>({...b})), boomer:c.boomer && {...c.boomer}, hand: c.hand.map(q => ({ ...q })), fly: c.fly && { ...c.fly }, hook: c.hook && { ...c.hook } })), crates: this.crates.map(k => ({ ...k })), props: this.props.map(k => ({ ...k })), projs: this.projs.map(p => ({ ...p })), events: [], last: { ...this.last }, log, rand: rng(0) }); o.rand.load(this.rand.state()); return o; }
   /** Trajet d'un élan (v) ou d'une carte (k, u) : points tous les 3 pas. */
   path(c, { v, k, or, u }, T = 1.6) {
     const b = { ...c, fly:c.fly && {...c.fly}, boomer:c.boomer && {...c.boomer}, hook:c.hook && {...c.hook}, id: undefined }, pts = [];
@@ -485,6 +564,15 @@ class Elan extends Sim {
     const pts = this.path(c, q, q.k === 'ballon' ? 3 : 1.6), end = pts[pts.length - 1], out = { pts, zone: null, foes: [] }, at = (o, i) => { const v = vel[o.id]; return v ? v[Math.min(i, v.length - 1)] : [o.x, o.y]; }, n = pts.length - 1, land = n < 32 / this.slow && end[1] < this.soup - 6;
     if (q.k === 'enclume' && land) out.zone = { w: q.or ? 'seisme' : 'enclume', x: end[0], y: end[1] + R * .6, i: n }; if (q.k === 'geant' && land) out.zone = { w: q.or ? 'pasor' : 'pas', x: end[0], y: end[1] + R * .6, i: n }; if (q.k === 'bombe') out.zone = { w: q.or ? 'mega' : 'dynamite', x: c.x, y: c.y, i: 0 }; if (q.k === 'aimant') out.zone = { x: c.x, y: c.y, r: ATTIRE[+!!q.or], i: 0 };
     if(q.k==='tornade' || q.k==='ancre' && q.or) out.zone={x:c.x,y:c.y,r:q.k==='ancre'?200:q.or?340:235,i:0,push:q.k==='tornade'};
+    if(q.k==='architecte')out.ice=this.platform(c,q.u);
+    if(q.k==='trou')out.zone={...this.targetPoint(c,q.u),r:128,i:0};
+    if(q.k==='mine')out.zone={...this.targetPoint(c,q.u,145),w:'dynamite',i:0};
+    if(q.k==='apocalypse')out.zone={...this.targetPoint(c,q.u),r:181,i:0};
+    if(q.k==='voleur'){
+      const t=this.prey(c,q.u);
+      if(t)out.foes.push({id:t.id,x:t.x,y:t.y,f:0,dx:0,dy:0});
+      return out;
+    }
     if(q.k==='glace') out.ice=this.iceAt(c,q.u,q.or);
     if(q.k==='portail') out.portal=this.exitAt(c,q.u);
     if(q.k==='essaim' || q.k==='gant'){
@@ -507,18 +595,22 @@ class Elan extends Sim {
 
   // ---------- bots : ils essaient quelques gestes sur une copie du monde et gardent le meilleur ----------
   * thinking(i, lvl, rand = Math.random) {
-    const me0 = this, me = this.chars[i]; if (!me.alive || me.fly) return null; const S = [{ n: 7, err: .42, pow: .3 }, { n: 15, err: .15, pow: .12 }, { n: 32, err: .03, pow: .03 }][lvl], two = this.phase === 'freeze', foes = this.chars.filter(c => c.alive && c.id !== i), all = [null], rivals = this.chars.map(c => { if (!c.alive || c.id === i || !two) return null; const t = this.chars.filter(o => o.alive && o !== c).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0]; if (!t || rand() > .72) return null; const d = Math.hypot(t.x - c.x, t.y - c.y) || 1; return { i: Math.floor(rand() * 4), u: { x: (t.x - c.x) / d, y: (t.y - c.y) / d } }; }); // ce que les autres feront sans doute
+    const choices=Elan.choices(this.chars[i]);
+    const me0 = this, me = this.chars[i]; if (!me.alive || me.fly) return null; const S = [{ n: 7, err: .42, pow: .3 }, { n: 15, err: .15, pow: .12 }, { n: 32, err: .03, pow: .03 }][lvl], two = this.phase === 'freeze', foes = this.chars.filter(c => c.alive && c.id !== i), all = [null], rivals = this.chars.map(c => { if (!c.alive || c.id === i || !two) return null; const t = this.chars.filter(o => o.alive && o !== c).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0]; if (!t || rand() > .72) return null; const d = Math.hypot(t.x - c.x, t.y - c.y) || 1; const allowed=Elan.choices(c);return { i: allowed[Math.floor(rand()*allowed.length)], u: { x: (t.x - c.x) / d, y: (t.y - c.y) / d } }; }); // ce que les autres feront sans doute
     const rate = function* (plan) { const o = me0.clone(); o.essai = true; const hp = o.chars.map(c => c.hp), lf = o.chars.map(c => c.lives), plans = two && lvl ? rivals.slice() : o.chars.map(() => null); plans[i] = plan; o.play(plans); let near = 1e9;
       for (let k = 0; k < (two ? 105 : 130); k++) { o.step(); if (o.phase === 'freeze') o.play([]); const m = o.chars[i]; for (const c of o.chars) if (c.id !== i && c.alive && m.alive) near = Math.min(near, Math.hypot(c.x - m.x, c.y - m.y)); o.events.length = 0; if (o.phase !== 'act') break; if (k % 12 === 11) yield; }
       let s = rand() * 6 - Math.min(near, 400) * .03; o.chars.forEach((c, k) => { const fall = lf[k] > c.lives, lost = hp[k] - c.hp, risk = !fall && c.y > o.soup - 130 && !c.ground ? 14 : 0; s += k === i ? -(fall ? 95 : 0) - lost * .6 - risk * 1.6 : (fall ? 80 : 0) + lost + risk; }); if (o.chars[i].ring>=0 && me.ring<0) s+=({bonbons:12,potager:6,lune:2,banquise:2,volcan:2})[o.arenaKind]||0;
       if(me.rescue && !o.chars[i].rescue)s-=24;
-      if (!plan) s -= 7; if (two && plan && me.hand[plan.i].or) s -= 7; return s; };
-    if (two) for (let k = 0; k < S.n; k++) { const f = foes[k % Math.max(1, foes.length)], a = k < S.n * .5 && f ? Math.atan2(f.y + f.vy * .22 - me.y, f.x + f.vx * .22 - me.x) + (rand() - .5) * .5 : rand() * 6.283; all.push({ i: k % 4, u: { x: Math.cos(a), y: Math.sin(a) } }); }
+      if (!plan) s -= 7; if(two && plan)s+=me.hand[plan.i].once?5:-Elan.cost(me.hand[plan.i])*.9;
+      if(!me.rescue && o.chars[i].rescue)s+=12;
+      if(o.chars[i].hand.length>me.hand.length)s+=10;
+      s+=Math.max(0,o.chars[i].energy-me.energy)*2; return s; };
+    if (two) for (let k = 0; k < S.n; k++) { const f = foes[k % Math.max(1, foes.length)], a = k < S.n * .5 && f ? Math.atan2(f.y + f.vy * .22 - me.y, f.x + f.vx * .22 - me.x) + (rand() - .5) * .5 : rand() * 6.283; all.push({ i: choices[k%choices.length], u: { x: Math.cos(a), y: Math.sin(a) } }); }
     else for (let k = 0; k < S.n; k++) { const f = foes[k % Math.max(1, foes.length)], v = f && k < S.n * .75 && this.lob(me, { x: f.x + (rand() - .5) * 60, y: f.y - 10 }, .1 + rand() * 1.05, this.vMax), a = -Math.PI * (.08 + .84 * rand()), z = this.vMax * (.4 + .6 * rand()); all.push({ v: v || { x: Math.cos(a) * z, y: Math.sin(a) * z } }); }
     if(!two) for(const v of this.routes[i]||[]) if(v) all.push({v});
     let best = null, bs = -1e9; for (const p of all) { const s = yield* rate(p); if (s > bs) { bs = s; best = p; } yield; }
     if (!best) return null; const g = () => rand() + rand() - 1, q = best.v || best.u, a = g() * S.err, m = best.v ? 1 + g() * S.pow : 1, w = { x: (q.x * Math.cos(a) - q.y * Math.sin(a)) * m, y: (q.x * Math.sin(a) + q.y * Math.cos(a)) * m }; return best.v ? { v: w } : { i: best.i, u: w };
   }
 }
-root.Elan = Elan; root.CARTES = CARTES; root.FAVORI = FAVORI; Elan.cooking=cooking; Elan.KINDS = KINDS; Elan.ARENES = ARENES; Elan.VIES = VIES; Elan.TAILLE = TAILLE;
+root.Elan = Elan; root.CARTES = CARTES; Object.assign(Elan,{BASE,DECKS,LEGENDS,LOOT,MAX_ENERGY,LIMIT}); Elan.cooking=cooking; Elan.KINDS = KINDS; Elan.ARENES = ARENES; Elan.VIES = VIES; Elan.TAILLE = TAILLE;
 })(typeof window === 'undefined' ? module.exports : window);
