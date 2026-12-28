@@ -1,4 +1,4 @@
-# Patatrac ! · 3.0
+# Patatrac ! · 3.1
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -9,6 +9,12 @@
 ### Préparer son deck
 
 **Fusée** et **Bouclier** sont disponibles gratuitement pour tout le monde. Avant de jouer, dépense jusqu’à **10 points de deck** pour choisir jusqu’à quatre autres cartes différentes. Le prix jaune sert uniquement à construire ton deck. L’éclair bleu indique combien d’énergie tu dépenses pour jouer la carte.
+
+Touche une carte pour ouvrir sa fiche. Elle indique son effet, son bonus doré et ses deux coûts. Balaie l’image vers la gauche ou la droite pour parcourir les cartes. Sur ordinateur, les flèches du clavier fonctionnent aussi. Tu peux fermer la fiche sans changer ta sélection.
+
+- **Ajouter au deck** affiche le budget prévu avant validation.
+- Si ton deck est plein ou si tu manques de points, sélectionne la carte à remplacer puis confirme. Les échanges qui dépasseraient les 10 points sont grisés.
+- Pour enlever une carte, touche-la dans ton deck puis choisis **Retirer du deck**.
 
 Tu peux partir de Destructeur, Stratège, Survivant ou Chaos, puis adapter ta sélection. **Mes decks** permet de conserver trois configurations dans le navigateur. Les adversaires utilisent les mêmes budgets.
 
@@ -30,7 +36,21 @@ Tu peux partir de Destructeur, Stratège, Survivant ou Chaos, puis adapter ta s�
 
 Par exemple, jouer Bouclier au premier tour te laisse 5 énergies au deuxième tour, de quoi jouer Géant. Si tu joues Bombe au premier tour, tu en auras 3 au deuxième, sauf bonus.
 
-Les chocs ramollissent les légumes et les projettent plus loin. Les plateformes basses destructibles amortissent les premières chutes. La soupe commence à monter à la fin du cinquième tour. L’objectif est de finir en 5 à 8 tours. La partie s’arrête quand il reste un seul légume, même si cela arrive plus tôt.
+### Dégâts et projections
+
+Tu commences à **0 % de dégâts**. Chaque coup reçu augmente ce compteur et te rend plus facile à éjecter. Le multiplicateur près du portrait indique la poussée du prochain coup par rapport au même coup reçu à 0 %. La distance parcourue dépend aussi de ton élan, des obstacles et de l’angle du choc.
+
+| Dégâts avant le coup | Poussée |
+| ---: | ---: |
+| 0 % | ×1 |
+| 25 % | ×1,5 |
+| 50 % | ×2 |
+| 100 % | ×3 |
+| 150 % | ×3,5 |
+
+Tu peux dépasser 100 % et rester en jeu. La poussée continue à augmenter plus lentement au-delà de 100 %. Seule la chute dans la soupe t’élimine en Catapulte, sauf si tu as un grappin de secours.
+
+Les plateformes basses destructibles amortissent les premières chutes. La soupe commence à monter à la fin du cinquième tour. L’objectif est de finir en 5 à 8 tours. La partie s’arrête quand il reste un seul légume, même si cela arrive plus tôt.
 
 ### Ramasser une caisse
 
@@ -61,7 +81,7 @@ Chaque légume peut activer un anneau par manche, y compris après avoir joué s
 
 | Univers | Anneau | Effet |
 | --- | --- | --- |
-| Potager | Rosée | Récupère jusqu’à 18 points de fermeté. À 100, protège d’un choc. |
+| Potager | Rosée | Retire jusqu’à 18 points de dégâts. À 0 %, protège d’un choc. |
 | Banquise | Bourrasque | Accélère dans le sens des flèches. |
 | Volcan | Geyser | Relance vers le haut et réduit la vitesse horizontale. |
 | Lune | Trou de ver | Ressort par l’autre anneau en gardant sa vitesse. |
@@ -114,7 +134,7 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 
 ## Vérifier Catapulte
 
-Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, la cuisson, les decks, l’énergie, les caisses, les contres, les variantes normales et dorées et les huit légendaires. Ajoute `36` à la commande pour simuler 36 parties de deux à quatre joueurs dans les cinq univers en portrait et paysage.
+Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, les projections selon les dégâts, la cuisson, les decks, l’énergie, les caisses, les contres, les variantes normales et dorées et les huit légendaires. Ajoute `36` à la commande pour simuler 36 parties de deux à quatre joueurs dans les cinq univers en portrait et paysage.
 
 Lance `node tests/arenes.cjs` pour vérifier le placement, la prévision et les effets sur 100 arènes.
 

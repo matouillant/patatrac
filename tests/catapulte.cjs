@@ -18,7 +18,7 @@ function settle(s,plans) {
   s.play(plans); for(let i=0;i<1000 && !['over','plan'].includes(s.phase);i++)s.step();
   assert.ok(['plan','over'].includes(s.phase));
   for (const c of s.chars) {
-    assert.ok([c.x,c.y,c.hp,c.vx,c.vy].every(Number.isFinite));
+    assert.ok([c.x,c.y,c.damage,c.vx,c.vy].every(Number.isFinite));
     assert.ok(c.energy>=0 && c.energy<=6);
   }
 }
@@ -31,11 +31,44 @@ function settle(s,plans) {
   for(const t of [.5,1.6])s.path({...c},{v:{x:c.vx,y:c.vy}},t);
   assert.equal(c.fly.t,old);
 }
-for (const hp of [0,22,23,100]){
-  const s=arena(), c=s.chars[0];c.hp=hp;s.scald(c);
+for (const damage of [0,22,100,180]){
+  const s=arena(), c=s.chars[0];c.damage=damage;s.scald(c);
   assert.equal(c.alive,false);
 }
-assert.deepEqual([100,76,75,51,50,23,22,0].map(Elan.cooking),[0,0,1,1,2,2,3,3]);
+assert.deepEqual([0,24,25,49,50,79,80,150].map(Elan.cooking),[0,0,1,1,2,2,3,3]);
+// Même attaque, mêmes positions. Le cumul d’avant le coup règle la poussée.
+assert.deepEqual([0,25,50,100,150].map(Elan.knockback),[1,1.5,2,3,3.5]);
+assert.ok(Elan.knockback(300)>3.5 && Elan.knockback(1000)<4);
+{
+  const s=arena(913),[a,b]=s.chars;
+  s.hurt(b,99,a.id);s.hurt(b,18,a.id);
+  assert.equal(a.dealt,117);assert.equal(b.damage,117);assert.ok(b.alive);
+  const copy=s.clone();copy.hurt(copy.chars[1],5,0);
+  assert.equal(b.damage,117);
+  s.round=1;const force=s.impulse(b);
+  s.round=6;assert.equal(s.impulse(b),force);
+  b.shield=1;s.hitPower(a,b,1,0,660,15);
+  assert.equal(b.damage,117);assert.equal(b.shield,0);
+}
+for(const kind of ['gant','bombe','collision','renvoi']){
+  const base=arena(913);
+  const speed=[0,50,100,150].map(damage=>{
+    const s=base.clone(),[a,b]=s.chars;
+    Object.assign(a,{x:200,y:40,vx:0,vy:0,ground:false});
+    Object.assign(b,{x:240,y:40,vx:0,vy:0,damage,ground:false});
+    switch(kind){
+      case 'gant':s.hitPower(a,b,1,0,660,15);break;
+      case 'bombe':s.explode('dynamite',a.x,a.y,a.id);break;
+      case 'collision':a.vx=360;s.bump(a,b);break;
+      case 'renvoi':a.shield=2;s.block(a,b.id);break;
+    }
+    assert.ok(b.damage>damage && b.alive,kind);
+    return Math.hypot(b.vx,b.vy);
+  });
+  assert.ok(speed.every((v,i)=>v>0 && (!i||v>speed[i-1])),kind);
+  assert.ok(Math.abs(speed[1]/speed[0]-2)<1e-6,kind);
+  assert.ok(Math.abs(speed[2]/speed[0]-3)<1e-6,kind);
+}
 const u={x:.8,y:-.6};
 for(const deck of Object.values(Elan.DECKS)){
   assert.ok(Elan.valid(deck) && Elan.price(deck)<=10);
@@ -123,10 +156,10 @@ for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
   const s=arena(911,[a]);flight(s,[]);
   const [c,o]=s.chars;Object.assign(c,{x:200,y:40,energy:6});Object.assign(o,{x:268,y:40});
   o.hand[0]={k:b,or:true};
-  s.play([{i:2,u:{x:1,y:0}},{i:0,u:{x:-1,y:0}}]);assert.equal(o.hp,100);
-  if(a==='bombe')assert.ok(c.hp<100);else assert.equal(c.x,200);
+  s.play([{i:2,u:{x:1,y:0}},{i:0,u:{x:-1,y:0}}]);assert.equal(o.damage,0);
+  if(a==='bombe')assert.ok(c.damage>0);else assert.equal(c.x,200);
 }
-console.log('Decks, énergie, caisses, cuisson, contres, prévisions, 32 variantes et 8 légendaires OK');
+console.log('Decks, énergie, caisses, projections, cuisson, contres, prévisions, 32 variantes et 8 légendaires OK');
 if(Number(process.argv[2])>0){
 const games=Number(process.argv[2]||30), rows=[];
 const T=Date.now();

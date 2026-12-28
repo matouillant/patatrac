@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 3.0</title>
+<title>Patatrac ! · Catapulte 3.1</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
@@ -185,7 +185,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <ol id="elanSteps">
     <li><b>Lance ton légume</b>Glisse dans la zone violette pour sauter, ou choisis « Rester ».</li>
     <li><b>Utilise un pouvoir</b>Quand le jeu se fige, glisse depuis un pouvoir vers ta cible et relâche. Un simple appui affiche son effet.</li>
-    <li><b>Éjecte tes adversaires</b>La soupe élimine au premier contact. Chaque barre bleue casse après un rebond ou une explosion.</li>
+    <li><b>Éjecte tes adversaires</b>Plus ton % de dégâts monte, plus les coups te projettent loin. La soupe t’élimine sans grappin.</li>
   </ol>
   <p id="powerRule"><b>3 énergies au départ · +2 par tour · 6 max</b><br>Fusée et Bouclier sont gratuits. Tu gardes tes cartes après usage.</p>
   <div id="lootHelp" class="lootGuide"></div>
@@ -203,14 +203,40 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
     <div id="always"></div>
     <div class="deckCount"><b id="slotCount"></b><button id="clearDeck">Tout retirer</button></div>
     <div id="slots"></div>
-    <div id="deckTip" aria-live="polite"></div>
+    <div id="deckTip" role="status"></div>
   </div>
   <div class="deckLibrary">
-    <div class="deckLegend"><b>Ajoute ou retire une carte</b><div><i class="coin">P</i> deck &nbsp; <i class="bolt">ϟ</i> en jeu</div></div>
+    <div class="deckLegend"><b>Touche une carte pour la lire</b><div><i class="coin">P</i> deck &nbsp; <i class="bolt">ϟ</i> en jeu</div></div>
     <div id="pool"></div>
   </div>
   <div class="deckActions"><button class="btn" id="albumBack">Retour</button><button class="btn go" id="albumOk">Combattre</button></div>
 </div></div>
+<dialog id="deckCard" aria-labelledby="readName" aria-describedby="readEffect">
+  <header>
+    <span id="readStatus"></span>
+    <button id="readClose" aria-label="Fermer la fiche" autofocus>×</button>
+  </header>
+  <div class="readLayout">
+    <div id="readFace">
+      <div class="browse">
+        <button id="readPrev" aria-label="Carte précédente">‹</button>
+        <div id="readPic"></div>
+        <button id="readNext" aria-label="Carte suivante">›</button>
+      </div>
+      <h2 id="readName" aria-live="polite"></h2>
+      <div id="readPrices"></div>
+    </div>
+    <div class="readInfo">
+      <p id="readEffect"></p>
+      <p id="readGold"></p>
+      <div id="readChange">
+        <p id="readReason"></p>
+        <div id="readOptions"></div>
+      </div>
+      <button id="readApply" class="btn go"></button>
+    </div>
+  </div>
+</dialog>
 <div class="over" id="rules" hidden><div class="card"><h2>Comment jouer</h2><dl id="rulesList"></dl><div class="two"><button class="btn" id="school">Tutoriel</button><button class="btn go" id="rulesOk">Compris</button></div></div></div>
 <div class="over" id="opts" hidden><div class="card"><h2 id="optsT">Réglages</h2><p id="ringNote" hidden></p><p id="waterNote" hidden></p><div id="lootPause" class="lootGuide" hidden></div>
   <div class="line"><span>Temps pour préparer son coup</span><div class="seg" id="oTime"><button data-v="10">10 s</button><button data-v="20">20 s</button><button data-v="0">Libre</button></div></div>
@@ -221,13 +247,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=300">
+<link rel="stylesheet" href="patatrac.css?v=310">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=300"></script>
-<script src="elan.js?v=300"></script>
-<script src="univers.js?v=300"></script>
-<script src="art.js?v=300"></script>
-<script src="ambiance.js?v=300"></script>
-<script src="game.js?v=300"></script>
-<script src="net.js?v=300"></script>
+<script src="sim.js?v=310"></script>
+<script src="elan.js?v=310"></script>
+<script src="univers.js?v=310"></script>
+<script src="art.js?v=310"></script>
+<script src="ambiance.js?v=310"></script>
+<script src="game.js?v=310"></script>
+<script src="net.js?v=310"></script>
 </body></html>

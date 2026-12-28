@@ -27,10 +27,10 @@ for(const world of Univers)for(const [W,H] of [[742,1040],[1344,690]]){
     }
     const [a,b]=s.rings;
     for(const r of s.rings)assert.ok(!s.solid(r.x,r.y) && !s.touch(r.x,r.y,22));
-    Object.assign(c,{x:a.x,y:a.y,hp:21,vx:90,vy:40});
+    Object.assign(c,{x:a.x,y:a.y,damage:121,vx:90,vy:40});
     s.crossRing(c);
     assert.equal(c.ring,0);
-    if(k==='potager')assert.equal(c.hp,39);
+    if(k==='potager')assert.equal(c.damage,103);
     if(k==='bonbons')assert.equal(c.energy,4);
     if(k==='lune')assert.deepEqual([c.x,c.y,c.vx,c.vy],[b.x,b.y,90,40]);
     if(k==='volcan')assert.ok(c.vy<0);

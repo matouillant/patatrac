@@ -396,11 +396,11 @@ function handle(e) {
       break;
     case 'splash': splash(e.x, e.y, e.big); if (e.id !== undefined) word('Chaud !', e.x, e.y - 90, '#ffd05a', 28); break;
     case 'hurt':
-      if(G.sim.elan && Elan.cooking(a.c.hp)!==a.cook){
-        a.cook=Elan.cooking(a.c.hp);
+      if(G.sim.elan && Elan.cooking(a.c.damage)!==a.cook){
+        a.cook=Elan.cooking(a.c.damage);
         if(a.cook>0) word(cookingLabels[a.cook]+' !',e.x,e.y-110,heat[a.cook],26);
       }
-      a.hurt = .48; Snd.ouch(); if (V.t - (G.cry || 0) > .16) { G.cry = V.t; Voix.dit(e.n > 25 ? 'aie' : 'oh', a.c.veg.id, .22); } word('-' + e.n, e.x, e.y - 48, '#ff6b5e', 20 + Math.min(18, e.n * .4)); if (e.n > 25 && rnd() < .4) word(pick(ouch), e.x, e.y + 44, '#ffffff', 19); hud(); break;
+      a.hurt = .48; Snd.ouch(); if (V.t - (G.cry || 0) > .16) { G.cry = V.t; Voix.dit(e.n > 25 ? 'aie' : 'oh', a.c.veg.id, .22); } word(G.sim.elan?'+'+e.n+'%':'-'+e.n, e.x, e.y - 48, '#ff6b5e', 20 + Math.min(18, e.n * .4)); if (e.n > 25 && rnd() < .4) word(pick(ouch), e.x, e.y + 44, '#ffffff', 19); hud(); break;
     case 'die': { if (e.how !== 'soup' && !G.fin) G.slow = .45; hud(); const d = G.sim.chars[e.id], v = d.veg; a.gx = clamp(e.x, 60, G.sim.W - 60); Voix.dit('chute', v.id, .26);
       G.dead.push(V.t); if (G.dead.length > 1 && V.t - G.dead[G.dead.length - 2] < 2.2) feat(G.dead.length > 2 ? 'TRIPLE K.O. !' : 'DOUBLE K.O. !', e.x, e.y - 40, 3, e.by); else if (e.how === 'soup' && e.by >= 0 && e.by !== e.id) feat('BON BAIN !', e.x, e.y - 40, 1, e.by);
       if (e.by >= 0 && e.by !== e.id && G.who[e.by] === 'bot') setTimeout(() => talk(e.by, pick(boast)), 500); say(e.how === 'soup' ? `${called(d)} finit dans la soupe !` : `${called(d)} est en purée !`, 1500); for (let i = 0; i < N(30); i++) { const q = rnd(6.283), z = rnd(100, 520); fx('drop', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z - 200, g: 900, s: rnd(.4, 1), e: .2, l: rnd(.7, 1.3), c: hex(v.col), d: 31 }); } break; }
@@ -446,14 +446,14 @@ const mixTint = c => { const m = v => v + (255 - v) * .55 | 0; return m(c >> 16)
 const mix = (o, k) => o['p' + k] === undefined ? o[k] : o['p' + k] + (o[k] - o['p' + k]) * G.al;
 // Un pictogramme propre à chaque arène, visible même sans les couleurs.
 const RINGS={
-  potager:{name:'Rosée',note:'Récupère 18 points de fermeté. À 100, tu gagnes un bouclier.',hint:'+18 de fermeté',light:0x68ffbe,dark:0x087d69},
+  potager:{name:'Rosée',note:'Enlève jusqu’à 18 points de dégâts. À 0 %, tu gagnes un bouclier.',hint:'−18 % de dégâts',light:0x68ffbe,dark:0x087d69},
   banquise:{name:'Bourrasque',note:'Le vent te propulse dans le sens des flèches.',hint:'Accélération',light:0x83edff,dark:0x1362c6},
   volcan:{name:'Geyser',note:'Le jet te relance vers le haut et ralentit ta course horizontale.',hint:'Propulsion verticale',light:0xffcf48,dark:0xd33818},
   lune:{name:'Trou de ver',note:'Entre dans un anneau pour ressortir par l’autre avec la même vitesse.',hint:'Téléportation',light:0xdba0ff,dark:0x6432c8},
   bonbons:{name:'Dragée',note:'Récupère 1 énergie, jusqu’à 6.',hint:'+1 énergie',light:0xff9adc,dark:0xc53583}
 };
 function ringEffect(kind,c,r){
-  if(kind==='potager' && c.hp===100)return 'Bouclier';
+  if(kind==='potager' && c.damage===0)return 'Bouclier';
   if(kind==='banquise')return r.dir<0?'Vers la gauche':'Vers la droite';
   if(kind==='bonbons' && c.energy===Elan.MAX_ENERGY)return 'Énergie max';
   return RINGS[kind].hint;
@@ -512,7 +512,8 @@ function drawRings(g){
 }
 function ringBurst(e){
   const style=RINGS[e.kind],c=G.sim.chars[e.id];
-  const label=e.kind==='potager'?(e.gain?'+'+e.gain+' !':'Bouclier !'):style.name+' !';
+  if(e.kind==='potager'){actors[e.id].cook=Elan.cooking(c.damage);hud();}
+  const label=e.kind==='potager'?(e.gain?'−'+e.gain+'%':'Bouclier !'):style.name+' !';
   if(G.who[e.id]==='j'){
     if(e.kind==='volcan')Snd.spring();
     else if(e.kind!=='bonbons')Snd.tone(330,910,.23,'sine',.13);
@@ -611,7 +612,7 @@ function drawActors(dt) {
     for (let q = dt; q > 0; q -= .012) { const h = Math.min(q, .012); a.sv += (-a.sq * 260 - a.sv * 13) * h; a.sq = clamp(a.sq + a.sv * h, -.25, .3); } a.hurt -= dt; a.blink -= dt; if (a.blink < -.12) a.blink = rnd(2, 5);
     if (air && Math.abs(c.vx) > 30 && G.mode === 'resolve') a.dir = c.vx < 0 ? -1 : 1;
     const f = won ? 'win' : a.hurt > 0 || c.dying ? 'hurt' : air ? 'air' : G.mode === 'menu' && c.id === 1 ? 'win' : a.blink < 0 ? 'blink' : 'idle'; if (f !== a.frame) { a.frame = f; a.im.setFrame('p' + c.id + f); }
-    const cook=c.hand?Elan.cooking(c.hp):0;
+    const cook=c.hand?Elan.cooking(c.damage):0;
     const personality={patate:3,piment:6,champignon:4.7,brocoli:5.8,avocat:2,radis:4,chou:2.7,aubergine:2.2}[c.veg.id];
     const br = Math.sin(V.t * personality + a.p) * (calm?.01:.032), hop = won || G.mode === 'menu' || (!calm && !air && c.veg.id==='champignon') ? Math.abs(Math.sin(V.t * (won ? 6 : 2.2) + a.p)) * (won ? 26 : 5) : 0, z = .56 * (a.big += ((c.big || 1) - a.big) * Math.min(1, dt * 14)) * b / K;
     a.rot += ((air ? clamp(c.vx * .0011, -.6, .6) : 0) - a.rot) * Math.min(1, dt * 12);
@@ -627,7 +628,7 @@ function drawActors(dt) {
     if(c.rescue)safetyBadge(gBar,x+36*b,foot-80*b*(.3+.7*a.big),b);
     if (c.hook && c.hook.x !== undefined) { rope(gBar, x, y - 8, c.hook, Math.min(1, c.hook.t / .12)); if (Math.abs(c.hook.x - x) > 8) a.dir = c.hook.x < x ? -1 : 1; }
     if (a.nm) a.nm.setPosition(x, foot - 86 * b).setScale(.5 * b); a.sh.visible = !air; if (!air) a.sh.setPosition(x, y + R - 1).setScale(.8 * b / K);
-    if (G.mode !== 'menu' && G.mode !== 'over') { const w = 46 * b, yy = foot - 84 * b * (.3 + .7 * a.big); gBar.fillStyle(hex(INK), 1).fillRoundedRect(x - w / 2 - 3 * b, yy - 3 * b, w + 6 * b, 13 * b, 5 * b); if (c.hp > 0) gBar.fillStyle(c.hand ? hex(heat[cook]) : hex(c.veg.col), 1).fillRoundedRect(x - w / 2, yy, Math.max(7 * b, w * c.hp / 100), 7 * b, 3 * b); if (c.hand) for (let i = 0, n = c.hand.filter(q => q.or).length; i < n; i++) { const X = x + (i - (n - 1) / 2) * 13 * b, Y = yy - 10 * b; gBar.fillStyle(hex(INK), 1).fillRoundedRect(X - 5.5 * b, Y - 7 * b, 11 * b, 14 * b, 3 * b); gBar.fillStyle(0xffd23c, 1).fillRoundedRect(X - 3.5 * b, Y - 5 * b, 7 * b, 10 * b, 2 * b); } }
+    if (G.mode !== 'menu' && G.mode !== 'over') { const w = 46 * b, yy = foot - 84 * b * (.3 + .7 * a.big); gBar.fillStyle(hex(INK), 1).fillRoundedRect(x - w / 2 - 3 * b, yy - 3 * b, w + 6 * b, 13 * b, 5 * b); const gauge=c.hand?Math.min(100,c.damage):c.hp; if (gauge > 0) gBar.fillStyle(c.hand ? hex(heat[cook]) : hex(c.veg.col), 1).fillRoundedRect(x - w / 2, yy, Math.max(7 * b, w * gauge / 100), 7 * b, 3 * b); if (c.hand) for (let i = 0, n = c.hand.filter(q => q.or).length; i < n; i++) { const X = x + (i - (n - 1) / 2) * 13 * b, Y = yy - 10 * b; gBar.fillStyle(hex(INK), 1).fillRoundedRect(X - 5.5 * b, Y - 7 * b, 11 * b, 14 * b, 3 * b); gBar.fillStyle(0xffd23c, 1).fillRoundedRect(X - 3.5 * b, Y - 5 * b, 7 * b, 10 * b, 2 * b); } }
     if (G.mode === 'plan' && G.cur === c.id && !G.plan.jump) { const q = foot - (a.nm ? 120 : c.hand ? 116 : 102) * b + Math.sin(V.t * 6) * 4; gBar.fillStyle(hex(INK), 1).fillTriangle(x - 15, q - 17, x + 15, q - 17, x, q + 6); gBar.fillStyle(0xffffff, 1).fillTriangle(x - 9, q - 13, x + 9, q - 13, x, q + 1); }
   }
 }
@@ -876,13 +877,17 @@ function hud() {
     const n = Math.ceil(cs.length / 2), pad = '<span></span>'; el.innerHTML = (cs.length < 3 ? pad : '') + h.slice(0, n).join('') + '<div id="clock" class="fat"></div>' + h.slice(n).join('');
   }
   el.querySelectorAll('.who').forEach((w, i) => { const c = cs[i]; if(c.hand) {
-      const state=Elan.cooking(c.hp);
+      const state=Elan.cooking(c.damage);
       w.style.setProperty('--heat',heat[state]);
       w.classList.toggle('critical',state===3 && c.alive);
-      w.querySelector('small').textContent=c.alive?cookingLabels[state]:'';
+      const factor='×'+Elan.knockback(c.damage).toFixed(1).replace('.',',');
+      w.querySelector('small').textContent=c.alive?factor:'';
+      w.title=c.veg.name+' · '+c.damage+' % de dégâts · Projection '+factor;
+      w.setAttribute('aria-label',c.alive?w.title:c.veg.name+' K.O.');
     }
     w.querySelector('.hookBadge').hidden=!(c.rescue && c.alive);
-    w.style.setProperty('--hp', c.hp + '%'); w.querySelector('b').textContent = c.alive ? c.hp : 'K.O.'; w.classList.toggle('dead', !c.alive); w.classList.toggle('on', G.mode === 'plan' && G.cur === i); });
+    w.style.setProperty('--hp',(c.hand?Math.min(100,c.damage):c.hp)+'%');
+    w.querySelector('b').textContent=c.alive?(c.hand?c.damage+'%':c.hp):'K.O.'; w.classList.toggle('dead', !c.alive); w.classList.toggle('on', G.mode === 'plan' && G.cur === i); });
 }
 /** Le vent de la manche : une à trois flèches. */
 function breeze() { const w = G.sim.wind, n = Math.min(3, Math.ceil(Math.abs(w) / 100)), on = !!w && G.mode !== 'menu' && G.mode !== 'over'; show('vent', on); if (on) $('vent').textContent = 'Vent ' + (w > 0 ? '→' : '←').repeat(n); }
@@ -895,7 +900,7 @@ function lesson() {
   Snd.on(); if (G.busy) return; const r = region(), tall = innerHeight > innerWidth; set.tut = 0; begin(['j', 'bot'], { seed: 7, uni: 'potager', pal: 0, W: tall ? 760 : 1000, H: tall ? 900 : 620, avoid: [], tuto: true, arms: ECOLE });
 }
 /** Mode Catapulte : seul contre des bots pour l'instant. */
-function launchElan() { if (set.vu !== 300) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
+function launchElan() { if (set.vu !== 310) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
 function start() { if (set.mode === 'catapulte') { Snd.on(); return launchElan(); } if (!set.games && set.local === 1) return lesson(); Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
 /** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
 function begin(who, spec, names, skins) {
@@ -1245,7 +1250,7 @@ pad.addEventListener('click',()=>{
 });
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
 $('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); if(G.plan.assist===undefined) G.plan.v = G.plan.u = null; commit(); };
-$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 300; save(); show('elanHelp', false); launchElan(); };
+$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 310; save(); show('elanHelp', false); launchElan(); };
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
   if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
@@ -1341,11 +1346,11 @@ function showDeck(startGame){
   $('albumOk').textContent=startGame?'Combattre':'Valider';
   $('saveSlots').hidden=true;
   deckOptions();
-  $('always').innerHTML=Elan.BASE.map(k=>deckPic(k)+CARTES[k].name).join('')+'<b>Gratuits</b>';
+  $('always').innerHTML=Elan.BASE.map(k=>`<button data-k="${k}" aria-haspopup="dialog">${deckPic(k)}${CARTES[k].name}</button>`).join('')+'<b>Gratuits</b>';
   $('pool').innerHTML=Elan.KINDS.filter(k=>!Elan.BASE.includes(k)).sort((a,b)=>CARTES[a].price-CARTES[b].price).map(k=>{
     const q=CARTES[k];
-    return `<button data-k="${k}" data-family="${q.famille}" aria-label="${q.name}, ${q.price} points de deck, ${q.cost} énergies">
-      <div class="prices"><span>${spend(q.price,'P')}</span><span>${spend(q.cost,'ϟ')}</span></div>${deckPic(k)}<b>${q.name}</b></button>`;
+    return `<button data-k="${k}" data-family="${q.famille}" aria-haspopup="dialog" aria-label="${q.name}, ${q.price} points de deck, ${q.cost} énergies">
+      <div class="prices"><span>${spend(q.price,'P')}</span><span>${spend(q.cost,'ϟ')}</span></div>${deckPic(k)}<b>${q.name}</b><small>${purpose[k]}</small></button>`;
   }).join('');
   refreshDeck();
   show('album',true);$('album').scrollTop=0;
@@ -1357,33 +1362,112 @@ function refreshDeck(message){
   $('slotCount').textContent='Tes cartes · '+draftDeck.length+' / 4';
   $('slots').innerHTML=Array.from({length:4},(_,i)=>{
     const k=draftDeck[i];
-    return k?`<button data-k="${k}" aria-label="Retirer ${CARTES[k].name}">${deckPic(k)}<b>${CARTES[k].name}</b><i>×</i></button>`:'<div>+</div>';
+    return k?`<button data-k="${k}" aria-haspopup="dialog" aria-label="Voir ${CARTES[k].name}">${deckPic(k)}<b>${CARTES[k].name}</b></button>`:'<div>+</div>';
   }).join('');
   $('clearDeck').disabled=!draftDeck.length;
   for(const b of $('pool').children){
     const used=draftDeck.includes(b.dataset.k);
     b.setAttribute('aria-pressed',used);
-    b.classList.toggle('overBudget',!used && n+CARTES[b.dataset.k].price>Elan.LIMIT);
+    b.title=rulesCard[b.dataset.k][0];
   }
   $('deckTip').innerHTML=message || (draftDeck.length
-    ? 'Tu gardes tes cartes. Une seule par tour, avec <b>3 énergies au départ</b> puis <b>+2 par tour</b>.'
+    ? '<b>1 carte par tour</b> · 3 énergies au départ, puis +2 par tour. Tu gardes tes cartes.'
     : 'Choisis jusqu’à 4 cartes avec tes 10 points ou essaie un deck prêt à jouer.');
   const same=a=>a && a.join()===draftDeck.join();
   const slot=set.savedDecks.findIndex(same);
   $('deckList').value=slot>=0?String(slot):deckKeys.find(n=>same(Elan.DECKS[n]))||'';
 }
-function editDeck(e){
-  const k=e.target.closest('button')?.dataset.k;
-  if(!k)return;
-  const q=CARTES[k],used=draftDeck.includes(k);
-  let note;
-  if(used){draftDeck=draftDeck.filter(t=>t!==k);note='Retiré.';}
-  else if(draftDeck.length>=4)note='Deck plein. Retire une carte pour l’ajouter.';
-  else if(Elan.price(draftDeck)+q.price>Elan.LIMIT)note='Budget dépassé. Retire une carte.';
-  else{draftDeck.push(k);note='Ajouté.';}
-  Snd.tap();refreshDeck(`<b>${q.name}</b> · ${rulesCard[k][0]} ${note}`);
+// Lire une carte ne change rien au deck. Le seul geste de validation est le bouton de la fiche.
+const reader=$('deckCard');
+const families={vol:'Déplacement',attaque:'Attaque',ruse:'Ruse',defense:'Défense'};
+let readKey,replaceKey;
+function readDeckCard(k){
+  readKey=k;replaceKey=null;
+  const q=CARTES[k],base=Elan.BASE.includes(k),used=draftDeck.includes(k);
+  const total=Elan.price(draftDeck)+q.price;
+  const full=draftDeck.length>=4,over=total>Elan.LIMIT;
+  const swap=!base && !used && (full||over);
+  reader.dataset.family=q.famille;
+  $('readStatus').textContent=families[q.famille]+' · '+(base?'Toujours disponible':used?'Dans ton deck':'Hors du deck');
+  $('readName').textContent=q.name;
+  $('readPic').innerHTML=deckPic(k);
+  $('readPrices').innerHTML=base?'Gratuit à chaque tour':
+    '<span>'+spend(q.price,'P')+' pour le deck</span><span>'+spend(q.cost,'ϟ')+' par usage</span>';
+  $('readEffect').textContent=rulesCard[k][0];
+  $('readGold').innerHTML='<b>★ Si cette carte est dorée</b> '+rulesCard[k][1];
+  $('readOptions').innerHTML='';
+  $('readChange').hidden=base;
+  const apply=$('readApply');
+  apply.disabled=swap;
+  apply.classList.toggle('remove',used);
+  apply.textContent=base?'Compris':used?'Retirer du deck':swap?'Remplacer une carte':'Ajouter au deck';
+  if(swap){
+    const reason=full?'Deck plein.':'Il manque '+(total-Elan.LIMIT)+' point'+(total-Elan.LIMIT>1?'s':'')+'.';
+    const possible=draftDeck.filter(t=>total-CARTES[t].price<=Elan.LIMIT);
+    $('readReason').textContent=reason+(possible.length?' Quelle carte remplacer ?':' Retire plusieurs cartes avant de l’ajouter.');
+    $('readOptions').innerHTML=draftDeck.map(t=>
+      '<button data-k="'+t+'" aria-pressed="false" '+(possible.includes(t)?'':'disabled')+'>'+
+      deckPic(t)+'<span>'+CARTES[t].name+'</span></button>').join('');
+    apply.hidden=!possible.length;
+  }else{
+    apply.hidden=false;
+    const after=used?Elan.price(draftDeck)-q.price:total;
+    $('readReason').textContent='Budget après '+(used?'retrait':'ajout')+' · '+after+' / '+Elan.LIMIT+' points';
+  }
+  if(!reader.open)reader.showModal();
+  reader.scrollTop=0;
 }
-$('pool').onclick=$('slots').onclick=editDeck;
+$('readOptions').onclick=e=>{
+  const b=e.target.closest('button');
+  if(!b||b.disabled)return;
+  replaceKey=b.dataset.k;
+  for(const candidate of $('readOptions').children)candidate.setAttribute('aria-pressed',candidate===b);
+  const after=Elan.price(draftDeck)-CARTES[replaceKey].price+CARTES[readKey].price;
+  $('readReason').textContent='Budget après échange · '+after+' / '+Elan.LIMIT+' points';
+  $('readApply').textContent='Remplacer '+CARTES[replaceKey].name;
+  $('readApply').disabled=false;
+};
+$('readApply').onclick=()=>{
+  if(Elan.BASE.includes(readKey)){reader.close();return;}
+  const used=draftDeck.includes(readKey);
+  const next=used?draftDeck.filter(t=>t!==readKey):replaceKey?
+    draftDeck.map(t=>t===replaceKey?readKey:t):[...draftDeck,readKey];
+  if(!Elan.valid(next))return;
+  draftDeck=next;
+  reader.close();Snd.tap();
+  const name=CARTES[readKey].name;
+  refreshDeck(replaceKey?name+' remplace '+CARTES[replaceKey].name+'.':used?'Carte retirée · '+name:'Carte ajoutée · '+name);
+};
+function openReader(e){
+  const k=e.target.closest('button')?.dataset.k;
+  if(k)readDeckCard(k);
+}
+$('pool').onclick=$('slots').onclick=$('always').onclick=openReader;
+$('readClose').onclick=()=>reader.close();
+reader.onclick=e=>{
+  if(e.target!==reader)return;
+  const r=reader.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)reader.close();
+};
+function browseCard(step){
+  const keys=[...$('pool').children].map(b=>b.dataset.k).concat(Elan.BASE);
+  readDeckCard(keys[(keys.indexOf(readKey)+step+keys.length)%keys.length]);
+}
+$('readPrev').onclick=()=>browseCard(-1);
+$('readNext').onclick=()=>browseCard(1);
+reader.onkeydown=e=>{
+  if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();browseCard(e.key==='ArrowRight'?1:-1);}
+};
+let swipeStart;
+$('readFace').onpointerdown=e=>{
+  swipeStart=e.isPrimary&&!e.target.closest('button')?{x:e.clientX,y:e.clientY}:null;
+};
+$('readFace').onpointerup=e=>{
+  if(!swipeStart||!e.isPrimary)return;
+  const dx=e.clientX-swipeStart.x,dy=e.clientY-swipeStart.y;swipeStart=null;
+  if(Math.abs(dx)>45 && Math.abs(dx)>Math.abs(dy)*1.5)browseCard(dx<0?1:-1);
+};
+$('readFace').onpointercancel=()=>{swipeStart=null;};
 $('clearDeck').onclick=()=>{draftDeck=[];refreshDeck();};
 $('deckList').onchange=e=>{
   const id=e.target.value;
@@ -1415,7 +1499,7 @@ const options = game => {
   show('waterNote',!!game);
   show('lootPause',!!game && G.sim.elan);
   if(game && G.sim.elan)$('lootPause').innerHTML=lootGuide();
-  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':G.sim.elan?'Chute fatale sans grappin. ':'Un colis donne un grappin de secours. ')+'Chaque barre bleue casse après un rebond ou une explosion.';
+  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':G.sim.elan?'Chute fatale sans grappin. ':'Un colis donne un grappin de secours. ')+(G.sim.elan?'À 50 % de dégâts, la poussée double. À 100 %, elle triple. ':'')+'Chaque barre bleue casse après un rebond ou une explosion.';
   G.paused = !(game && G.net); $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo', game && !(G.net && !Net.host)); show('opts', true); };
 $('redo').onclick = () => { Snd.tap(); G.paused = false; show('opts', false); G.net ? Net.again() : G.tuto ? lesson() : start(); };
 $('cfg').onclick = () => { Snd.on(); options(false); }; $('pause').onclick = () => options(true); $('optsOk').onclick = () => { G.paused = false; show('opts', false); }; $('quit').onclick = () => { if (G.net) Net.leave(); toMenu(); }; $('toMenu').onclick = () => G.net ? Net.toRoom() : toMenu(); $('again').onclick = () => G.net ? Net.again() : start();
