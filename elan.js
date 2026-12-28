@@ -1,4 +1,5 @@
-/* Catapulte 3.2. Une manche comprend un élan puis un pouvoir en plein vol.
+/* Catapulte 3.3. Une manche comprend un élan puis un pouvoir en plein vol.
+   À l'arrêt sur image, chaque bot annonce son intention. Sans survivant, un duel départage les derniers tombés.
    Fusée et Bouclier restent gratuits. Le deck est permanent, le butin violet à usage unique. */
 (function (root) {
 'use strict';
@@ -9,7 +10,7 @@ const CARTES = {
   enclume: { name: 'Enclume', fem: 1, info: 'Fracas à l’impact',      or: 'Séisme géant' },
   bombe:   { name: 'Bombe', fem: 1,   info: 'J’explose sur place',         or: 'Explosion géante' },
   fusee:   { name: 'Fusée', fem: 1,   info: 'Fonce en ligne droite',          or: 'Je traverse la terre' },
-  ballon:  { name: 'Ballon',  info: 'Je monte et je plane',     or: 'Je lâche trois bombes' },
+  ballon:  { name: 'Ballon',  info: 'Je plane et je refroidis',  or: 'Je lâche trois bombes' },
   ressort: { name: 'Ressort', info: 'Je rebondis au sol',         or: 'Chaque rebond explose' },
   geant:   { name: 'Géant',   info: 'Écrase les rivaux',      or: 'Je deviens énorme' },
   aimant:  { name: 'Aimant',  info: 'J’attire tout le monde', or: 'J’attire toute l’arène' },
@@ -17,8 +18,8 @@ const CARTES = {
   bouclier:{ name: 'Bouclier', info: 'Bloque un choc', or: 'Renvoie le choc' },
   ancre:   { name: 'Ancre', fem: 1, info: 'Bloque l’échange', or: 'Fige les voisins' },
   tornade: { name: 'Tornade', fem: 1, info: 'Éjecte autour de toi', or: 'Aspire et expulse' },
-  glace:   { name: 'Glaçon', info: 'Crée un sol glissant', or: 'Pont sur la soupe' },
-  portail: { name: 'Portail', info: 'Traverse un mur', or: 'Laisse un passage' },
+  glace:   { name: 'Glaçon', info: 'Crée un sol et refroidit', or: 'Pont sur la soupe' },
+  portail: { name: 'Portail', info: 'Surgit et bouscule', or: 'Laisse un passage' },
   gant:    { name: 'Gant', info: 'Frappe devant toi', or: 'Double frappe' },
   retour:  { name: 'Boomerang', info: 'Reviens au départ', or: 'Percute au retour' },
   essaim:  { name: 'Essaim', info: 'Pique une cible', or: 'Pique deux cibles' }
@@ -38,19 +39,19 @@ for(const [k,cost] of Object.entries(COSTS)) CARTES[k].cost=cost;
 const BASE=['fusee','bouclier'], MAX_CARDS=4, MAX_ENERGY=6;
 const DECKS={
   Destructeur:['bombe','enclume','geant','gant'],
-  Stratège:['echange','aimant','portail'],
-  Survivant:['ballon','ressort','portail','glace'],
+  Stratège:['echange','aimant','portail','gant'],
+  Survivant:['gant','ballon','portail','glace'],
   Chaos:['tornade','aimant','bombe','gant']
 };
 const RARES={
-  apocalypse:['Apocalypse','Pluie de météores','Choisis une direction. Cinq météorites frappent la zone visée. Éloigne-toi de leur point de chute.'],
-  tsunami:['Tsunami','Monte la soupe','La soupe monte immédiatement de 7 % de la hauteur du terrain. Les joueurs les plus bas sont en danger, toi compris.'],
-  trou:['Trou noir','Aspire tout','Vise le centre du vortex. Il attire tous les légumes pendant une seconde, toi compris.'],
-  mine:['Dynamite','Bombe à retardement','Dépose une bombe dans la direction visée. Elle explose après 1,2 seconde.'],
-  architecte:['Architecte','Crée une plateforme','Crée sous toi une plateforme permanente, décalée dans la direction choisie.'],
-  voleur:['Voleur','Vole 2 énergies','Vise un rival pour lui voler jusqu’à 2 énergies après paiement de son action. Ta réserve ne dépasse pas 6.'],
-  inversion:['Inversion','Inverse la gravité','La gravité s’inverse pour tout le monde pendant un court instant.'],
-  demolition:['Démolisseur','Brise les barres','Détruis toutes les protections latérales jusqu’à la fin de la partie.']
+  apocalypse:['Apocalypse','Pluie de météores','Choisis une direction. Sept météorites s’abattent sur la zone visée. Éloigne-toi de leur point de chute.'],
+  tsunami:['Tsunami','Monte la soupe','La soupe monte immédiatement de 11 % de la hauteur du terrain. La vague te projette vers le haut, pas les autres.'],
+  trou:['Trou noir','Aspire puis explose','Vise le centre du vortex. Il attire tous tes rivaux pendant une seconde, puis il explose.'],
+  mine:['Dynamite','Très grosse bombe','Dépose une énorme bombe dans la direction visée. Elle explose après 0,8 seconde. Tu ne crains pas son souffle.'],
+  architecte:['Architecte','Plateforme et soin','Crée sous toi une plateforme permanente, retire 40 points de dégâts et te donne un bouclier.'],
+  voleur:['Voleur','Vole tout','Vise un rival. Tu prends toute son énergie et il récupère jusqu’à 40 de tes points de dégâts.'],
+  inversion:['Inversion','Inverse la gravité','La gravité s’inverse pour tous tes rivaux pendant une seconde. Toi, tu gardes les pieds sur terre.'],
+  demolition:['Démolisseur','Brise et éjecte','Détruis toutes les protections latérales et pousse chaque rival vers le bord le plus proche.']
 };
 for(const [k,[name,info,detail]] of Object.entries(RARES)) CARTES[k]={name,info,detail,cost:0,legend:true,famille:'legende'};
 const LEGENDS=Object.keys(RARES);
@@ -60,13 +61,14 @@ const LOOT={
   or:{name:'Or',info:'Renforce le prochain usage d’un pouvoir',color:'#ffcd41'},
   secours:{name:'Grappin',info:'Sauve d’une chute',color:'#51edac'}
 };
-const ATTIRE = [340, 900], TAILLE = [1.9, 2.9];
+const ATTIRE = [340, 900], TAILLE = [1.9, 2.9], VAGUE = .11;
 Object.assign(WEAPONS, {
   enclume: { name: 'Enclume', ammo: 0, r: 118, dmg: 9, push: 270, hole: 30 }, seisme: { name: 'Séisme', ammo: 0, r: 225, dmg: 15, push: 430, hole: 46 },
   dynamite: { name: 'Bombe', ammo: 0, r: 150, dmg: 11, push: 390, hole: 38 }, mega: { name: 'Mégabombe', ammo: 0, r: 255, dmg: 20, push: 620, hole: 74 },
+  tnt: { name: 'Dynamite', ammo: 0, r: 240, dmg: 24, push: 600, hole: 62 }, vortex: { name: 'Trou noir', ammo: 0, r: 230, dmg: 18, push: 560, hole: 40 },
   petard: { name: 'Pétard', ammo: 0, r: 108, dmg: 11, push: 360, hole: 30 }, choc: { name: 'Choc', ammo: 0, r: 92, dmg: 7, push: 300, hole: 1 }, pas: { name: 'Pas de géant', ammo: 0, r: 105, dmg: 7, push: 280, hole: 14 }, pasor: { name: 'Pas de géant', ammo: 0, r: 165, dmg: 12, push: 400, hole: 26 }
 });
-const MIENS = new Set(['enclume', 'seisme', 'dynamite', 'mega', 'petard', 'choc', 'pas', 'pasor']); // n'atteignent pas leur auteur
+const MIENS = new Set(['enclume', 'seisme', 'dynamite', 'mega', 'petard', 'choc', 'pas', 'pasor', 'tnt', 'vortex']); // n'atteignent pas leur auteur
 
 // ---------- arènes : des îles, du vide, et la soupe dessous ----------
 const ARENES = {
@@ -93,13 +95,14 @@ class Elan extends Sim {
       c.energy=3;
     }
     this.arenaKind=o.uni?.arenaKind;
+    this.soup0=this.soup; this.duel=false;
     this.placeRings();
   }
   // Flux séparé pour que le placement ne modifie ni les caisses ni le relief.
   placeRings(){
-    this.rings=[]; this.routes=[]; this.ices=this.ices.filter(f=>f.permanent && f.y<this.soup); this.gates=[];
+    this.rings=[]; this.routes=[]; this.ices=this.freshIce(); this.gates=[];
     for(const c of this.chars) c.ring=-1;
-    if(!this.arenaKind || this.soup<140)return;
+    if(this.duel || !this.arenaKind || this.soup<140)return;
     const random=rng(this.seed ^ Math.imul(this.round+1,0x4ab79));
     const live=this.chars.filter(c=>c.alive),hero=live[0];
     if(!hero)return;
@@ -177,6 +180,23 @@ class Elan extends Sim {
       break;
     }
   }
+  /** Un glaçon normal tient encore le tour suivant. */
+  freshIce(){return this.ices.filter(f=>(f.permanent || f.until>this.round) && f.y<this.soup);}
+  /** Retire des points de dégâts. */
+  chill(c,n){
+    const gain=Math.min(n,c.damage);
+    if(gain<=0)return;
+    c.damage-=gain;
+    this.events.push({t:'cool',id:c.id,gain,x:c.x,y:c.y});
+  }
+  /** Dore une carte au hasard : récompense d'un K.O. */
+  gild(id){
+    const c=this.chars[id], eligible=c.alive?c.hand.filter(q=>!q.or && !q.once):[];
+    if(!eligible.length)return;
+    const q=eligible[Math.floor(this.rand()*eligible.length)];
+    q.or=true;
+    this.events.push({t:'gild',id,k:q.k,x:c.x,y:c.y});
+  }
   static valid(keys){
     return Array.isArray(keys) && keys.length<=MAX_CARDS && new Set(keys).size===keys.length &&
       keys.every(k=>KINDS.includes(k) && !BASE.includes(k));
@@ -213,7 +233,13 @@ class Elan extends Sim {
     if(this.chars.length===2 && turn<5)return this.W<900?.949:.961;
     return this.W<900?.972:.983;
   }
-  get rise() { return Math.round(this.H * (this.round<6?.065:this.round<8?.14:.24)); }
+  riseAt(turn) { return Math.round(this.H * (this.duel?.13:turn<6?.065:turn<8?.14:.24)); }
+  get rise() { return this.riseAt(this.round); }
+  /** Niveau de la soupe à la fin du tour en cours. La ligne rouge l'annonce, élan et pouvoir compris. */
+  get nextSoup() {
+    const turn=this.round+(this.phase==='plan'?1:0);
+    return turn>=this.soupRound-1 ? this.soup-this.riseAt(turn) : this.soup;
+  }
 
   // Un seul emplacement de butin. Un second exemplaire donne de l'énergie sans écraser le premier.
   collect(c,box){
@@ -233,7 +259,7 @@ class Elan extends Sim {
   planCrate(){
     super.planCrate();
     if(!this.nextCrate)return;
-    const r=this.rand(), kind=r<.35?'charge':r<.65?'rare':r<.85?'or':'secours';
+    const r=this.rand(), kind=r<.3?'charge':r<.6?'rare':r<.85?'or':'secours';
     this.nextCrate.kind=kind;
     if(kind==='rare')this.nextCrate.card=LEGENDS[Math.floor(this.rand()*LEGENDS.length)];
   }
@@ -252,29 +278,32 @@ class Elan extends Sim {
       c.vy=0;
     }
     if(ghost){
-      if(k==='inversion')c.previewReverse=.68;
-      if(k==='trou')c.previewHole={...target,t:1};
       if(k==='demolition')c.previewBroken=15;
       return;
     }
     switch(k){
       case 'apocalypse':
-        for(let i=-2;i<=2;i++)this.projs.push({w:'meteore',owner:c.id,x:clamp(target.x+i*86,20,this.W-20),y:-35-55*Math.abs(i),vx:0,vy:465,age:0,r:14});
+        for(let i=-3;i<=3;i++)this.projs.push({w:'meteore',owner:c.id,x:clamp(target.x+i*72,20,this.W-20),y:-35-45*Math.abs(i),vx:0,vy:720,age:0,r:14});
         break;
       case 'tsunami':
-        this.soup-=Math.round(this.H*.07);this.events.push({t:'rise'});this.checkSoup();break;
-      case 'trou':this.vortex={...target,t:1};break;
+        this.soup-=Math.round(this.H*VAGUE);c.y=Math.min(c.y,this.soup-40);c.vy=-560*this.slow;this.events.push({t:'rise'});this.checkSoup();break;
+      case 'trou':this.vortex={...target,t:1,owner:c.id};break;
       case 'mine':
-        this.projs.push({w:'dynamite',owner:c.id,...this.targetPoint(c,u,145),vx:0,vy:0,r:10,age:0,stuck:true});break;
+        this.projs.push({w:'tnt',owner:c.id,...this.targetPoint(c,u,145),vx:0,vy:0,r:10,age:0,stuck:true});break;
       case 'voleur':{
         const o=this.prey(c,u);if(!o)break;
-        const n=Math.min(2,o.energy,MAX_ENERGY-c.energy);
-        c.energy+=n;o.energy-=n;
+        const n=o.energy, heat=Math.min(40,c.damage);
+        c.energy=Math.min(MAX_ENERGY,c.energy+n);o.energy=0;
+        c.damage-=heat;if(heat)this.hurt(o,heat,c.id);
         this.events.push({t:'steal',id:c.id,to:o.id,gain:n,x:o.x,y:o.y});
         break;
       }
-      case 'inversion':this.reverse=.68;break;
-      case 'demolition':this.breakRails(15);break;
+      case 'inversion':this.reverse=1;this.reverseBy=c.id;break;
+      case 'architecte':this.chill(c,40);c.shield=1;break;
+      case 'demolition':
+        this.breakRails(15);
+        for(const o of this.near(c,Infinity))this.hitPower(c,o,o.x<this.W/2?-1:1,-.15,560,12);
+        break;
     }
   }
 
@@ -299,7 +328,7 @@ class Elan extends Sim {
       return;
     }
     this.reverse=0;this.vortex=null;
-    this.ices=this.ices.filter(f=>f.permanent && f.y<this.soup); this.gates = []; this.round++; this.log[this.round] = []; this.beat = 1; this.phase = 'act'; this.t = 0; this.events.push({ t: 'beat', n: 1 });
+    this.ices=this.freshIce(); this.gates = []; this.round++; this.log[this.round] = []; this.beat = 1; this.phase = 'act'; this.t = 0; this.events.push({ t: 'beat', n: 1 });
     if (this.nextCrate) { const k = this.nextCrate; this.nextCrate = null; this.crates.push({ ...k, y: Math.max(-30,k.y-310), ground:false }); }
     for (const c of this.chars) { c.lastHit = -1; this.rest(c); const p = c.alive && plans[c.id]; if (!p || !p.v) continue; const z = Math.hypot(p.v.x, p.v.y) || 1, k = Math.min(1, this.vMax / z); this.leave(c, { x: p.v.x * k, y: p.v.y * k }); this.events.push({ t: 'jump', id: c.id, m: 'saut', ok: true, x: c.x, y: c.y }); }
   }
@@ -317,7 +346,7 @@ class Elan extends Sim {
     else if (k === 'tornade') { c.whirl=or?.65:.12; go(260); }
     else if (k === 'glace') {
       const ice=this.iceAt(c,u,or); c.slideT=1.2;
-      if (!ghost) this.ices.push(ice); else c.previewIce=ice;
+      if (!ghost){ this.ices.push(ice); this.chill(c,or?40:25); } else c.previewIce=ice;
       c.vx=u.x*245; c.vy=0;
     }
     else if (k === 'portail') {
@@ -327,6 +356,10 @@ class Elan extends Sim {
         this.events.push({t:'warp',id:c.id,x:c.x,y:c.y,...dest});
       }
       c.x=dest.x1; c.y=dest.y1; go(120);
+      if(!ghost)for(const o of this.near(c,165)){
+        const d=Math.hypot(o.x-c.x,o.y-c.y)||1;
+        this.hitPower(c,o,(o.x-c.x)/d,(o.y-c.y)/d,440,10);
+      }
     }
     else if (k === 'gant') { go(520); c.punch=or?.25:0; if(!ghost) this.box(c); }
     else if (k === 'retour') { c.boomer={x:c.x,y:c.y,t:0}; go(800); }
@@ -340,7 +373,7 @@ class Elan extends Sim {
     else if (k === 'enclume') { c.anvil = 1; go(1000); }
     else if (k === 'fusee') { if (or) { c.drill = .62; c.vx = u.x * 1050; c.vy = u.y * 1050; } else { c.dash = .35; go(960); } }
     else if (k === 'bombe') { go(or ? 900 : 780); if (!ghost) this.explode(or ? 'mega' : 'dynamite', c.x, c.y, c.id); }
-    else if (k === 'ballon') { c.bal = 1.35; c.glide = true; c.eggs = or ? 3 : 0; c.vx *= .3; c.vy = Math.min(c.vy * .3, -120 * w); }
+    else if (k === 'ballon') { if(!ghost)this.chill(c,or?30:18); c.bal = 1.35; c.glide = true; c.eggs = or ? 3 : 0; c.vx *= .3; c.vy = Math.min(c.vy * .3, -120 * w); }
     else if (k === 'ressort') { c.boing = or ? 2 : 1.6; go(880); }
     else if (k === 'geant') { c.big = TAILLE[+or]; c.bigT = 2; go(700); }
     else if (k === 'aimant') { c.mag = .7; c.took = 0; c.pull = ATTIRE[+or]; go(330); }
@@ -357,7 +390,7 @@ class Elan extends Sim {
   }
   iceAt(c,u,or) {
     const w=or?180:88;
-    return {x:clamp(c.x+u.x*55,w,this.W-w),y:Math.min(this.soup-18,c.y+R+28),w};
+    return {x:clamp(c.x+u.x*55,w,this.W-w),y:Math.min(this.nextSoup-18,c.y+R+28),w,until:this.round+1};
   }
   exitAt(c,u) {
     for(let d=285;d>30;d-=10){
@@ -430,14 +463,13 @@ class Elan extends Sim {
     if(c.fly)return this.retrieve(c);
     if(this.powers(c,ghost)) return;
     const hole=c.previewHole||this.vortex;
-    if(hole?.t>0 && c.anchor<=0){
+    if(hole?.t>0 && hole.owner!==c.id && c.anchor<=0){
       const dx=hole.x-c.x,dy=hole.y-c.y,d=Math.hypot(dx,dy)||1;
       c.ground=false;c.vx+=(dx/d*480-c.vx)*.19;c.vy+=(dy/d*480-c.vy)*.19-this.G*DT;
       if(c.previewHole)hole.t-=DT;
     }
-    if(this.reverse>0 || c.previewReverse>0){
+    if(this.reverse>0 && this.reverseBy!==c.id){
       c.ground=false;c.vy-=2*this.G*DT;
-      if(c.previewReverse)c.previewReverse-=DT;
     }
     const prev=c.y;
     if (c.dash > 0) { c.dash -= DT; c.vy -= this.G * DT * .9; if (c.dash <= 0) { c.vx *= .52; c.vy *= .65; } }
@@ -471,7 +503,7 @@ class Elan extends Sim {
     for (let i = 0; i < live.length; i++) for (let j = i + 1; j < live.length; j++) this.bump(live[i], live[j]);
     this.checkSoup();
     if(this.reverse>0)this.reverse-=DT;
-    if(this.vortex && (this.vortex.t-=DT)<=0)this.vortex=null;
+    if(this.vortex && (this.vortex.t-=DT)<=0){const v=this.vortex;this.vortex=null;this.explode('vortex',v.x,v.y,v.owner);}
     this.stepCrates(); this.stepEggs(); this.stepProps(); const still = !this.projs.length && this.crates.every(k => k.ground) && this.props.every(o => o.ground && !o.fuse);
     if (this.phase === 'act') {
       if (this.beat === 1) { if (this.t >= this.gel) { this.phase = 'freeze'; this.events.push({ t: 'freeze' }); if (this.chars.filter(c => c.alive).length < 2 && this.over()) this.finish(); } }
@@ -482,7 +514,7 @@ class Elan extends Sim {
     for(const p of this.projs){
       p.age+=DT;
       if(p.stuck){
-        if(p.age<1.2)continue;
+        if(p.age<(p.w==='tnt'?.8:1.2))continue;
       }else{
         p.vy=Math.min(p.vy+this.G*DT,900);
         p.x+=p.vx*DT;p.y+=p.vy*DT;
@@ -502,12 +534,39 @@ class Elan extends Sim {
       const live = this.chars.filter(o => o.alive), far = this.surfaces().filter(q => { const t = this.touch(q.x, q.y + 2, R); return q.y < this.nextSoup - 46 && t && t[1] < -.9; }).map(q => ({ q, d: Math.min(420, ...live.map(o => Math.hypot(o.x - q.x, o.y - q.y))) + this.rand() * 60 })).sort((a, b) => b.d - a.d)[0];
       if (!far) { c.lives = 0; continue; } this.rest(c); Object.assign(c, { x: far.q.x, y: far.q.y, vx: 0, vy: 0, ground: true, alive: true, damage: 0, hp: 100, rub: 0, burns: 0 }); this.events.push({ t: 'back', id: c.id, x: c.x, y: c.y });
     }
-    const end = this.chars.filter(c => c.lives > 0); if (end.length < 2) { this.phase = 'over'; this.winner = (end[0] || [...this.chars].sort((a, b) => (b.fell || 0) - (a.fell || 0))[0]).id; // tous tombés : le dernier à toucher la soupe l'emporte
+    const end = this.chars.filter(c => c.lives > 0);
+    if(!end.length && !this.duel){
+      const tied=this.chars.filter(c=>c.round===this.round); // tous tombés au même tour : ils se départagent
+      if(tied.length>1)return this.startDuel(tied);
+    }
+    if (end.length < 2) { this.phase = 'over'; this.winner = (end[0] || this.lastFallen()).id;
       } else {
         this.phase='plan';
         for(const c of end)c.energy=Math.min(MAX_ENERGY,c.energy+2);
+        // Après le troisième tour, juste avant que la soupe ne monte, chacun reçoit une carte dorée.
+        if(this.round===3 && !this.duel){this.events.push({t:'golden'});for(const c of end)this.gild(c.id);}
         this.placeRings();
       }
+  }
+
+  /** Personne debout : le dernier à toucher la soupe, puis le plus offensif, puis le sort. Jamais l'ordre de la liste. */
+  lastFallen(){
+    const luck=this.chars.map(()=>this.rand());
+    return [...this.chars].sort((a,b)=>(b.round||0)-(a.round||0) || ((b.fell||0)-(a.fell||0)) || b.kills-a.kills || b.dealt-a.dealt || luck[a.id]-luck[b.id])[0];
+  }
+  /** Mort subite : une île neuve, tout le monde à 100 %, l'énergie au maximum et une soupe qui monte vite. */
+  startDuel(tied){
+    this.duel=true; this.phase='plan'; this.soup=this.soup0; this.soupRound=this.round+3;
+    this.mask.fill(0); Object.assign(this,{lands:[],cuts:[],props:[],crates:[],projs:[],ices:[],gates:[],rings:[],routes:[],nextCrate:null,vortex:null,reverse:0,brokenRails:15});
+    this.ile(.5,.62,.25,58,9); this.ile(.18,.4,.09,34); this.ile(.82,.4,.09,34);
+    const floor=this.surfaces(), n=tied.length;
+    tied.forEach((c,i)=>{
+      const x=this.W*(.5+(n>1?(i/(n-1)-.5)*.44:0));
+      const q=floor.filter(o=>o.y>this.H*.5).reduce((a,b)=>Math.abs(a.x-x)<Math.abs(b.x-x)?a:b);
+      this.rest(c);
+      Object.assign(c,{x:q.x,y:q.y,vx:0,vy:0,ground:true,rub:0,alive:true,lives:1,hp:100,damage:100,energy:MAX_ENERGY,rescue:false,round:undefined,fell:0,lastHit:-1,ring:-1,hand:c.hand.filter(h=>!h.once)});
+    });
+    this.events.push({t:'duel',ids:tied.map(c=>c.id)});
   }
 
   // ---------- chocs ----------
@@ -531,7 +590,7 @@ class Elan extends Sim {
     if(this.block(a,b.id) || this.block(b,a.id)) return;
     if(a.boing>0 && b.anvil) { b.anvil=0;b.vy=-720*this.impulse(b);return; }
     if(b.boing>0 && a.anvil) { a.anvil=0;a.vy=-720*this.impulse(a);return; }
-    const m = c => c.boomer && c.boomer.t>.35 && c.or ? 5 : c.big > 2 ? 6 : c.big > 1 ? 3.6 : c.dash > 0 ? 2 : c.anvil ? 2.6 : c.drill > 0 ? 3.2 : c.boing > 0 ? 2.4 : 1, ma = m(a), mb = m(b), sa = Math.max(0, a.vx * nx + a.vy * ny), sb = Math.max(0, -(b.vx * nx + b.vy * ny)), J = close * .9 / (ma + mb); // chacun repart selon la masse de l'autre et sa propre mollesse
+    const m = c => c.boomer && c.boomer.t>.35 && c.or ? 5 : c.big > 2 ? 6 : c.big > 1 ? 3.6 : c.dash > 0 ? 2 : c.anvil ? 2.6 : c.drill > 0 ? 3.2 : c.boing > 0 ? 3 : 1, ma = m(a), mb = m(b), sa = Math.max(0, a.vx * nx + a.vy * ny), sb = Math.max(0, -(b.vx * nx + b.vy * ny)), J = close * .9 / (ma + mb); // chacun repart selon la masse de l'autre et sa propre mollesse
     const ja = J * mb * this.impulse(a) * (sa > sb ? .5 : 1), jb = J * ma * this.impulse(b) * (sb > sa ? .5 : 1),
       cap = c => { const v = Math.hypot(c.vx, c.vy); if (v > 1500) { c.vx *= 1500 / v; c.vy *= 1500 / v; } };
     if (!a.anvil) { a.vx -= nx * ja; a.vy -= ny * ja + ja * .22; } if (!b.anvil) { b.vx += nx * jb; b.vy += ny * jb - jb * .3; } cap(a); cap(b); a.ground = b.ground = false; a.rub = b.rub = 0; a.dash = b.dash = 0; a.glide = b.glide = false; a.eggs = b.eggs = 0; if (a.drill > .1) a.drill = .1; if (b.drill > .1) b.drill = .1;
@@ -547,7 +606,7 @@ class Elan extends Sim {
   }
   scald(c) {
     if(!c.alive || c.fly || this.tryRescue(c))return;
-    const by = c.lastHit; c.lives--; c.fell = this.clock; c.alive = false; c.hp=0; c.round = this.round; this.rest(c); c.vx = c.vy = 0; if (by >= 0 && by !== c.id) this.chars[by].kills++;
+    const by = c.lastHit; c.lives--; c.fell = this.clock; c.alive = false; c.hp=0; c.round = this.round; this.rest(c); c.vx = c.vy = 0; if (by >= 0 && by !== c.id) { this.chars[by].kills++; this.gild(by); }
     this.events.push({ t: 'splash', x: c.x, y: this.soup, big: true }, { t: 'die', id: c.id, how: 'soup', by, x: c.x, y: this.soup, last: c.lives < 1 });
   }
 
@@ -576,9 +635,9 @@ class Elan extends Sim {
     if (q.k === 'enclume' && land) out.zone = { w: q.or ? 'seisme' : 'enclume', x: end[0], y: end[1] + R * .6, i: n }; if (q.k === 'geant' && land) out.zone = { w: q.or ? 'pasor' : 'pas', x: end[0], y: end[1] + R * .6, i: n }; if (q.k === 'bombe') out.zone = { w: q.or ? 'mega' : 'dynamite', x: c.x, y: c.y, i: 0 }; if (q.k === 'aimant') out.zone = { x: c.x, y: c.y, r: ATTIRE[+!!q.or], i: 0 };
     if(q.k==='tornade' || q.k==='ancre' && q.or) out.zone={x:c.x,y:c.y,r:q.k==='ancre'?200:q.or?340:235,i:0,push:q.k==='tornade'};
     if(q.k==='architecte')out.ice=this.platform(c,q.u);
-    if(q.k==='trou')out.zone={...this.targetPoint(c,q.u),r:128,i:0};
-    if(q.k==='mine')out.zone={...this.targetPoint(c,q.u,145),w:'dynamite',i:0};
-    if(q.k==='apocalypse')out.zone={...this.targetPoint(c,q.u),r:181,i:0};
+    if(q.k==='trou')out.zone={...this.targetPoint(c,q.u),w:'vortex',i:0};
+    if(q.k==='mine')out.zone={...this.targetPoint(c,q.u,145),w:'tnt',i:0};
+    if(q.k==='apocalypse')out.zone={...this.targetPoint(c,q.u),r:250,i:0};
     if(q.k==='voleur'){
       const t=this.prey(c,q.u);
       if(t)out.foes.push({id:t.id,x:t.x,y:t.y,f:0,dx:0,dy:0});
@@ -602,15 +661,31 @@ class Elan extends Sim {
       for (let i = 1; i <= n; i++) { const [x, y] = at(o, i); if (Math.hypot(pts[i][0] - x, pts[i][1] - y) < near) { const a = Math.atan2(pts[i][1] - pts[i - 1][1], pts[i][0] - pts[i - 1][0]); out.foes.push({ id: o.id, x, y, dx: Math.cos(a), dy: Math.sin(a), f: Math.min(1, .4 * this.impulse(o)) }); break; } }
     } return out;
   }
+  /** Ce qu'un bot prépare : sa carte, et ce qu'il en fait. Attaque (et qui), défense, fuite (et où) ou attente. Son angle exact reste secret. */
+  intent(c,plan,vel={}) {
+    const q=plan?.u && c.hand[plan.i];
+    if(!q)return {kind:'attend'};
+    const u=plan.u, family=CARTES[q.k].famille;
+    if(['bouclier','ancre','glace','architecte'].includes(q.k))return {kind:'defense',k:q.k,u};
+    const foes=this.vise(c,{k:q.k,or:q.or,u},vel).foes.map(f=>{
+      const o=this.chars[f.id],d=Math.hypot(o.x-c.x,o.y-c.y)||1;
+      return {id:f.id,s:d*(2-((o.x-c.x)*u.x+(o.y-c.y)*u.y)/d)};
+    }).sort((a,b)=>a.s-b.s);
+    if(foes.length)return {kind:'attaque',k:q.k,to:foes.map(f=>f.id),u};
+    return {kind:family==='legende'?'attaque':'fuite',k:q.k,to:[],u};
+  }
   finale(plans) { if (this.phase !== 'freeze') return null; const o = this.clone(); let last = null; o.play(plans); for (let i = 0; i < 1500 && !['plan', 'over'].includes(o.phase); i++) { o.step(); for (const e of o.events) if (e.t === 'die') last = { i, x: e.x, y: e.y, id: e.id }; o.events.length = 0; } return o.phase === 'over' ? last : null; }
 
   // ---------- bots : ils essaient quelques gestes sur une copie du monde et gardent le meilleur ----------
   * thinking(i, lvl, rand = Math.random) {
     const choices=Elan.choices(this.chars[i]);
     const me0 = this, me = this.chars[i]; if (!me.alive || me.fly) return null; const S = [{ n: 7, err: .42, pow: .3 }, { n: 15, err: .15, pow: .12 }, { n: 32, err: .03, pow: .03 }][lvl], two = this.phase === 'freeze', foes = this.chars.filter(c => c.alive && c.id !== i), all = [null], rivals = this.chars.map(c => { if (!c.alive || c.id === i || !two) return null; const t = this.chars.filter(o => o.alive && o !== c).sort((p, q) => Math.hypot(p.x - c.x, p.y - c.y) - Math.hypot(q.x - c.x, q.y - c.y))[0]; if (!t || rand() > .72) return null; const d = Math.hypot(t.x - c.x, t.y - c.y) || 1; const allowed=Elan.choices(c);return { i: allowed[Math.floor(rand()*allowed.length)], u: { x: (t.x - c.x) / d, y: (t.y - c.y) / d } }; }); // ce que les autres feront sans doute
+    const line=this.nextSoup<this.soup ? this.nextSoup-8 : Infinity;
     const rate = function* (plan) { const o = me0.clone(); o.essai = true; const damage = o.chars.map(c => c.damage), lf = o.chars.map(c => c.lives), plans = two && lvl ? rivals.slice() : o.chars.map(() => null); plans[i] = plan; o.play(plans); let near = 1e9;
       for (let k = 0; k < (two ? 105 : 130); k++) { o.step(); if (o.phase === 'freeze') o.play([]); const m = o.chars[i]; for (const c of o.chars) if (c.id !== i && c.alive && m.alive) near = Math.min(near, Math.hypot(c.x - m.x, c.y - m.y)); o.events.length = 0; if (o.phase !== 'act') break; if (k % 12 === 11) yield; }
       let s = rand() * 6 - Math.min(near, 400) * .03; o.chars.forEach((c, k) => { const fall = lf[k] > c.lives, lost = c.damage - damage[k], risk = !fall && c.y > o.soup - 130 && !c.ground ? 14 : 0; s += k === i ? -(fall ? 95 : 0) - lost * .6 - risk * 1.6 : (fall ? 80 : 0) + lost + risk; }); if (o.chars[i].ring>=0 && me.ring<0) s+=({bonbons:12,potager:6,lune:2,banquise:2,volcan:2})[o.arenaKind]||0;
+      // La montée annoncée compte comme une chute pour qui finit le tour sous la ligne.
+      for(const c of o.chars)if(c.alive && !c.fly && c.y>=line)s+=c.id!==i ? (two?40:0) : c.rescue ? -20 : two ? -75 : -14;
       if(me.rescue && !o.chars[i].rescue)s-=24;
       if (!plan) s -= 7; if(two && plan)s+=me.hand[plan.i].once?5:-Elan.cost(me.hand[plan.i])*.9;
       if(!me.rescue && o.chars[i].rescue)s+=12;
@@ -623,5 +698,6 @@ class Elan extends Sim {
     if (!best) return null; const g = () => rand() + rand() - 1, q = best.v || best.u, a = g() * S.err, m = best.v ? 1 + g() * S.pow : 1, w = { x: (q.x * Math.cos(a) - q.y * Math.sin(a)) * m, y: (q.x * Math.sin(a) + q.y * Math.cos(a)) * m }; return best.v ? { v: w } : { i: best.i, u: w };
   }
 }
+Elan.VAGUE=VAGUE;
 root.Elan = Elan; root.CARTES = CARTES; Object.assign(Elan,{BASE,DECKS,LEGENDS,LOOT,MAX_ENERGY,MAX_CARDS}); Elan.cooking=cooking; Elan.KINDS = KINDS; Elan.ARENES = ARENES; Elan.VIES = VIES; Elan.TAILLE = TAILLE;
 })(typeof window === 'undefined' ? module.exports : window);

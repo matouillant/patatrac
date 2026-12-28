@@ -224,6 +224,8 @@ function look(c, k, ex) {
   if (k.hat) { const [x, y, w] = V.top; if (k.hat === 'lunettes') c.translate(62, jouets.naturalWidth ? [78,78,85,88,77,58,94,73][VEG.indexOf(V)] : V.eye); else if (k.hat === 'noeud') { c.translate(x + w * .3, y - 1); c.rotate(.25); } else { c.translate(x, y); c.scale(w / 60, Math.min(1, w / 60)); } hat(c, k.hat); }
   c.restore();
 }
+/** Trois points : ce bot ne jouera pas de carte. */
+function wait(c){c.fillStyle='#fff';for(const x of [15,32,49])c.fill(E(x,32,5.5,5.5));}
 /** Arme dans une boîte 64 x 64. */
 function weapon(c, w) {
   const star = (x, y, r, a, b) => { let d = ''; for (let i = 0; i < 10; i++) { const q = -Math.PI / 2 + i * Math.PI / 5, k = i % 2 ? r * .42 : r; d += (i ? 'L' : 'M') + (x + Math.cos(q) * k) + ' ' + (y + Math.sin(q) * k * .7); } vol(c, D(d + 'Z'), a, b, 3, -1, -1); };
@@ -468,5 +470,5 @@ function puff(c) { // 64 x 64, à teinter
 }
 function glow(c, s) { const g = c.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(.35, 'rgba(255,255,255,.45)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(0, 0, s, s); }
 
-window.Art = { loot, panorama, ready, power, INK, VEG, HATS, look, hat, cv, E, D, veg, weapon, crate, box, terrain, crater, tuft, sky, hills, cloud, puff, glow };
+window.Art = { loot, panorama, ready, power, INK, VEG, HATS, look, hat, cv, E, D, veg, weapon, wait, crate, box, terrain, crater, tuft, sky, hills, cloud, puff, glow };
 })();

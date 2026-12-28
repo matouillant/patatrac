@@ -1,4 +1,4 @@
-# Patatrac ! · 3.2
+# Patatrac ! · 3.3
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -29,10 +29,20 @@ Tu peux partir de Destructeur, Stratège, Survivant ou Chaos, puis adapter ta s�
 ### Jouer un tour
 
 1. **Élan** — Glisse dans la zone violette pour régler la direction et la force du saut. Tu peux aussi rester sur place.
-2. **Pouvoir** — Quand tout se fige, touche une carte pour lire son effet en pause. Glisse depuis la carte vers la cible et relâche pour la jouer. Tu peux jouer une seule carte par tour, y compris si elle est gratuite.
+2. **Pouvoir** — Quand tout se fige, chaque rival montre la carte qu’il va jouer. touche une carte pour lire son effet en pause. Glisse depuis la carte vers la cible et relâche pour la jouer. Tu peux jouer une seule carte par tour, y compris si elle est gratuite.
 3. **Recharge** — Tu gardes toutes les cartes du deck et l’énergie restante. Tu commences la partie avec **3 énergies** et tu en regagnes **2** à chaque nouveau tour, jusqu’à **6**. Une carte grisée coûte plus que ta réserve actuelle.
 
 Par exemple, jouer Bouclier au premier tour te laisse 5 énergies au deuxième tour, de quoi jouer Géant. Si tu joues Bombe au premier tour, tu en auras 3 au deuxième, sauf bonus.
+
+### Lire les intentions
+
+À l’arrêt sur image, une pastille au-dessus de chaque rival montre sa carte. Le contour indique ce qu’il en fait : **rouge** pour une attaque, **vert** pour une défense, **bleu** pour une fuite, avec une pointe dans le sens du départ. Un trait rouge relie l’attaquant à sa cible, et un message te prévient si c’est toi. Son angle exact reste secret : l’effet peut varier un peu.
+
+### Mort subite
+
+La soupe commence à monter à la fin du cinquième tour. La ligne rouge annonce son prochain niveau, et la visée prévient si tu atterris dessous. Si tous les derniers légumes tombent au même tour, ils se départagent en **duel** : une petite île, 100 % de dégâts pour tous, 6 énergies et une soupe qui monte vite. Sans survivant au duel, le dernier à toucher la soupe gagne.
+
+En solo, dans tous les modes, la fin de partie passe en très accéléré dès que tu es éliminé, puis l’écran de fin affiche ta place.
 
 ### Dégâts et projections
 
@@ -48,7 +58,7 @@ Tu commences à **0 % de dégâts**. Chaque coup reçu augmente ce compteur et t
 
 Tu peux dépasser 100 % et rester en jeu. La poussée continue à augmenter plus lentement au-delà de 100 %. Seule la chute dans la soupe t’élimine en Catapulte, sauf si tu as un grappin de secours.
 
-Les plateformes basses destructibles amortissent les premières chutes. La soupe commence à monter à la fin du cinquième tour. L’objectif est de finir en 5 à 8 tours. La partie s’arrête quand il reste un seul légume, même si cela arrive plus tôt.
+Les plateformes basses destructibles amortissent les premières chutes. L’objectif est de finir en 5 à 8 tours. La partie s’arrête quand il reste un seul légume, même si cela arrive plus tôt.
 
 ### Ramasser une caisse
 
@@ -56,14 +66,27 @@ Traverse la caisse avec ton légume. Sa couleur et son symbole annoncent le type
 
 | Caisse | Probabilité | Effet |
 | --- | ---: | --- |
-| Bleue · Énergie | 35 % | +3 énergies dans la limite de 6 |
+| Bleue · Énergie | 30 % | +3 énergies dans la limite de 6 |
 | Violette · Légendaire | 30 % | Une carte supplémentaire gratuite, utilisable une fois |
-| Dorée · Or | 20 % | Renforce une carte au hasard pour sa prochaine utilisation |
+| Dorée · Or | 25 % | Renforce une carte au hasard pour sa prochaine utilisation |
 | Verte · Grappin | 15 % | Sauvetage automatique pour une chute |
 
 Une seule légendaire et un seul grappin peuvent être conservés à la fois. Si l’emplacement correspondant est occupé, ou si toutes les cartes sont déjà dorées pour une caisse d’or, tu gagnes jusqu’à 2 énergies à la place.
 
-Les huit légendaires sont **Apocalypse** (cinq météores), **Tsunami** (montée immédiate de la soupe), **Trou noir** (aspiration), **Dynamite** (explosion après 1,2 seconde), **Architecte** (plateforme persistante), **Voleur** (jusqu’à deux énergies prises à un rival), **Inversion** (gravité inversée brièvement) et **Démolisseur** (destruction des barres latérales).
+Une carte dorée s’obtient aussi en éjectant un rival, et chaque légume encore en jeu en reçoit une après le troisième tour.
+
+| Légendaire | Effet |
+| --- | --- |
+| Apocalypse | Sept météorites sur la zone visée |
+| Tsunami | La soupe monte de 11 % et la vague te soulève |
+| Trou noir | Attire tous les rivaux, puis explose |
+| Dynamite | Énorme explosion après 0,8 seconde |
+| Architecte | Plateforme permanente, −40 points de dégâts et un bouclier |
+| Voleur | Prend toute l’énergie d’un rival et lui donne jusqu’à 40 de tes points de dégâts |
+| Inversion | Inverse la gravité pour tous les rivaux pendant une seconde |
+| Démolisseur | Brise les barres latérales et pousse chaque rival vers le bord |
+
+Trois pouvoirs aident à tenir plus longtemps : **Ballon** retire 18 points de dégâts, **Glaçon** en retire 25 et sa glace dure encore le tour suivant, **Portail** bouscule les rivaux proches de la sortie.
 
 ### Éviter la soupe dans les trois modes
 
@@ -99,7 +122,7 @@ Joue contre des bots, à plusieurs sur le même appareil ou en ligne avec un cod
 - La soupe monte. Sans grappin de secours, tomber dans la soupe élimine immédiatement.
 - Un colis est annoncé à l'avance : soin ou munitions pour qui saute dessus.
 - Le décor joue aussi : tonneaux explosifs, trampolines, vent, et météorites annoncées par des cercles rouges.
-- Un joueur éliminé devient un fantôme : il lâche une tomate du ciel à chaque tour.
+- À plusieurs, un joueur éliminé devient un fantôme : il lâche une tomate du ciel à chaque tour.
 - Le dernier légume debout gagne.
 
 ## Univers

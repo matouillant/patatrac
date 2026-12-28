@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 3.2</title>
+<title>Patatrac ! · Catapulte 3.3</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
@@ -55,6 +55,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 </style>
 <section id="menu">
   <div class="poster"></div>
+  <button id="mute" aria-label="Couper le son"><svg width="24" height="22" viewBox="0 0 26 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9h5l6-5v16l-6-5H3z" fill="currentColor"/><path class="on" d="M18 8.500q2.500 3.500 0 7M21.500 5q5 7 0 14"/><path class="no" d="M18.500 9l5 6M23.500 9l-5 6"/></svg></button>
   <header><h1>Patatrac&nbsp;!</h1><p>Bataille de légumes</p></header>
   <div class="sheet">
     <button class="btn sq fat float" id="help" aria-label="Comment jouer">?</button><button class="btn sq float right" id="cfg" aria-label="Réglages"><svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button><button class="btn float mid" id="skin">Vestiaire</button>
@@ -132,6 +133,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 <button id="full" hidden></button>
 <div id="lens" hidden></div>
 <div id="wait" hidden aria-live="polite"></div>
+<div id="rush" hidden role="status">Fin de partie accélérée<b aria-hidden="true"></b></div>
 
 <style>
 .over{position:fixed;inset:0;z-index:3;display:grid;place-items:center;padding:18px;background:rgba(44,23,48,.62);overflow:auto;touch-action:pan-y}
@@ -183,11 +185,11 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
 <div class="over" id="elanHelp" hidden><div class="card">
   <h2>C’est toi le projectile !</h2>
   <ol id="elanSteps">
-    <li><b>Lance ton légume</b>Glisse dans la zone violette pour sauter, ou choisis « Rester ».</li>
-    <li><b>Utilise un pouvoir</b>Quand le jeu se fige, glisse depuis un pouvoir vers ta cible et relâche. Un simple appui affiche son effet.</li>
-    <li><b>Éjecte tes adversaires</b>Plus ton % de dégâts monte, plus les coups te projettent loin. La soupe t’élimine sans grappin.</li>
+    <li><b>Lance ton légume</b>Glisse dans la zone violette.</li>
+    <li><b>Lis le jeu, puis riposte</b>Tout se fige : chaque rival montre ce qu’il prépare. Glisse depuis un pouvoir vers ta cible.<span id="intentHelp"><i class="a">Attaque</i><i class="d">Défense</i><i class="f">Fuite</i></span></li>
+    <li><b>Éjecte tes adversaires</b>Plus leur % monte, plus ils volent loin. La soupe élimine. Sans survivant, un duel départage les derniers tombés.</li>
   </ol>
-  <p id="powerRule"><b>3 énergies au départ · +2 par tour · 6 max</b><br>Fusée et Bouclier sont gratuits. Tu gardes tes cartes après usage.</p>
+  <p id="powerRule"><b>3 énergies au départ, +2 par tour</b><br>Fusée et Bouclier sont gratuits.</p>
   <div id="lootHelp" class="lootGuide"></div>
   <div class="two"><button class="btn" id="elanBack">Retour</button><button class="btn go" id="elanGo">C’est parti</button></div></div></div>
 <div class="over" id="album" hidden><div class="card deckPanel" role="dialog" aria-labelledby="deckTitle">
@@ -247,13 +249,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=320">
+<link rel="stylesheet" href="patatrac.css?v=330">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=320"></script>
-<script src="elan.js?v=320"></script>
-<script src="univers.js?v=320"></script>
-<script src="art.js?v=320"></script>
-<script src="ambiance.js?v=320"></script>
-<script src="game.js?v=320"></script>
-<script src="net.js?v=320"></script>
+<script src="sim.js?v=330"></script>
+<script src="elan.js?v=330"></script>
+<script src="univers.js?v=330"></script>
+<script src="art.js?v=330"></script>
+<script src="ambiance.js?v=330"></script>
+<script src="game.js?v=330"></script>
+<script src="net.js?v=330"></script>
 </body></html>

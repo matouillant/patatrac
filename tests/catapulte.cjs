@@ -156,14 +156,14 @@ for(const k of Elan.LEGENDS){
   assert.equal(JSON.stringify(s.chars),snap);
   const f=s.clone();f.play(plans);
   assert.equal(f.chars[0].hand.length,6);
-  assert.equal(f.chars[0].energy,k==='voleur'?5:3);
+  assert.equal(f.chars[0].energy,k==='voleur'?6:3);
   switch(k){
-    case 'apocalypse':assert.equal(f.projs.length,5);break;
+    case 'apocalypse':assert.equal(f.projs.length,7);break;
     case 'tsunami':assert.ok(f.soup<soup);break;
     case 'trou':assert.equal(f.vortex.t,1);break;
-    case 'mine':assert.equal(f.projs[0].w,'dynamite');break;
+    case 'mine':assert.equal(f.projs[0].w,'tnt');break;
     case 'architecte':f.placeRings();assert.ok(f.ices[0].permanent);break;
-    case 'voleur':assert.equal(f.chars.filter(q=>q.energy===1).length,1);break;
+    case 'voleur':assert.equal(f.chars.filter(q=>q.energy===0).length,1);break;
     case 'inversion':assert.ok(f.reverse>0);break;
     case 'demolition':assert.equal(f.brokenRails,15);break;
     default:assert.fail(k);
@@ -177,6 +177,43 @@ for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
   s.play([{i:2,u:{x:1,y:0}},{i:0,u:{x:-1,y:0}}]);assert.equal(o.damage,0);
   if(a==='bombe')assert.ok(c.damage>0);else assert.equal(c.x,200);
 }
+// Intentions : la carte et la cible annoncées sont celles du plan.
+{
+  const s=arena(911,['bombe']);flight(s,[]);
+  const [c,o]=s.chars;Object.assign(c,{x:200,y:40,energy:6});Object.assign(o,{x:268,y:40});
+  for(const q of s.chars.slice(2))Object.assign(q,{x:700,y:60});
+  assert.deepEqual(s.intent(c,null),{kind:'attend'});
+  const n=s.intent(c,{i:2,u:{x:1,y:0}});
+  assert.equal(n.kind,'attaque');assert.equal(n.k,'bombe');assert.equal(n.to[0],o.id);
+  assert.equal(s.intent(c,{i:1,u}).kind,'defense');
+}
+// Une copie avancée jusqu'à l'arrêt sur image donne exactement le même monde.
+{
+  const s=arena(321),plans=s.chars.map((c,i)=>({v:{x:i%2?-260:260,y:-420}})),o=s.clone();
+  flight(o,plans);flight(s,plans);
+  assert.deepEqual(o.chars.map(c=>[c.x,c.y,c.vx,c.vy,c.energy]),s.chars.map(c=>[c.x,c.y,c.vx,c.vy,c.energy]));
+}
+// Tous tombés au même tour : duel à 100 %, puis un vainqueur.
+for(const who of [[0,1,2,3],[1,3]]){
+  const s=arena(77);
+  for(const c of s.chars)if(!who.includes(c.id))Object.assign(c,{alive:false,lives:0,round:0});
+  flight(s,[]);
+  for(const c of s.chars)if(c.alive){c.rescue=false;c.y=s.soup+3;c.ground=false;}
+  settle(s,[]);
+  assert.equal(s.phase,'plan');assert.ok(s.duel);
+  assert.deepEqual(s.chars.filter(c=>c.alive).map(c=>c.id),who);
+  for(const i of who){const c=s.chars[i];assert.equal(c.damage,100);assert.equal(c.energy,6);assert.ok(c.ground && s.touch(c.x,c.y+2,22));}
+  for(const c of s.chars)if(c.alive){c.y=s.soup+3;c.ground=false;}
+  flight(s,[]);if(s.phase!=='over')settle(s,[]);
+  assert.equal(s.phase,'over');assert.ok(who.includes(s.winner));
+}
+// À égalité parfaite, l'ordre de la liste n'avantage personne.
+{
+  const won=new Set();
+  for(let seed=1;seed<40;seed++){const s=arena(seed);for(const c of s.chars)Object.assign(c,{round:2,fell:3});won.add(s.lastFallen().id);}
+  assert.equal(won.size,4);
+}
+console.log('Intentions, duel et départage OK');
 console.log('Decks, énergie, caisses, projections, cuisson, contres, prévisions, 32 variantes et 8 légendaires OK');
 if(Number(process.argv[2])>0){
 const games=Number(process.argv[2]||30), rows=[];

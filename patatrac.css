@@ -486,3 +486,17 @@
  .cat .who i{display:none}
  .cat .who b{font-size:14px}
 }
+
+/* 3.3 · son, intentions, fin accélérée */
+#mute{position:absolute;z-index:2;right:max(10px,env(safe-area-inset-right));top:8px;width:44px;height:44px;border:3px solid var(--ink);border-radius:14px;background:var(--paper);display:grid;place-items:center}
+#mute:active{background:var(--sun)}
+#mute .no,#mute.off .on{display:none}#mute.off .no{display:inline}#mute.off{background:#ffd3cc;color:#a3211c}
+#corner{top:60px}
+#intentHelp{display:flex;gap:6px;margin-top:6px}
+#intentHelp i{padding:2px 9px;border-radius:99px;color:#fff;font:400 14px/20px "Lilita One",Nunito,sans-serif}
+#intentHelp .a{background:#e02c3a}#intentHelp .d{background:#0b8a66}#intentHelp .f{background:#1f74cc}
+#rush{position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:10px 20px;border:3px solid var(--paper);border-radius:99px;background:var(--ink);color:#fff;font:400 20px/1.1 "Lilita One",Nunito,sans-serif;white-space:nowrap;pointer-events:none}
+#rush b{width:26px;height:16px;background:linear-gradient(var(--sun),var(--sun));clip-path:polygon(0 0,46% 50%,0 100%,0 0,50% 0,100% 50%,50% 100%,50% 0);animation:rush .45s infinite alternate}
+@keyframes rush{to{transform:translateX(5px)}}
+.lootGuide img{flex:none}
+@media(max-height:820px) and (orientation:portrait){#elanHelp{padding:8px}#elanHelp .card{padding:14px;gap:9px}#elanHelp h2{font-size:28px}#elanHelp h2 br{display:none}#elanSteps{gap:9px}#elanSteps li{line-height:1.28}}
