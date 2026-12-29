@@ -1,4 +1,4 @@
-# Patatrac ! · 3.5
+# Patatrac ! · 3.6
 
 [Jouer à Patatrac !](https://matouillant.github.io/patatrac/)
 
@@ -30,11 +30,11 @@ Tu peux partir de Destructeur, Stratège, Survivant, Chaos ou **Cascade**, puis 
 
 1. **Élan** — Glisse dans la zone violette pour régler la direction et la force du saut. Tu peux aussi rester sur place.
 2. **Pouvoir** — Quand tout se fige, touche une carte ● pour la jouer directement. Sur les cartes ➤, glisse vers la cible puis relâche. Pour annuler, reviens sur la carte avant de lâcher. Maintiens le doigt ou le clic sur une carte pour la lire en pause. Tu peux jouer une seule carte par tour, y compris si elle est gratuite.
-3. **Recharge** — Tu gardes toutes les cartes du deck et l’énergie restante. Tu commences la partie avec **3 énergies** et tu en regagnes **1** au tour suivant, plus **1** si tu as infligé des dégâts à un adversaire. Tu peux conserver au maximum **6 énergies**. Une carte grisée coûte plus que ta réserve actuelle.
+3. **Recharge** — Tu gardes toutes les cartes du deck et l’énergie restante. Tu commences la partie avec **2 énergies** et tu en regagnes **1** au tour suivant, plus **1** si tu as infligé des dégâts à un adversaire. Tu peux conserver au maximum **6 énergies**. Une carte grisée coûte plus que ta réserve actuelle.
 
 **Bouclier**, **Bombe**, **Piment**, **Filet**, **Tornade** et **Aimant** gardent ton élan. Les pointillés indiquent où te mène le saut en cours. **Ancre** te stoppe et bloque les projections jusqu’à la fin du tour. **Essaim** et **Voleur** visent un rival sans te relancer. Avec **Fusée**, tu choisis une nouvelle direction.
 
-Un choc adverse bloqué avec Bouclier ou Ancre te rapporte une énergie, une fois par tour. Sans autre bonus ni attaque réussie, tu passes donc de 3 à 4 énergies avec un Bouclier et à 5 si tu as contré un coup.
+Un choc adverse bloqué avec Bouclier ou Ancre te rapporte une énergie, une fois par tour. Sans autre bonus ni attaque réussie, tu passes donc de 2 à 3 énergies avec un Bouclier et à 4 si tu as contré un coup.
 
 ### Combinaisons
 
@@ -57,6 +57,12 @@ Les intentions adverses sont masquées par défaut. Tu vois le mouvement déjà 
 La soupe commence à monter à la fin du cinquième tour. La ligne rouge annonce son prochain niveau, et la visée prévient si tu atterris dessous. Si tous les derniers légumes tombent au même tour, ils se départagent sur une île sans caisses, avec **150 % de dégâts** et **6 énergies**. La soupe monte dès le premier tour de mort subite. Si plusieurs légumes survivent, le moins blessé gagne après deux tours de mort subite, ou un seul si l’égalité survient au tour 7 ou plus tard. Les dégâts infligés en mort subite, puis le hasard départagent les ex æquo. Si tout le monde tombe à nouveau, le dernier à toucher la soupe gagne.
 
 En solo, dans tous les modes, la fin de partie passe en très accéléré dès que tu es éliminé, puis l’écran de fin affiche ta place.
+
+### Viser le point d’impact
+
+Le point jaune marque le côté touché. La flèche rouge indique la direction de la poussée. Avec le Gant, vise légèrement sous le centre du légume pour le soulever, au-dessus pour le rabattre, ou au milieu pour le pousser de côté. La Fusée utilise le premier contact des deux corps. La Bombe repousse chaque rival à partir du centre de l’explosion.
+
+La flèche aide à prévoir le premier choc. Les déplacements déjà en cours, les autres cartes et les rebonds peuvent modifier la trajectoire finale.
 
 ### Dégâts et projections
 
@@ -169,7 +175,7 @@ Puis ouvre <http://localhost:8000>. Une connexion est nécessaire : Phaser 3.90 
 
 ## Vérifier Catapulte
 
-Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, les projections selon les dégâts, la cuisson, les decks, l’énergie, les caisses, les contres, les chocs en chaîne, les liens du Filet, les variantes normales et dorées et les huit légendaires. Ajoute `36` à la commande pour simuler 36 parties de deux à quatre joueurs dans les cinq univers en portrait et paysage.
+Avec Node.js, lance `node tests/catapulte.cjs` pour contrôler les prévisions, les projections selon le point de contact et les dégâts, la cuisson, les decks, l’énergie, les caisses, les contres, les chocs en chaîne, les liens du Filet, les variantes normales et dorées et les huit légendaires. Ajoute `36` à la commande pour simuler 36 parties de deux à quatre joueurs dans les cinq univers en portrait et paysage.
 
 Lance `node tests/arenes.cjs` pour vérifier le placement, la prévision et les effets sur 100 arènes.
 

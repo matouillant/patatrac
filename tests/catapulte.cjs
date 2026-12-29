@@ -77,7 +77,7 @@ for(const deck of Object.values(Elan.DECKS)){
   for(const c of s.chars){
     assert.deepEqual(c.hand.slice(0,2).map(q=>q.k),['fusee','bouclier']);
     assert.ok(Elan.valid(c.hand.slice(2).map(q=>q.k)));
-    assert.equal(c.energy,3);
+    assert.equal(c.energy,2);
   }
 }
 // Toutes les combinaisons de quatre cartes du catalogue doivent être autorisées.
@@ -92,6 +92,9 @@ for(const deck of Object.values(Elan.DECKS)){
   const deck=['geant','echange','portail','tornade'];
   const s=arena(147,deck),c=s.chars[0];
   assert.deepEqual(c.hand.map(q=>q.k),[...Elan.BASE,...deck]);
+  assert.equal(c.energy,2);
+  assert.deepEqual(Elan.choices(c),[0,1]);
+  flight(s,[]);settle(s,[]);
   assert.equal(c.energy,3);
   assert.deepEqual(Elan.choices(c),[0,1,4,5]);
   flight(s,[]);s.play([{i:4,u}]);
@@ -106,7 +109,7 @@ for(const bad of [null,['fusee'],['bouclier'],['mine'],['inconnu'],['gant','gant
   assert.deepEqual(Elan.choices(c),[0,1]);
   for(const i of [2,-1,3,1.5]){
     const f=s.clone(); f.play([{i,u}]);
-    assert.equal(f.chars[0].energy,3);
+    assert.equal(f.chars[0].energy,2);
     assert.ok(!f.events.some(e=>e.t==='power'));
   }
   for(const i of [0,1]){
@@ -114,8 +117,8 @@ for(const bad of [null,['fusee'],['bouclier'],['mine'],['inconnu'],['gant','gant
     assert.ok(f.events.some(e=>e.t==='power'));
     assert.equal(f.chars[0].energy,0);
   }
-  settle(s,[]);assert.equal(c.energy,4);
-  s.nextCrate=null;flight(s,[]);settle(s,[]);assert.equal(c.energy,5);
+  settle(s,[]);assert.equal(c.energy,3);
+  s.nextCrate=null;flight(s,[]);settle(s,[]);assert.equal(c.energy,4);
 }
 function pick(s,c,kind,card){
   s.crates=[{x:c.x,y:c.y,ground:true,kind,card}];
@@ -156,7 +159,7 @@ for(const k of Elan.LEGENDS){
   assert.equal(JSON.stringify(s.chars),snap);
   const f=s.clone();f.play(plans);
   assert.equal(f.chars[0].hand.length,6);
-  assert.equal(f.chars[0].energy,k==='voleur'?6:3);
+  assert.equal(f.chars[0].energy,k==='voleur'?4:2);
   switch(k){
     case 'apocalypse':assert.equal(f.projs.length,7);break;
     case 'tsunami':assert.ok(f.soup<soup);break;
@@ -176,7 +179,7 @@ for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
   o.hand[0]={k:b,or:true};
   s.play([{i:2,u:{x:1,y:0}},{i:0,u:{x:-1,y:0}}]);assert.equal(o.damage,0);
   assert.ok(s.events.some(e=>e.t==='counter' && e.gain===1 && e.id===o.id));
-  const energy=4-CARTES[b].cost;
+  const energy=3-CARTES[b].cost;
   assert.equal(o.energy,energy);
   s.counter(o,c.id);assert.equal(o.energy,energy);
   if(a==='bombe')assert.ok(c.damage>0);else assert.equal(c.x,200);
@@ -298,7 +301,7 @@ for(const who of [[0,1,2,3],[1,3]]){
   s.scald(c);
   assert.equal(a.kills,1);
   assert.ok(s.events.some(e=>e.t==='die' && e.by===a.id && e.chain));
-  s.finish();assert.deepEqual([a.energy,b.energy],[5,4]);
+  s.finish();assert.deepEqual([a.energy,b.energy],[4,3]);
 }
 // La charge survit à un tour sans choc et ne s'applique qu'une fois.
 {
@@ -315,7 +318,9 @@ for(const who of [[0,1,2,3],[1,3]]){
 // Les essais des bots ne doivent pas attacher les légumes dans la vraie partie.
 {
   const s=arena(913,['filet']);flight(s,[]);
-  const copy=s.clone();copy.play([{i:2,u:{x:1,y:0}}]);
+  const locked=s.clone();locked.play([{i:2,u:{x:1,y:0}}]);
+  assert.equal(locked.links.length,0);assert.equal(locked.chars[0].energy,2);
+  const copy=s.clone();copy.chars[0].energy=3;copy.play([{i:2,u:{x:1,y:0}}]);
   assert.equal(copy.links.length,1);assert.equal(s.links.length,0);
 }
 // En duel le lanceur prend le risque de se faire tirer avec sa cible.
@@ -336,7 +341,29 @@ for(const who of [[0,1,2,3],[1,3]]){
   assert.ok(!s.crates[0].ground && s.crates[0].vx<0);
   s.round=7;s.startDuel([a,b]);assert.equal(s.duelEnd,8);
 }
-console.log('Intentions, duel, départage, chaînes, recharge, caisses et pouvoirs 3.5 OK');
+// Une frappe en haut rabat, une frappe en bas soulève. Le viseur montre la même impulsion.
+for(const k of ['gant','bombe','fusee'])for(const sign of [-1,1])for(const dy of [-18,0,18]){
+  const s=arena(913,[k]),[a,b]=s.chars;
+  s.mask.fill(0);s.rings=[];s.props=[];s.chars.length=2;
+  for(const c of s.chars)Object.assign(c,{x:330,y:190,vx:0,vy:0,ground:false});
+  b.x+=sign*92;
+  // Le gant passe au-dessus / au-dessous d'une même cible.
+  if(k!=='gant')b.y+=dy;
+  const angle=k==='gant'?-dy/92:0;
+  const move={k,u:{x:sign*Math.cos(angle),y:Math.sin(angle)}};
+  const aim=s.vise(a,move).foes[0];assert.ok(aim?.contact,k);
+  b.shield=1;
+  const protectedHit=s.vise(a,move).foes[0];
+  assert.ok(protectedHit.blocked && !protectedHit.f && b.shield===1);
+  b.shield=0;
+  s.unleash(a,move);
+  if(k==='fusee')for(let j=0;j<20&&!b.damage;j++){s.drive(a);s.bump(a,b);}
+  const v=Math.hypot(b.vx,b.vy);assert.ok(v>0 && b.vx*sign>0);
+  assert.ok(Math.abs(aim.dx-b.vx/v)<1e-6 && Math.abs(aim.dy-b.vy/v)<1e-6,k);
+  if(dy)assert.ok(b.vy*dy>0,k);
+  else if(k!=='fusee')assert.equal(b.vy,0);
+}
+console.log('Visée, impacts, duel, chaînes, recharge, caisses et pouvoirs 3.6 OK');
 console.log('Decks, énergie, caisses, projections, cuisson, contres, prévisions, 38 variantes et 8 légendaires OK');
 if(Number(process.argv[2])>0){
 const games=Number(process.argv[2]||30), rows=[];

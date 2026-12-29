@@ -466,6 +466,12 @@ class Sim {
   }
   /** Où tombe la tomate d'un fantôme lâchée en x : { x, y, end }. */
   fall(x) { for (let y = -40; y < this.soup; y += 4) { if (this.chars.some(c => c.alive && (c.x - x) ** 2 + (c.y - 5 - y) ** 2 < (R + 10) ** 2) || this.props.some(o => o.k === 'tonneau' && (o.x - x) ** 2 + (o.y - y) ** 2 < 27 ** 2) || this.touch(x, y, 10)) return { x, y, end: 'boom' }; } return { x, y: this.soup, end: 'soup' }; }
+  // Normale dirigée du point de contact vers le centre du corps.
+  // Une explosion exactement centrée n'a pas de direction privilégiée.
+  static impact(x,y){
+    const d=Math.hypot(x,y);
+    return d<1e-6 ? {dx:0,dy:-1} : {dx:x/d,dy:y/d};
+  }
   reach(w, x, y, c) { // part des dégâts reçue par un corps en c (0 à 1)
     if (w === 'artichaut') {
       const dx = Math.abs(c.x - x), dy = Math.abs(c.y - y), L = WEAPONS.artichaut.r;
@@ -487,9 +493,9 @@ class Sim {
       if (!c.alive || c.fly) continue;
       const f = this.reach(w, x, y, c), air = !c.ground;
       if (!f) continue;
-      const d = Math.hypot(c.x - x, c.y - y) || 1, dx = d < 3 ? 0 : (c.x - x) / d, dy = d < 3 ? -1 : (c.y - y) / d;
-      const kick = (K.push || 380) * f * this.slow, up = K.push < 0 ? Math.min(-kick, d * 1.5) * .8 : kick * .5;
-      c.vx += dx * kick; c.vy += dy * kick * .8 - up; c.ground = false; c.rub = 0; c.hook = null;
+      const {dx,dy}=Sim.impact(c.x-x,c.y-y);
+      const kick=(K.push || 380)*f*this.slow;
+      c.vx+=dx*kick; c.vy+=dy*kick; c.ground = false; c.rub = 0; c.hook = null;
       if (!c.dying) { ev.hits.push(c.id); if (air && c.id !== owner) ev.air = true; } this.hurt(c, Math.round(K.dmg * f * scale * this.power), owner);
     }
     let n = 0; for (const o of this.props) if (o.k === 'tonneau' && !o.fuse && this.reach(w, x, y, o)) { o.fuse = .13 + .06 * n++; o.by = owner; } // réaction en chaîne

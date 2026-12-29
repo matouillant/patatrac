@@ -20,15 +20,21 @@ const DEBUT = ['tomate', 'citrouille', 'carotte', 'pois', 'asperge', 'noix', 'sa
 const save = () => { try { localStorage.setItem('patatrac-2', JSON.stringify(set)); } catch (e) { /* idem */ } };
 
 // ---------- qualité graphique ----------
-// 1 = téléphone (45 FPS plancher), 2 = PC. « cut » monte tout seul si le rythme baisse, et reste noté pour la fois suivante.
+// La baisse de qualité est temporaire. Supprimer d'abord les effets, puis le suréchantillonnage.
 const phone = matchMedia('(pointer: coarse)').matches || Math.min(screen.width, screen.height) < 600;
-const Q = { cut: window.__fixe ? 0 : clamp(+set.cut || 0, 0, 4), get lv() { return set.q === 'auto' ? (phone ? 1 : 2) : +set.q; } };
-/** hi = PC. rich = plans de décor séparés, terrain fin, herbe qui bouge. post = effets plein écran (reflets, rayons). */
-const look = () => {
-  const hi = Q.lv === 2, c = Q.cut, real = window.devicePixelRatio || 1, at = a => a[Math.min(c, a.length - 1)];
-  return hi ? { hi, rich: true, post: c < 1, dpr: Math.min(real, at([2, 1.5, 1.25, 1])), atlas: 3, fx: at([1, .8, .5, .35]), amb: at([70, 50, 24, 0]) }
-    : { hi, rich: c < 2, post: c < 1, dpr: Math.min(real, at([2, 2, 2, 1.6, 1.25])), atlas: c < 2 ? 2 : 1.6, fx: at([.75, .65, .45, .32, .2]), amb: at([30, 22, 12, 6, 0]) };
-};
+const Q = { cut:0, get lv(){return set.q==='auto'?(phone?1:2):+set.q;} };
+function look(){
+  const hi=Q.lv===2,c=Q.cut,real=window.devicePixelRatio||1;
+  const pixels=innerWidth*innerHeight;
+  const budget=hi?4350000:2500000;
+  const maxRatio=Math.min(4096/Math.max(innerWidth,innerHeight),Math.sqrt(budget/pixels));
+  const preferred=hi?Math.max(real,2):Math.max(real,1.75);
+  const ceiling=(hi?[2.5,2.5,2,1.5,1.25]:[3,3,2.5,2,1.5])[c];
+  const dpr=Math.max(1,Math.floor(Math.min(preferred,ceiling,maxRatio)*8)/8);
+  return {hi,rich:hi||c<2,post:c===0,dpr,
+    fx:(hi?[1,.8,.55,.42,.3]:[.75,.65,.45,.32,.2])[c],
+    amb:(hi?[66,46,24,10,0]:[30,22,12,6,0])[c]};
+}
 let L = look();
 
 // ---------- sons ----------
@@ -95,8 +101,17 @@ let S = null, K = 1, gSoup, gAim, gBar, gTalk, gDim, ghost, hand, lens, mark, nu
 
 // ---------- atlas : tous les sprites dans une seule texture ----------
 function buildAtlas() {
-  K = L.atlas; const c = Art.cv(1024 * K, 1344 * K), x = c.x, fr = {}; let px = 0, py = 0, rowH = 0;
-  const put = (n, w, h, draw) => { if (px + w > 1024) { px = 0; py += rowH; rowH = 0; } x.save(); x.scale(K, K); x.translate(px, py); draw(x); x.restore(); fr[n] = [px, py, w, h]; px += w + 2; rowH = Math.max(rowH, h + 2); };
+  // Un atlas de puissance de deux active le filtrage trilinéaire en WebGL 1.
+  // Les marges transparentes isolent les images jusque dans les niveaux réduits.
+  K=1.5;
+  const c=Art.cv(2048,2048),x=c.x,fr={};
+  let px=4,py=4,rowH=0;
+  const put=(n,w,h,draw)=>{
+    if(px+w+4>2048/K){px=4;py+=rowH;rowH=0;}
+    if(py+h+4>2048/K)throw Error('Atlas plein · '+n);
+    x.save();x.scale(K,K);x.translate(px,py);draw(x);x.restore();
+    fr[n]=[px,py,w,h];px+=w+8;rowH=Math.max(rowH,h+8);
+  };
   for (const q of G.sim.chars) for (const e of ['idle', 'air', 'hurt', 'win', 'blink','charge','panic','flap']) put('p' + q.id + e, 124, 178, c => Art.look(c, q.veg, e));
   for (const w of [...ARSENAL, 'pea', 'pepin', 'popcorn', 'grain', 'soin', 'ressort', 'grappin', 'tonneau', 'tremplin', 'meteore', 'fantome', 'petard', 'or', ...Object.keys(CARTES).filter(k => k !== 'ressort')]) put(w, 64, 66, c => CARTES[w] && w!=='ressort' ? Art.power(c,w) : Art.weapon(c,w));
   for(const kind of Object.keys(Elan.LOOT))put('loot-'+kind,64,64,c=>Art.loot(c,kind));
@@ -140,8 +155,10 @@ const thumb = (kind, id, ex) => urls[kind + id + ex] || (urls[kind + id + ex] = 
 // ---------- tracés légers ----------
 // Phaser trace chaque rond avec cent points puis le découpe en triangles, à chaque image. Ici, juste assez de côtés pour sa taille à l'écran.
 const COTES = [];
-const tour = r => { const n = clamp(Math.round(7 + 2.4 * Math.sqrt(Math.abs(r) * V.z * L.dpr)), 10, 64); return COTES[n] || (COTES[n] = Array.from({ length: n }, (_, i) => [Math.cos(i / n * 6.283185), Math.sin(i / n * 6.283185)])); };
+const tour = r => { const n = clamp(Math.round(10 + 3.8 * Math.sqrt(Math.abs(r) * V.z * L.dpr)), 10, 64); return COTES[n] || (COTES[n] = Array.from({ length: n }, (_, i) => [Math.cos(i / n * 6.283185), Math.sin(i / n * 6.283185)])); };
 function light(g) {
+  // Un tracé continu évite les coutures entre triangles en mode Canvas.
+  if(S.game.renderer.type===Phaser.CANVAS)return g;
   const fan = p => { for (let i = 2; i < p.length; i++) g.fillTriangle(p[0][0], p[0][1], p[i - 1][0], p[i - 1][1], p[i][0], p[i][1]); return g; };
   g.fillCircle = (x, y, r) => fan(tour(r).map(([a, b]) => [x + a * r, y + b * r]));
   g.strokeCircle = (x, y, r) => { const t = tour(r); g.beginPath(); g.moveTo(x + r, y); for (let i = 1; i < t.length; i++) g.lineTo(x + t[i][0] * r, y + t[i][1] * r); g.closePath(); g.strokePath(); return g; };
@@ -154,7 +171,7 @@ function light(g) {
 }
 
 // ---------- monde ----------
-const T = 200; let tiles = [], TS = 1, dirty = new Set(), tufts = [], actors = [], shots = new Map(), boxes = new Map(), props = new Map(), bg = [], clouds = [], floats = [], motes = [];
+const T = 252; let tiles = [], TS = 1, dirty = new Set(), tufts = [], actors = [], shots = new Map(), boxes = new Map(), props = new Map(), bg = [], clouds = [], floats = [], motes = [];
 function region() { // zone libre à l'écran, en px CSS
   const w = innerWidth, h = innerHeight;
   if (G.mode === 'menu') { const a = $('menu').querySelector('header').getBoundingClientRect(), b = $('menu').querySelector('.sheet').getBoundingClientRect(); return b.left > a.right - 4 ? { x: 0, y: a.bottom, w: b.left, h: h - a.bottom } : { x: 0, y: a.bottom, w, h: Math.max(60, b.top - a.bottom + 6) }; }
@@ -190,7 +207,12 @@ function newWorld(menu, players, spec = newSpec(menu, players.length)) {
 }
 function layout(full) {
   if (!G.sim) return;
+  L=look();
   S.scale.setZoom(1 / L.dpr); S.scale.resize(Math.round(innerWidth * L.dpr), Math.round(innerHeight * L.dpr));
+  if(S.game.renderer.type===Phaser.CANVAS){
+    const ctx=S.game.canvas.getContext('2d');
+    ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='medium';
+  }
   const r = V.r = region(), { W, H } = G.sim; V.pan = $('panel').offsetHeight; V.fit = Math.min(r.w / W, r.h / H); V.near = G.mode === 'menu' ? V.fit : clamp(Math.min(r.w / 660, r.h / 520), V.fit, 1.3); // vue d'ensemble, vue rapprochée
   if (full || !C.z) { C.x = W / 2; C.y = H / 2; C.z = V.fit; C.rh = r.h; } S.cameras.main.setOrigin(0, 0); lookAt(); if (full) buildSky(); else placeSky();
 }
@@ -270,7 +292,7 @@ function zoomAt(sx, sy, z) { const wx = V.x + sx / C.z, wy = V.y + sy / C.z; G.v
 function panBy(dx, dy) { G.view = 'free'; G.look = null; C.x -= dx / C.z; C.y -= dy / C.z; $('view').textContent = 'Recentrer'; }
 function buildSky() {
   bg.forEach(b => b.im.destroy()); clouds.forEach(c => c.destroy()); motes.forEach(m => m.im.destroy());
-  const m = L.rich ? .08 : .05, k = L.hi ? L.dpr : Math.min(L.dpr, L.rich ? 1.6 : 1.3), w = innerWidth * (1 + 2 * m), h = innerHeight * (1 + 2 * m), B = G.B;
+  const m = L.rich ? .08 : .05, k = Math.min(L.dpr,L.hi?2:2.25,3936/Math.max(innerWidth,innerHeight)), w = innerWidth * (1 + 2 * m), h = innerHeight * (1 + 2 * m), B = G.B;
   const scene=Art.panorama(w*k,h*k,B);
   let list = scene ? [scene] : [Art.sky(w * k, h * k, B), Art.hills(w * k, h * k, B, 0, L.rich), Art.hills(w * k, h * k, B, 1, L.rich), Art.hills(w * k, h * k, B, 2, L.rich)];
   if (!L.rich) { const o = list[0]; for (const q of list.slice(1)) o.x.drawImage(q, 0, 0); list = [o]; } // un seul calque sur téléphone
@@ -296,13 +318,16 @@ function placeSky() {
 }
 function buildTerrain() {
   tiles.forEach(t => { t.shadow?.destroy();t.im.destroy(); S.textures.remove(t.n); }); tufts.forEach(t => t.im.destroy());
-  const { W, H } = G.sim, want = V.near * L.dpr; TS = L.hi ? clamp(Math.ceil(want * 2) / 2, 1, 2) : L.rich ? 1.5 : want > 1.12 ? 1.25 : 1;
+  const {W,H}=G.sim;
+  // Tuiles de 256 ou 512 pixels avec débord de chaque côté, même après un cratère.
+  TS=(W*H<1500000 && (L.rich || V.near*L.dpr>1.12))?2:1;
+  const pad=2*TS;
   const master = Art.terrain(G.sim, G.B, TS, L.rich), n = T * TS; tiles = []; dirty.clear();
   for (let j = 0; j * T < H; j++) for (let i = 0; i * T < W; i++) {
     let any = false; for (let y = j * T; y < Math.min(H, (j + 1) * T) && !any; y += 6) for (let x = i * T; x < Math.min(W, (i + 1) * T); x += 6) if (G.sim.mask[y * W + x]) { any = true; break; } if (!any) continue; // rien à dessiner ici
-    const c = Art.cv(n + 2, n + 2, true), name = `t${i}-${j}`; c.x.drawImage(master, 1 - i * n, 1 - j * n);
+    const c = Art.cv(n+2*pad,n+2*pad,true), name = `t${i}-${j}`; c.x.drawImage(master,pad-i*n,pad-j*n);
     if (S.textures.exists(name)) S.textures.remove(name);
-    const tx = S.textures.addCanvas(name, c); tx.add('t', 0, 1, 1, n, n);
+    const tx = S.textures.addCanvas(name, c); tx.add('t',0,pad,pad,n,n);
     const shadow=L.rich && S.game.renderer.type===Phaser.WEBGL?S.add.image(i*T+5,j*T+12,name,'t').setOrigin(0).setScale(1/TS).setDepth(9).setTintFill(0x26143f).setAlpha(.25):null;
     tiles.push({ shadow,n: name, tx, x: c.x, i, j, im: S.add.image(i * T, j * T, name, 't').setOrigin(0).setScale(1 / TS).setDepth(10) });
   }
@@ -315,12 +340,12 @@ function crater(x0, y0, x1, y1, path, grow, replay) {
   if (!replay) G.holes.push([x0, y0, x1, y1, path, grow]);
   for (const t of tiles) {
     if (x1 + 14 < t.i * T || x0 - 14 > (t.i + 1) * T || y1 + 14 < t.j * T || y0 - 14 > (t.j + 1) * T) continue;
-    t.x.setTransform(TS, 0, 0, TS, 1 - t.i * T * TS, 1 - t.j * T * TS); Art.crater(t.x, G.B, path, grow); dirty.add(t);
+    t.x.setTransform(TS, 0, 0, TS, (2-t.i*T)*TS,(2-t.j*T)*TS); Art.crater(t.x, G.B, path, grow); dirty.add(t);
   }
   tufts = tufts.filter(u => { if (G.sim.solid(u.x, u.y + 3)) return true; u.im.destroy(); return false; });
 }
 function crumb(runs) { // efface une miette, contour compris
-  for (const t of tiles) for (const [x, y, w] of runs) if (x < (t.i + 1) * T + 6 && x + w > t.i * T - 6 && y > t.j * T - 6 && y < (t.j + 1) * T + 6) { t.x.setTransform(TS, 0, 0, TS, 1 - t.i * T * TS, 1 - t.j * T * TS); t.x.clearRect(x - 4.5, y - 4.5, w + 9, 10); dirty.add(t); }
+  for (const t of tiles) for (const [x, y, w] of runs) if (x < (t.i + 1) * T + 6 && x + w > t.i * T - 6 && y > t.j * T - 6 && y < (t.j + 1) * T + 6) { t.x.setTransform(TS, 0, 0, TS, (2-t.i*T)*TS,(2-t.j*T)*TS); t.x.clearRect(x - 4.5, y - 4.5, w + 9, 10); dirty.add(t); }
 }
 function buildActors() {
   actors.forEach(a => { a.tag?.destroy();a.im.destroy(); a.sh.destroy(); a.wp.destroy(); a.kt.destroy(); a.it.destroy(); a.ed.destroy(); if (a.nm) a.nm.destroy(); }); shots.forEach(o => o.destroy()); shots.clear(); boxes.forEach(o => { o.b.destroy(); o.c.destroy(); }); boxes.clear(); floats.forEach(f => f.im.destroy());
@@ -1041,13 +1066,19 @@ function drawElan(p, c, col, a) {
     return;
   }
   const pts = p.path, stop = Math.min(p.stop || 99, pts.length - 1), dx = p.dx, dy = p.dy; a.dir = dx < 0 ? -1 : 1;
-  let lx = 1e9, ly = 0; for (let i = 1; i < pts.length; i++) { if (p.beat === 2) { if (Math.hypot(pts[i][0] - lx, pts[i][1] - ly) < 17) continue; [lx, ly] = pts[i]; } const late = i > stop, k = late ? .35 * (1 - (i - stop) / (pts.length - stop)) : 1, r = (late ? 2.6 : 5 - 2 * i / (stop || 1)) * Math.min(1.6, b); if (k < .04) continue; gAim.fillStyle(hex(INK), k).fillCircle(pts[i][0], pts[i][1], r + 2.6); gAim.fillStyle(late ? 0xffffff : col, k).fillCircle(pts[i][0], pts[i][1], r); }
+  let lx = 1e9, ly = 0; for (let i = 1; i < pts.length; i++) { if (p.beat === 2) {
+    if(p.vise.foes.some(f=>f.contact && Math.hypot(pts[i][0]-f.x,pts[i][1]-f.y)<43*b))continue;
+    if (Math.hypot(pts[i][0] - lx, pts[i][1] - ly) < 17) continue; [lx, ly] = pts[i]; } const late = i > stop, k = late ? .35 * (1 - (i - stop) / (pts.length - stop)) : 1, r = (late ? 2.6 : 5 - 2 * i / (stop || 1)) * Math.min(1.6, b); if (k < .04) continue; gAim.fillStyle(hex(INK), k).fillCircle(pts[i][0], pts[i][1], r + 2.6); gAim.fillStyle(late ? 0xffffff : col, k).fillCircle(pts[i][0], pts[i][1], r); }
   if(fallsBeforeChoice(p)){
     const [tx,ty]=pts[pts.length-1];
     gAim.lineStyle(4*z,c.rescue?0x68ffdc:0xff3559,1).strokeCircle(tx,ty,21*z);
     for(const d of [-1,1])gAim.lineBetween(tx-10*z,ty+d*10*z,tx+10*z,ty-d*10*z);
   }
-  if (p.beat === 2) drawCard(p, c, col); if (p.k === 'echange') return;
+  if(p.beat===2){
+    drawCard(p,c,col);
+    // À courte portée, la flèche blanche recouvrirait le repère sur le rival.
+    if(p.k==='echange' || p.vise.foes.some(f=>f.contact && Math.hypot(f.x-c.x,f.y-c.y)<175*b))return;
+  }
   const q = 34 * b, len = (26 + 46 * p.q) * b, x0 = c.x + dx * q, y0 = c.y + dy * q, x1 = x0 + dx * len, y1 = y0 + dy * len, w = 13 * b; // flèche de puissance
   for (const [e, k] of [[4.5 * b, hex(INK)], [0, p.q > .97 ? 0xff4b45 : 0xffffff]]) { gAim.lineStyle(9 * b + e * 2, k, 1).lineBetween(x0, y0, x1, y1); gAim.fillStyle(k, 1).fillTriangle(x1 + dx * (16 * b + e * 1.4), y1 + dy * (16 * b + e * 1.4), x1 - dy * (w + e), y1 + dx * (w + e), x1 + dy * (w + e), y1 - dx * (w + e)); }
   const [gx, gy] = pts[stop]; if (p.beat === 1) { ghost.setVisible(true).setFrame('p' + c.id + 'air').setPosition(gx, gy + R - 31 * b).setScale(.56 * b / K).setAlpha(.7).setFlipX(dx < 0).setTint(gy > G.sim.soup - 30 ? 0xff6a5a : 0xffffff); }
@@ -1070,7 +1101,8 @@ function netLine(g,l){
   }
 }
 function drawCard(p, c, col) {
-  const v = p.vise, z = 1 / V.z, b = V.big, k = TEINTE[p.k], o = v.zone; if (!v) return;
+  const v=p.vise;if(!v)return;
+  const z=1/V.z,b=V.big,k=TEINTE[p.k],o=v.zone;
   if(v.link)netLine(gAim,v.link);
   if(p.k==='ancre'||p.k==='piment'){
     gAim.lineStyle(4*z,k,1).strokeCircle(c.x,c.y-8*b,46*b);
@@ -1093,10 +1125,17 @@ function drawCard(p, c, col) {
     const r=42*b,a=G.sim.chars[f.id];
     if(v.link)continue;
     gAim.lineStyle(6*z,hex(INK),.86).strokeCircle(f.x,f.y-8*b,r);
-    gAim.lineStyle(3*z,0xff5945,1).strokeCircle(f.x,f.y-8*b,r);
+    gAim.lineStyle(3*z,f.blocked?0x65feff:0xff5945,1).strokeCircle(f.x,f.y-8*b,r);
+    if(f.contact){
+      // Repère posé sur le pourtour du légume, à l'opposé de la poussée.
+      const hx=f.x-f.dx*r,hy=f.y-8*b-f.dy*r;
+      gAim.fillStyle(hex(INK),1).fillCircle(hx,hy,7*z);
+      gAim.fillStyle(0xffda30,1).fillCircle(hx,hy,5*z);
+      gAim.fillStyle(0xffffff,1).fillCircle(hx-z,hy-z,2.1*z);
+    }
     if(!f.f && !f.swap)continue;
     if (f.swap) { for (const s of [1, -1]) { const x0 = s > 0 ? c.x : f.x, y0 = (s > 0 ? c.y : f.y) - 4, x1 = s > 0 ? f.x : c.x, y1 = (s > 0 ? f.y : c.y) - 4, d = Math.hypot(x1 - x0, y1 - y0) || 1, X = (x1 - x0) / d, Y = (y1 - y0) / d, w = 26 * b, pt = t => [x0 + X * d * t - Y * w * Math.sin(t * Math.PI), y0 + Y * d * t + X * w * Math.sin(t * Math.PI)], n = Math.max(3, Math.round(d / 26)); for (let i = 0; i < n; i++) { const t = ((i + V.t * 3 % 1) / n) * (1 - 60 * b / d) + 30 * b / d, [x, y] = pt(clamp(t, 0, 1)); gAim.fillStyle(hex(INK), 1).fillCircle(x, y, 7); gAim.fillStyle(s > 0 ? col : hex(a.veg.col), 1).fillCircle(x, y, 4.6); } } continue; }
-    const len = (22 + 58 * f.f) * b, x0 = f.x + f.dx * (r + 6 * b), y0 = f.y - 4 + f.dy * (r + 6 * b), x1 = x0 + f.dx * len, y1 = y0 + f.dy * len, w = 13 * b;
+    const len = (22 + 58 * f.f) * b, x0 = f.x + f.dx * (r + 6 * b), y0 = f.y - 8*b + f.dy * (r + 6 * b), x1 = x0 + f.dx * len, y1 = y0 + f.dy * len, w = 13 * b;
     for (const [e, q] of [[4 * b, hex(INK)], [0, 0xff4b45]]) { gAim.lineStyle(8 * b + e * 2, q, 1).lineBetween(x0, y0, x1, y1); gAim.fillStyle(q, 1).fillTriangle(x1 + f.dx * (15 * b + e * 1.4), y1 + f.dy * (15 * b + e * 1.4), x1 - f.dy * (w + e), y1 + f.dx * (w + e), x1 + f.dy * (w + e), y1 - f.dx * (w + e)); }
   }
 }
@@ -1137,12 +1176,21 @@ function coach(c) {
   } else { const x0 = V.x + innerWidth * .55 * z, y0 = V.y + innerHeight * .42 * z, x1 = x0 - 74 * z * k, y1 = y0 + 62 * z * k; gAim.lineStyle(5 * z, 0xffffff, .9).lineBetween(x0, y0, x1, y1); gAim.fillStyle(hex(INK), .6).fillCircle(x0, y0, 7 * z); hand.setPosition(x1 + 8 * z, y1 + 26 * z).setAlpha(1); }
   hand.setScale(.72 * z / K);
 }
-const fpsM = { n: 0, t: 0, bad: 0, shown: 0 };
+const fpsM = { n: 0, t: 0, bad: 0, good: 0, shown: 0 };
 function meter(d) {
   if (d > 250 || document.hidden) return; fpsM.n++; fpsM.t += d; if (fpsM.t < 1000) return;
   const f = fpsM.n / fpsM.t * 1000; fpsM.n = fpsM.t = 0; fpsM.last = f; if (+set.fps) $('fps').textContent = G.mode === 'menu' ? '' : `${Math.round(f)} FPS · ${L.hi ? 'PC' : 'mobile'}${Q.cut ? ' -' + Q.cut : ''}`;
-  fpsM.bad = f < 52 ? fpsM.bad + 1 : 0; // on réagit dès 52 pour ne pas passer sous 45
-  if (fpsM.bad >= 2 && Q.cut < 4 && !window.__fixe) { fpsM.bad = -2; Q.cut++; set.cut = Q.cut; save(); const amb = L.amb; L = look(); applyPost(); layout(false); if (L.amb < amb) motes.splice(L.amb).forEach(m => m.im.destroy()); }
+  if(window.__fixe || G.paused || G.mode==='menu')return;
+  fpsM.bad=f<45?fpsM.bad+1:0;
+  fpsM.good=f>56?fpsM.good+1:0;
+  const change=fpsM.bad>=3 && Q.cut<4?1:fpsM.good>=9 && Q.cut>0?-1:0;
+  if(change){
+    fpsM.bad=fpsM.good=0;
+    Q.cut+=change;
+    const prev=L;L=look();
+    if(prev.dpr!==L.dpr)layout(false);
+    if(prev.post!==L.post)applyPost();
+  }
 }
 function applyPost() { const c = S.cameras.main; c.resetPostPipeline(); if (L.post && S.game.renderer.type === Phaser.WEBGL) c.setPostPipeline('Patatrac'); }
 
@@ -1178,7 +1226,9 @@ function frame(time, delta) {
   V.mx += (V.mt || 0) * dt * 3 - V.mx * dt * 3; placeSky(); const vis = (x, y, m) => x > V.x - m && x < V.x + V.w + m && y > V.y - m && y < V.y + V.h + m;
   for (const t of tiles) t.im.visible = t.im.x < V.x + V.w && t.im.x + T > V.x && t.im.y < V.y + V.h && t.im.y + T > V.y; // seul ce qui est à l'écran est dessiné
   const sway = L.rich && G.B.world === 'potager'; for (const t of tufts) { const on = t.im.visible = vis(t.x, t.y, 40); if (on && sway) t.im.rotation = Math.sin(V.t * 1.6 + t.x * .02 + t.p * .3) * .13; }
-  const mt = G.B.mote; for (const m of motes) {
+  const mt = G.B.mote; let shown=0; for (const m of motes) {
+    m.im.visible=shown++<L.amb;
+    if(!m.im.visible)continue;
     m.u += sim.wind * .55 * dt / innerWidth;
     const i = m.im, w = Math.sin(V.t * (mt === 'braise' ? 1.4 : .6) + m.p), px = dt / innerWidth, py = dt / innerHeight;
     if (mt === 'neige' || mt === 'feuille' || mt === 'sucre') { m.u += (w * 18 - (mt === 'sucre' ? 0 : 11)) * px; m.v += (mt === 'neige' ? 36 : mt === 'sucre' ? 17 : 27) * m.s * py; if (mt === 'feuille') i.rotation += dt * (1 + m.s); }
@@ -1224,7 +1274,7 @@ function lesson() {
   Snd.on(); if (G.busy) return; const r = region(), tall = innerHeight > innerWidth; set.tut = 0; begin(['j', 'bot'], { seed: 7, uni: 'potager', pal: 0, W: tall ? 760 : 1000, H: tall ? 900 : 620, avoid: [], tuto: true, arms: ECOLE });
 }
 /** Mode Catapulte : seul contre des bots pour l'instant. */
-function launchElan() { if (set.vu !== 350) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
+function launchElan() { if (set.vu !== 360) return powerHelp(); if (G.busy) return; G.busy = true; say('Nouvelle arène…', 9000); setTimeout(() => { G.busy = false; begin(['j', ...Array(clamp(set.bots, 1, 3)).fill('bot')]); }, 60); }
 function start() { if (set.mode === 'catapulte') { Snd.on(); return launchElan(); } if (!set.games && set.local === 1) return lesson(); Snd.on(); const who = [...Array(set.local).fill('j'), ...Array(set.bots).fill('bot')].slice(0, 4); if (who.length < 2 || G.busy) return; G.busy = true; say('Nouveau niveau…', 9000); setTimeout(() => { G.busy = false; begin(who); }, 60); } // laisse le message s'afficher avant le calcul
 /** who[i] : 'j' joue sur cet appareil, 'bot', ou 'net' joue ailleurs. */
 function begin(who, spec, names, skins) {
@@ -1260,7 +1310,7 @@ function frozen() {
   const cs = G.sim.chars; G.intents = [];
   if(G.fore)G.plans=G.ahead;
   else { G.plans=cs.map(()=>null);G.decided=[];G.gen=null;G.think=botsAt(G.sim); }
-  G.queue = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'j').map(c => c.id); G.vel = cs.filter(c => c.alive && !c.ground).map(c => ({ id: c.id, pts: G.sim.path(c, {}, .5) })); G.velOf = {}; for (const c of cs) if (c.alive && !c.ground) G.velOf[c.id] = G.sim.path(c, {}, 1.6); autoView(); next();
+  G.queue = cs.filter(c => c.alive && !c.fly && G.who[c.id] === 'j').map(c => c.id); G.vel = cs.filter(c => c.alive && !c.ground).map(c => ({ id: c.id, pts: G.sim.path(c, {}, .5) })); G.velOf = {}; for (const c of cs) if (c.alive && !c.ground) G.velOf[c.id] = G.sim.path(c, {}, 1.6,true); autoView(); next();
 }
 /** Traduit les plans des bots en intentions, dès qu'ils sont prêts. */
 function readIntents(){
@@ -1334,7 +1384,7 @@ const rulesCard={
   tornade:['Tu attires brièvement les rivaux avant de les éjecter.', 'Tu attires les rivaux avant de les éjecter plus fort.'],
   glace:['Tu crées une plateforme de glace jusqu’au tour suivant et tu perds 25 points de dégâts.', 'La glace forme un pont plus large au-dessus de la soupe.'],
   portail:['Tu te téléportes du côté visé, même derrière un mur, et tu bouscules les rivaux proches de la sortie.', 'Tu laisses un passage entre ton départ et ton arrivée.'],
-  gant:['Projette un rival proche contre un mur pour ajouter 16 points de dégâts.', 'Tu donnes un deuxième coup juste après le premier.'],
+  gant:['Vise le bas pour soulever, le haut pour rabattre. Contre un mur, +16 dégâts.', 'Tu donnes un deuxième coup juste après le premier.'],
   retour:['Tu pars dans la direction visée puis tu reviens au point de départ.', 'Tu frappes beaucoup plus fort sur le trajet du retour.'],
   essaim:['Vise un rival. Un insecte le poursuit pour le piquer.', 'Un deuxième insecte poursuit un autre rival s’il y en a un.']
 };
@@ -1421,8 +1471,13 @@ function pull(dx, dy) {
     }
     p.u = CARTES[p.k].direct?{x:0,y:-1}:{x,y}; p.vise = G.sim.vise(c, { k: p.k, or: p.or, u: p.u }, G.velOf); p.path = p.vise.pts; p.stop = 99;
     const danger=!!p.path.fall, low=!danger && G.sim.nextSoup<G.sim.soup && p.path.length>1 && p.path[p.path.length-1][1]>=G.sim.nextSoup-8;
-    const n=p.vise.foes.length;
-    const hint=danger ? (c.rescue?'Grappin utilisé si chute':'Chute fatale !') : low ? 'La soupe va monter ici !' : n ? n+' cible'+(n>1?'s':'')+' possible'+(n>1?'s':'') : (p.or?CARTES[p.k].or:CARTES[p.k].info);
+    const n=p.vise.foes.length,first=p.vise.foes[0];
+    let hint=p.or?CARTES[p.k].or:CARTES[p.k].info;
+    if(danger)hint=c.rescue?'Grappin utilisé si chute':'Chute fatale !';
+    else if(low)hint='La soupe va monter ici !';
+    else if(n===1 && first.blocked)hint='Cible protégée';
+    else if(n===1 && first.contact)hint=first.dy<-.22?'Soulève la cible':first.dy>.22?'Rabat la cible':'Pousse de côté';
+    else if(n)hint=n>1?n+' cibles possibles':'1 cible possible';
     $('hint').textContent=CARTES[p.k].name+' · '+hint; }
   const i=p.path.ring, kind=G.sim.arenaKind;
   if(i!==undefined && (p.beat===2 || p.path.contact<=Math.ceil(G.sim.gel/DT))){
@@ -1681,7 +1736,7 @@ pad.addEventListener('click',()=>{
 });
 pad.addEventListener('pointerup', padUp); pad.addEventListener('pointercancel', padUp);
 $('hold').onclick = () => { if (G.mode !== 'plan' || !G.plan.elan) return; Snd.tap(); if(G.plan.assist===undefined) G.plan.v = G.plan.u = null; commit(); };
-$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 350; save(); show('elanHelp', false); launchElan(); };
+$('elanGo').onclick = () => { Snd.on(); Snd.tap(); set.essai = Math.max(1,set.essai); set.vu = 360; save(); show('elanHelp', false); launchElan(); };
 $('arms').onclick = e => {
   const b = e.target.closest('button'); if (!b || G.mode !== 'plan') return; Snd.tap(); const k = b.dataset.k, p = G.plan; for (const o of $('arms').children) o.setAttribute('aria-pressed', o === b);
   if (G.step === 1) { if (p.m !== k) { p.jump = p.jt = null; travel(k); if (p.at) aimPath(); } hint(p.jump ? '' : MOVES[k].info); } else { p.w = k; aimPath(); hint(`${WEAPONS[k].name} : ${WEAPONS[k].info.toLowerCase()}`); }
@@ -1736,7 +1791,7 @@ seg('oIntent','intents',()=>{
     readIntents();
   }
 });
-seg('oAim', 'aim'); seg('oQ', 'q', () => { Q.cut = set.cut = 0; save(); L = look(); requality(); });
+seg('oAim', 'aim'); seg('oQ', 'q', () => { Q.cut=0; save(); L = look(); requality(); });
 /** Bouton de l'accueil : coupe bruitages et musique ensemble, puis rend les réglages d'avant. */
 const muted=()=>!+set.snd && !+set.mus;
 function soundButton(){
@@ -1821,7 +1876,7 @@ function refreshDeck(message){
     b.title=rulesCard[b.dataset.k][0];
   }
   $('deckTip').innerHTML=message || (draftDeck.length
-    ? '<b>1 carte par tour</b> · 3 énergies au départ. +1 par tour et +1 si tu infliges des dégâts.'
+    ? '<b>1 carte par tour</b> · '+Elan.START_ENERGY+' énergies au départ. +1 par tour et +1 si tu infliges des dégâts.'
     : 'Choisis jusqu’à 4 cartes. Tu dépenses de l’énergie uniquement en combat.');
   const same=a=>a && a.join()===draftDeck.join();
   const slot=set.savedDecks.findIndex(same);
@@ -1959,7 +2014,7 @@ $('play').disabled=true;
 if (!window.Phaser) say('Le jeu n’a pas pu se charger. Vérifie ta connexion.', 1e8);
 else Promise.all([Art.ready,Promise.race([document.fonts ? document.fonts.load('40px "Lilita One"') : 0, new Promise(r => setTimeout(r, 1800))])]).catch(() => 0).then(() => new Phaser.Game({
   type: Phaser.AUTO, parent: 'stage', backgroundColor: '#7fd0ee', banner: false, audio: { noAudio: true }, input: { mouse: false, touch: false, keyboard: false, gamepad: false }, disableContextMenu: true,
-  scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * L.dpr), height: Math.round(innerHeight * L.dpr), zoom: 1 / L.dpr }, render: { antialias: true, powerPreference: 'high-performance', desynchronized: false }, fps: { smoothStep: false },
+  scale: { mode: Phaser.Scale.NONE, width: Math.round(innerWidth * L.dpr), height: Math.round(innerHeight * L.dpr), zoom: 1 / L.dpr }, render: { antialias:true,antialiasGL:true,pixelArt:false,roundPixels:false,mipmapFilter:'LINEAR_MIPMAP_LINEAR',powerPreference: 'high-performance', desynchronized: false }, fps: { smoothStep: false },
   scene: { create() { S = this; if (S.game.renderer.type === Phaser.WEBGL) S.game.renderer.pipelines.addPostPipeline('Patatrac', Post); gSoup = light(S.add.graphics().setDepth(40)); gBar = light(S.add.graphics().setDepth(24)); gAim = light(S.add.graphics().setDepth(44)); gTalk = light(S.add.graphics().setDepth(48.5)); gDim = S.add.graphics().setDepth(15); mark = null; lens = S.cameras.add(0, 0, 8, 8).setVisible(false); toMenu(); counts(); mark = { box: spr('box', 0, 0, 17).setVisible(false), ic: spr('soin', 0, 0, 45).setVisible(false) }; nums = [0, 1].map(() => S.add.text(0, 0, '', { fontFamily: '"Lilita One", sans-serif', fontSize: '34px', color: INK }).setOrigin(.5).setDepth(49).setVisible(false)); hand = spr('main', 0, 0, 48).setOrigin(.4, .1).setVisible(false); ghost = spr('p0idle', 0, 0, 43).setOrigin(.5, 114 / 178).setVisible(false); applyPost(); }, update: (t, d) => ghost && frame(t, d) }
 }));
 window.Jeu = { face, dress, cleanSkin, openDress, G, V, C, worldSize, set, save, say, begin, toMenu, newSpec, restore, counts, thumb, Snd, VEG, UNI, fire: fireNow, talk };
