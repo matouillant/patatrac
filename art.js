@@ -245,6 +245,19 @@ function power(c,k,x=0,y=0,w=64,h=64){
   c.drawImage(pouvoirs,160*(n%4),Math.floor(n/4)*160+inset,160,160-inset,x,y,w,h);
   if(k==='retour') c.restore();
 }
+// Crêtes et creux du bout du pouce. Cuits une seule fois dans les textures.
+function thumbprint(c,x,y,size,angle){
+  c.save();c.translate(x,y);c.rotate(angle);c.scale(size,size*.81);
+  c.lineCap='round';
+  for(let i=0;i<8;i++){
+    const r=3+3*i;
+    for(const light of [1,0]){
+      c.strokeStyle=light?'#fff5b92b':'#260e3138';c.lineWidth=light?1.6:1.35;
+      c.beginPath();c.ellipse(1.2*Math.sin(i*.62),light*1.35,r,r*1.16,-.18,.8+i*.08,6.6-i*.12);c.stroke();
+    }
+  }
+  c.restore();
+}
 function puppet(c,id,ex) {
   const n=VEG.findIndex(o=>o.id===id), air=['air','flap','panic','hurt'].includes(ex), win=ex==='win';
   const [offset,width,top,eye,span]=[
@@ -261,6 +274,14 @@ function puppet(c,id,ex) {
   c.save(); c.imageSmoothingQuality='high';c.shadowColor='#210f36'; c.shadowBlur=4;c.shadowOffsetY=3;
   const draw=()=>c.drawImage(jouets,(n%4)*256+1,Math.floor(n/4)*256+1,254,254,62-width/2+offset,top,width,131-top);
   draw(); c.shadowOffsetY=-1; draw(); c.restore();
+  // La silhouette découpée sert aussi de masque à la patine de l'argile.
+  c.save();c.globalCompositeOperation='source-atop';
+  thumbprint(c,33,eye-25,.77,-.44);
+  thumbprint(c,90,eye+26,.52,.52);
+  const polish=c.createRadialGradient(40,42,18,53,60,74);
+  polish.addColorStop(0,'#ffecb322');polish.addColorStop(.58,'#ffbc5a00');polish.addColorStop(1,'#48122e6b');
+  c.fillStyle=polish;c.fillRect(0,0,124,150);
+  c.restore();
   for(const d of [-1,1]){
     const x=62+d*span,y=win?58:air?((d>0)!==(ex==='flap')?51:95):id==='piment'?85:104;
     c.lineWidth=7; c.lineCap='round'; c.strokeStyle='#572234';
@@ -471,6 +492,11 @@ function model(c,sim,B,r,rich){
   for(const l of sim.lands){
     const n=l.top.length;
     c.save();c.clip(l.path);
+    const grain=Patatrac.rng(sim.seed^Math.floor(l.x0+l.y*317));
+    for(let i=35;i<n-15;i+=80+Math.floor(grain()*90)){
+      const thick=l.bot[i]-l.top[i];
+      if(thick>26)thumbprint(c,l.x0+i,l.top[i]+thick*.6,.8+grain()*.65,grain()*4);
+    }
     // Bourrelets d'argile aplatis et éclairés par le haut.
     for(let d=38;d<Math.max(...l.bot)-Math.min(...l.top);d+=sweet?30:42){
       const curve=new Path2D();
@@ -621,6 +647,20 @@ function terrain(sim, B, k, rich) {
   c.strokeStyle = B.edge; for (const [w, a] of rich ? [[46, .07], [32, .09], [20, .12], [11, .2]] : [[34, .12], [16, .2]]) { c.lineWidth = w; c.globalAlpha = a; c.stroke(shape); }
   c.globalAlpha = 1;
   model(c,sim,B,r,rich);
+  // Double cordon roulé à la main. Un seul éclairage pour les cinq univers.
+  for(const l of sim.lands){
+    const path=new Path2D();
+    for(let j=0;j<l.top.length;j+=2)path.lineTo(l.x0+j,l.top[j]+6+1.6*Math.sin(j/9));
+    c.save();c.clip(l.path);c.lineJoin=c.lineCap='round';
+    for(const [dy,w,col] of [[6,17,'#2c103849'],[2,17,B.grassLo],[0,13,B.grass],[-3,5,B.grassHi],[-4,1.8,'#fffac798']]){
+      c.save();c.translate(0,dy);c.strokeStyle=col||B.dirtHi;c.lineWidth=w;c.stroke(path);c.restore();
+    }
+    for(let j=8;j<l.top.length-6;j+=13+Math.floor(grain()*15)){
+      const x=l.x0+j,y=l.top[j]+8;
+      pellet(c,x,y,6+grain()*8,3+grain()*4,B.grassHi||B.dirtHi,B.grass||B.dirt,B.grassLo||B.edge,(grain()-.5)*.8);
+    }
+    c.restore();
+  }
   c.restore();
   c.globalCompositeOperation = 'destination-over'; c.lineWidth = 4; c.lineJoin = 'round'; c.strokeStyle = B.edge; c.stroke(shape);
   c.globalCompositeOperation = 'source-over';

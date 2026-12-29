@@ -19,7 +19,7 @@ function settle(s,plans) {
   assert.ok(['plan','over'].includes(s.phase));
   for (const c of s.chars) {
     assert.ok([c.x,c.y,c.damage,c.vx,c.vy].every(Number.isFinite));
-    assert.ok(c.energy>=0 && c.energy<=6);
+    assert.ok(c.energy>=0 && c.energy<=5);
   }
 }
 {
@@ -128,25 +128,25 @@ function pick(s,c,kind,card){
 }
 {
   const s=arena(118,['bombe']),c=s.chars[0];
-  c.energy=1;pick(s,c,'charge');assert.equal(c.energy,4);
-  pick(s,c,'charge');assert.equal(c.energy,6);
+  c.energy=1;pick(s,c,'charge');assert.equal(c.energy,3);
+  pick(s,c,'charge');assert.equal(c.energy,5);
   pick(s,c,'or');assert.equal(c.hand.filter(q=>q.or).length,1);
   c.energy=0;pick(s,c,'secours');assert.ok(c.rescue);
   pick(s,c,'secours');assert.equal(c.energy,2);
   pick(s,c,'rare','mine');pick(s,c,'rare','trou');
   assert.equal(c.energy,4);assert.equal(c.hand.length,4);assert.equal(c.hand[3].k,'mine');
-  pick(s,c,'or');pick(s,c,'or');pick(s,c,'or');assert.equal(c.energy,6);
+  pick(s,c,'or');pick(s,c,'or');pick(s,c,'or');assert.equal(c.energy,5);
   assert.equal(c.hand[3].or,false);
 }
 for (const k of Elan.KINDS)for(const or of [false,true]) {
   const s=arena(913,Elan.BASE.includes(k)?[]:[k]);flight(s,[]);
   const c=s.chars[0],i=c.hand.findIndex(q=>q.k===k);
-  c.energy=6;c.hand[i].or=or;
+  c.energy=5;c.hand[i].or=or;
   const plans=[{i,u}],snap=JSON.stringify(s.chars);
   const v=s.vise(c,{k,or,u});assert.ok(v.pts.length);
   s.finale(plans);assert.equal(JSON.stringify(s.chars),snap);
   const f=s.clone();f.play(plans);
-  assert.equal(f.chars[0].energy,6-Elan.cost(c.hand[i]));
+  assert.equal(f.chars[0].energy,5-Elan.cost(c.hand[i]));
   assert.deepEqual(f.chars[0].hand[i],{k,or:false});
   settle(s,plans);assert.ok(s.events.some(e=>e.t==='power' && e.k===k && e.or===or));
 }
@@ -175,11 +175,11 @@ for(const k of Elan.LEGENDS){
 }
 for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
   const s=arena(911,[a]);flight(s,[]);
-  const [c,o]=s.chars;Object.assign(c,{x:200,y:40,energy:6});Object.assign(o,{x:268,y:40});
+  const [c,o]=s.chars;Object.assign(c,{x:200,y:40,energy:5});Object.assign(o,{x:268,y:40});
   o.hand[0]={k:b,or:true};
   s.play([{i:2,u:{x:1,y:0}},{i:0,u:{x:-1,y:0}}]);assert.equal(o.damage,0);
-  assert.ok(s.events.some(e=>e.t==='counter' && e.gain===1 && e.id===o.id));
-  const energy=3-CARTES[b].cost;
+  assert.ok(s.events.some(e=>e.t==='counter' && e.gain===Number(b==="ancre") && e.id===o.id));
+  const energy=2+Number(b==="ancre")-CARTES[b].cost;
   assert.equal(o.energy,energy);
   s.counter(o,c.id);assert.equal(o.energy,energy);
   if(a==='bombe')assert.ok(c.damage>0);else assert.equal(c.x,200);
@@ -187,7 +187,7 @@ for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
 // Intentions : la carte et la cible annoncées sont celles du plan.
 {
   const s=arena(911,['bombe']);flight(s,[]);
-  const [c,o]=s.chars;Object.assign(c,{x:200,y:40,energy:6});Object.assign(o,{x:268,y:40});
+  const [c,o]=s.chars;Object.assign(c,{x:200,y:40,energy:5});Object.assign(o,{x:268,y:40});
   for(const q of s.chars.slice(2))Object.assign(q,{x:700,y:60});
   assert.deepEqual(s.intent(c,null),{kind:'attend'});
   const n=s.intent(c,{i:2,u:{x:1,y:0}});
@@ -217,7 +217,7 @@ for(const [a,b] of [['bombe','bouclier'],['echange','ancre']]) {
   }
   assert.ok(CARTES.bouclier.direct && !CARTES.fusee.direct && !CARTES.essaim.direct);
 }
-for(const [energy,dam,gain,heat] of [[5,40,1,25],[6,9,0,9],[0,30,3,25]]){
+for(const [energy,dam,gain,heat] of [[4,40,1,25],[5,9,0,9],[0,30,3,25]]){
   const s=arena();flight(s,[]);const [c,o]=s.chars;
   Object.assign(c,{x:20,y:90,damage:dam,energy});
   Object.assign(o,{x:70,y:90,damage:0,energy:4});
@@ -280,7 +280,7 @@ for(const who of [[0,1,2,3],[1,3]]){
   settle(s,[]);
   assert.equal(s.phase,'plan');assert.ok(s.duel);
   assert.deepEqual(s.chars.filter(c=>c.alive).map(c=>c.id),who);
-  for(const i of who){const c=s.chars[i];assert.equal(c.damage,150);assert.equal(c.energy,6);assert.ok(c.ground && s.touch(c.x,c.y+2,22));}
+  for(const i of who){const c=s.chars[i];assert.equal(c.damage,150);assert.equal(c.energy,5);assert.ok(c.ground && s.touch(c.x,c.y+2,22));}
   for(const c of s.chars)if(c.alive){c.y=s.soup+3;c.ground=false;}
   flight(s,[]);if(s.phase!=='over')settle(s,[]);
   assert.equal(s.phase,'over');assert.ok(who.includes(s.winner));
@@ -301,7 +301,7 @@ for(const who of [[0,1,2,3],[1,3]]){
   s.scald(c);
   assert.equal(a.kills,1);
   assert.ok(s.events.some(e=>e.t==='die' && e.by===a.id && e.chain));
-  s.finish();assert.deepEqual([a.energy,b.energy],[4,3]);
+  s.finish();assert.deepEqual([a.energy,b.energy],[5,3]);
 }
 // La charge survit à un tour sans choc et ne s'applique qu'une fois.
 {
@@ -363,7 +363,7 @@ for(const k of ['gant','bombe','fusee'])for(const sign of [-1,1])for(const dy of
   if(dy)assert.ok(b.vy*dy>0,k);
   else if(k!=='fusee')assert.equal(b.vy,0);
 }
-console.log('Visée, impacts, duel, chaînes, recharge, caisses et pouvoirs 3.6 OK');
+console.log('Visée, impacts, duel, chaînes, recharge, caisses et pouvoirs 3.9 OK');
 console.log('Decks, énergie, caisses, projections, cuisson, contres, prévisions, 38 variantes et 8 légendaires OK');
 if(Number(process.argv[2])>0){
 const games=Number(process.argv[2]||30), rows=[];

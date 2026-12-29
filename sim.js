@@ -90,8 +90,8 @@ const LAYOUTS = {
 
 class Sim {
   /** uni : { g, slide, bounce, soupRound, style, decor }, voir univers.js. fast : mode Éclair. arms : arsenal réduit des premières parties. avoid : reliefs récents, à ne pas refaire tout de suite. */
-  constructor({ seed, W, H, players, menu, uni = {}, avoid = [], fast = false, arms = null, tuto = false }) {
-    Object.assign(this, { W, H, menu: !!menu, seed, avoid });
+  constructor({ seed, W, H, players, menu, lesson=0, uni = {}, avoid = [], fast = false, arms = null, tuto = false }) {
+    Object.assign(this, { W, H, lesson, menu: !!menu, seed, avoid });
     this.style = uni.style || 'doux'; this.G = uni.g || G; this.slide = uni.slide || .8; this.bounce = uni.bounce || .26; this.soupRound = fast ? 2 : uni.soupRound || SOUP_ROUND; this.fast = fast; this.power = fast ? 1.2 : 1; this.arms = arms;
     this.decor = { tonneaux: 0, tremplins: 0, vent: 0, meteores: 0, ...(menu ? {} : uni.decor) }; if (fast && !menu) this.decor.meteores = Math.max(1, this.decor.meteores); this.tuto = tuto; if (tuto) { this.soupRound = 99; this.decor = { tonneaux: 0, tremplins: 0, vent: 0, meteores: 0 }; } this.props = []; this.wind = 0; this.meteors = [];
     const k = this.slow = Math.sqrt(this.G / G); this.jumpMax = JUMP_MAX * (k < 1 ? k * 1.12 : 1); this.shotMax = SHOT_MAX * (k < 1 ? k * 1.05 : 1);

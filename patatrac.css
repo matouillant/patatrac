@@ -537,3 +537,38 @@
  #pool button img{width:clamp(18px,6.6vh,31px)}
  #pool button b{font-size:11px}
 }
+
+/* Catapulte 3.9 */
+#menu .poster{bottom:165px}
+#menu .sheet{background:radial-gradient(ellipse at 38% -8%,#fffff8,#fff4ce 65%,#f3d09a);box-shadow:inset 0 4px #fffef1,inset 0 -6px #b960272d,0 6px var(--ink),0 13px 22px #54242c66}
+#menu .brand{display:block;color:#763f32;letter-spacing:2px;text-align:center;font:400 18px/1 'Lilita One',sans-serif}
+#menu #modeNote{margin:4px auto 0}
+#menu #skipIntro{order:6;justify-self:center;align-self:center;color:#684264;padding:6px 12px 4px;text-decoration:underline;text-underline-offset:3px;font-size:14px}
+#menu #play{position:relative;overflow:hidden;border-radius:26px 23px 26px 22px;box-shadow:inset 0 4px #ffae82,inset 0 -6px #a6003c8f,0 4px var(--ink);background:radial-gradient(ellipse at 42% 0%,#ff8962,#ff4a38 54%,#e31a3b)}
+#menu #play:before,#menu #play:after{content:'';position:absolute;inset:auto 6% 6px auto;width:72px;height:53px;border-radius:55% 40% 50% 46%;background:repeating-radial-gradient(ellipse at 48% 62%,transparent 0 3px,#880d3514 3px 4px,#fff2ac33 4px 5px);transform:rotate(-25deg)}
+#menu #play:after{width:42px;height:9px;inset:9px auto auto 6%;background:#ffdfbea1;transform:rotate(-8deg)}
+#menu #play:active{transform:translateY(3px) scale(1.015,.94)}
+#menu .last .btn,#skin{box-shadow:inset 0 3px white,inset 0 -4px #b8724636,0 3px var(--ink)}
+#comboHud{position:fixed;top:max(68px,calc(env(safe-area-inset-top) + 60px));left:50%;transform:translateX(-50%) rotate(-3deg);border:3px solid #351532;border-radius:22px 18px 24px 20px;box-shadow:inset 0 3px #fff6a9,inset 0 -3px #ec871e,0 4px #351532;background:#ffd640;color:#351532;font:400 clamp(16px,3vw,24px)/1.1 'Lilita One',sans-serif;padding:7px 14px;white-space:nowrap;pointer-events:none;z-index:2}
+#panel.elan #hint.perfect{color:#2c1730;background:#ffe361;box-shadow:inset 0 -3px #f7a727,0 3px #2c1730}
+#panel.elan #hint{white-space:normal;text-align:center;max-width:96%;width:max-content}
+#panel.elan #pad.aimHere{box-shadow:0 0 0 3px #44e2e4}
+#aimHere{color:#fff;background:linear-gradient(#ff6745,#ee243e);text-shadow:0 2px #a91636}
+#cartes .freeSkills .locked em{background:#523d61}
+#recap{font-size:15px;background:#ffe2a3;border-radius:13px;padding:8px}
+#end .card{margin:auto;min-width:0}
+#end .card .btn{font-size:clamp(16px,4vw,21px)}
+#end img{height:min(138px,18vh)}
+@media(min-aspect-ratio:11/10){#menu .poster{bottom:0}}
+@media(max-height:500px){
+ #menu .sheet{gap:6px}
+ #menu #modeNote{display:none}
+ #menu #skipIntro{padding:3px 10px 0}
+ #menu .brand{font-size:15px}
+ #end .card{width:min(580px,97vw);gap:5px;padding:10px}
+ #end img{display:none}
+ #end h2{font-size:25px}
+ #end td,#end th{padding:2px 4px}
+ #end .btn{min-height:38px}
+ #comboHud{top:48px}
+}
