@@ -1,4 +1,4 @@
-/* Catapulte 3.9. Une manche comprend un élan puis un pouvoir en plein vol.
+/* Catapulte 3.9.1. Une manche comprend un élan puis un pouvoir en plein vol.
    À l'arrêt sur image, les intentions sont facultatives. Sans survivant, un duel départage les derniers tombés.
    Fusée et Bouclier restent gratuits. Le deck est permanent, le butin violet à usage unique. */
 (function (root) {
@@ -92,7 +92,7 @@ const ARENES = {
 class Elan extends Sim {
   constructor(o) {
     const d = o.uni && o.uni.decor || {}; super({ ...o, arms: [], uni: { ...o.uni, decor: { tonneaux: 2, tremplins: d.tremplins ? 2 : 1 } } });
-    this.elan = true; this.soupRound = 6; this.vMax = ELAN * (this.slow < 1 ? this.slow * 1.08 : 1); this.gel = GEL / this.slow; this.clock = 0; this.last = {}; this.beat = 0;
+    this.elan = true; this.soupRound = 6; this.vMax = ELAN * (this.slow < 1 ? this.slow * 1.08 : 1); this.gel = GEL / this.slow; this.clock = 0; this.last = {}; this.contacts = 0; this.beat = 0;
     this.ices = []; this.gates = [];
     this.reverse=0; this.vortex=null;
     const presets=Object.values(DECKS);
@@ -830,7 +830,7 @@ class Elan extends Sim {
   }
   /** Mort subite : une île neuve, tout le monde à 150 %, l'énergie au maximum et une soupe qui monte vite. */
   startDuel(tied){
-    this.links=[];this.duel=true;this.duelStart=this.round;this.duelEnd=this.round+(this.round>=7?1:2);this.fracture=null;
+    this.links=[];this.contacts=0;this.last={};this.duel=true;this.duelStart=this.round;this.duelEnd=this.round+(this.round>=7?1:2);this.fracture=null;
     this.phase='plan';this.soup=this.soup0;this.soupRound=this.round+2;
     this.mask.fill(0); Object.assign(this,{lands:[],cuts:[],props:[],crates:[],projs:[],ices:[],gates:[],rings:[],routes:[],nextCrate:null,vortex:null,reverse:0,brokenRails:15});
     this.ile(.5,.54,.245,58,9);
@@ -874,9 +874,43 @@ class Elan extends Sim {
     this.events.push({t:'hurt',id:c.id,n,x:c.x,y:c.y});
   }
   bump(a, b) {
-    if (!a.alive || !b.alive || a.fly || b.fly || (a.ground && b.ground && a.big + b.big < 2.1)) return; const ra = R * a.big, rb = R * b.big, dx = b.x - a.x, dy = (b.y - rb) - (a.y - ra), d = Math.hypot(dx, dy) || 1; if (d > ra + rb + 5) return; // un géant grandit vers le haut
-    const nx = dx / d, ny = dy / d, push = Math.max(0, Math.min(2 * R, ra + rb - d) / 2), place = (c, s) => { const x = c.x + nx * push * s, y = c.y + ny * push * s; if (!this.touch(x, y, R - 2)) { c.x = x; c.y = y; } }; if (b.big <= a.big && !(b.anchor>0)) place(b, 1); if (a.big <= b.big && !(a.anchor>0)) place(a, -1);
-    const close = (a.vx - b.vx) * nx + (a.vy - b.vy) * ny, key = a.id * 4 + b.id; if (close < 40 || this.clock - (this.last[key] ?? -9) < .16) return; this.last[key] = this.clock;
+    const key = Math.min(a.id,b.id)*4 + Math.max(a.id,b.id), bit = 1 << key;
+    if (!a.alive || !b.alive || a.fly || b.fly) { this.contacts &= ~bit; return; }
+    const ra = R*a.big, rb = R*b.big, dx = b.x-a.x, dy = (b.y-rb)-(a.y-ra);
+    const d = Math.hypot(dx,dy), gap = d-ra-rb;
+    // Un contact persiste malgré les petites oscillations du sol entre deux images.
+    if (gap > 16) this.contacts &= ~bit;
+    if (gap > 5 || (a.ground && b.ground && a.big+b.big < 2.1)) return;
+    const nx = d ? dx/d : (a.id < b.id ? 1 : -1), ny = d ? dy/d : 0;
+    const push = Math.max(0, Math.min(2*R,-gap)/2);
+    const place = (c,sign) => {
+      const x=c.x+nx*push*sign, y=c.y+ny*push*sign;
+      if (!this.touch(x,y,R-2)) { c.x=x; c.y=y; }
+    };
+    if (b.big <= a.big && !(b.anchor>0)) place(b,1);
+    if (a.big <= b.big && !(a.anchor>0)) place(a,-1);
+    const close = (a.vx-b.vx)*nx + (a.vy-b.vy)*ny;
+    if (close <= 0) return;
+    if ((this.contacts & bit) || close < 90*this.slow || this.clock-(this.last[key] ?? -9)<.16) {
+      if (gap > 0) return;
+      this.contacts |= bit;
+      // Annuler seulement la compression, sans dégâts ni nouvelle impulsion.
+      const freeA = !a.ground && !a.anchor && !a.frozen;
+      const freeB = !b.ground && !b.anchor && !b.frozen;
+      const share = close / (Number(freeA)+Number(freeB) || 1);
+      if (freeA) { a.vx-=nx*share; a.vy-=ny*share; }
+      if (freeB) { b.vx+=nx*share; b.vy+=ny*share; }
+      // Faire glisser le légume du haut si les centres sont exactement alignés.
+      const top=ny>0?a:b, base=ny>0?b:a;
+      if (Math.abs(ny)>.94 && (base.ground || base.anchor || base.frozen) &&
+          (top===a?freeA:freeB) && Math.abs(top.vx)<44) {
+        const side=Math.sign(top.x-base.x) || Math.sign(top.vx) || (top.x<this.W/2?1:-1);
+        top.vx=side*44;
+      }
+      return;
+    }
+    this.contacts |= bit;
+    this.last[key]=this.clock;
     // Résoudre les deux parades avant de modifier les vitesses.
     if(a.shield && b.shield){
       a.shield=b.shield=0;

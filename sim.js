@@ -361,14 +361,22 @@ class Sim {
       const [nx, ny] = n;
       for (let q = 0; q < R && n; q++) { b.x += n[0]; b.y += n[1]; n = this.touch(b.x, b.y, R); }
       const vn = b.vx * nx + b.vy * ny;
-      if (vn < -60 && ny < -.3 && (b.hops || 0) < 3) { // un trampoline renvoie très haut
-        const t = this.props.find(o => o.k === 'tremplin' && o.ground && Math.abs(o.x - b.x) < 34 && Math.abs(o.y + 15 - b.y - R) < 20);
-        if (t) { b.hops = (b.hops || 0) + 1; b.vy = -900 * this.slow; b.vx *= .96; b.rub = 0; if (b.id !== undefined) this.events.push({ t: 'boing', id: b.id, x: t.x, y: t.y, i: this.props.indexOf(t) }); break; }
+      // Une impulsion par légume et par tour, y compris dans la prévision.
+      // Au retour, le tapis amortit la chute sans neutraliser les cartes de rebond.
+      const pad = vn < 0 && ny < -.5 && this.props.find(o => o.k === 'tremplin' && o.ground &&
+        Math.abs(o.x - b.x) < 34 && Math.abs(o.y + 15 - b.y - R) < 20);
+      if (pad && !b.hops && b.vy > 140 * this.slow) {
+        b.hops = 1;
+        const speed = Math.min(640 * this.slow, 360 * this.slow + .42 * b.vy);
+        b.vy = -Math.min(speed, Math.sqrt(2 * this.G * Math.max(0, b.y - R - 12)));
+        b.vx *= .96; b.rub = 0;
+        if (b.id !== undefined) this.events.push({ t:'boing', id:b.id, x:pad.x, y:pad.y, i:this.props.indexOf(pad) });
+        break;
       }
       b.hit = -vn; b.rub++;
       if (vn < 0) {
         const tx = b.vx - vn * nx, ty = b.vy - vn * ny;
-        const e = -vn < 120 ? .2 : this.bounce; b.vx = tx * this.slide - vn * e * nx; b.vy = ty * this.slide - vn * e * ny;
+        const e = pad && !(b.boing > 0 || b.ric) ? .06 : -vn < 120 ? .2 : this.bounce; b.vx = tx * this.slide - vn * e * nx; b.vy = ty * this.slide - vn * e * ny;
       }
       const sp = Math.hypot(b.vx, b.vy);
       if ((ny < -.5 && sp < 80) || (b.rub > 70 && sp < 140 && ny < -.05) || b.rub > 110) // coincé dans un creux : il s'y pose
