@@ -1,14 +1,15 @@
 'use strict';
-// node tests/rythme.cjs [nombre de séries, de 1 à 30]
+// node tests/rythme.cjs [nombre de séries, de 1 à 30] [simple]
 const {Elan}=require('../elan.js');
 const {Univers}=require('../univers.js');
 const {rng}=require('../sim.js').Patatrac;
+const simple=process.argv[3]==="simple";
 const count=Number(process.argv[2]??30);
 if(!Number.isInteger(count)||count<1||count>30)throw Error('Choisir entre 1 et 30 séries.');
 function match(i,n){
   const seed=40000+37*i,tall=i%2;
   const players=['patate','brocoli','avocat','chou'].slice(0,n).map(id=>({veg:{id}}));
-  const s=new Elan({W:tall?742:1344,H:tall?1040:690,uni:Univers[i%5].phys,seed,
+  const s=new Elan({simple,W:tall?742:1344,H:tall?1040:690,uni:Univers[i%5].phys,seed,
     selection:Elan.DECKS.Destructeur,players});
   let first=0,active=0;
   while(s.phase!=='over'){

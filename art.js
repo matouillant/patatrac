@@ -205,6 +205,17 @@ function loot(c,k){
   badge(c,k,k==='or'?'#ffe956':'#fcffff');c.restore();
 }
 function power(c,k,x=0,y=0,w=64,h=64){
+  if(k==='petitpois'){
+    c.save();c.translate(x,y);c.scale(w/64,h/64);c.lineCap='round';
+    for(const [color,width] of [[INK,7],['#cded51',3]]){
+      c.strokeStyle=color;c.lineWidth=width;c.stroke(D('M6 38L27 27M14 48L34 37M30 50L41 40'));
+    }
+    pellet(c,40,25,20,20,'#edff87','#86cc32','#348537');
+    shine(c,34,17,7,4,-.48,.9);
+    c.fillStyle=INK;c.fill(D('M40 23L46 25L45 30L42 30ZM51 24L55 20L54 28L52 28Z'));
+    c.strokeStyle=INK;c.lineWidth=2;c.stroke(D('M45 35Q48 32 52 33'));
+    c.restore();return;
+  }
   if(['ricochet','filet','piment'].includes(k)){
     c.save();c.translate(x,y);c.scale(w/64,h/64);c.lineJoin=c.lineCap='round';
     if(k==='ricochet'){

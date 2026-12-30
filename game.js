@@ -11,7 +11,9 @@ try { Object.assign(set, JSON.parse(localStorage.getItem('patatrac-2') || '{}'))
 if (set.games < 0) set.games = set.tut >= 2 || set.recent.length ? 9 : 0; // qui a déjà joué garde tout son arsenal, sans tutoriel
 set.mode='catapulte';set.local=1;set.bots=Math.max(1,Math.min(3,set.bots));
 if(!Number.isInteger(set.intro))set.intro=set.essai || set.vu || set.recent.length ? 2 : 0;
-const guided=()=>set.intro<2;
+if(set.rules!=='strategy')set.rules='simple';
+const simple=()=>set.rules==='simple';
+const guided=()=>!simple() && !!set.practice && set.intro<2;
 if(!Elan.valid(set.deck))set.deck=[...Elan.DECKS.Destructeur];
 set.savedDecks=Array.from({length:3},(_,i)=>Elan.valid(set.savedDecks?.[i])?set.savedDecks[i]:null);
 const cookingLabels=['Cru','Al dente','Bien cuit','Purée'];
@@ -257,6 +259,7 @@ function goal() {
       for(let i=0;i<=stop;i+=3) pts.push(p.path[i]);
       pts.push(p.path[stop]);
     }
+    if(G.mode==='plan' && p?.vise?.shot)pts.push(at(p.vise.shot));
     if(G.mode==='plan' && p?.vise?.zone)pts.push(at(p.vise.zone));
     if(s.phase==='freeze' && (!p?.path || CARTES[p.k]?.inertia)) for(const v of G.vel||[]) pts.push(...v.pts);
     if(!calm && G.mode==='plan' && s.phase==='freeze'){
@@ -525,6 +528,10 @@ function handle(e) {
       if (e.k === 'ressort') Snd.spring(); else if (e.k === 'geant') Snd.tone(140, 420, .35, 'square', .1); else if (e.k === 'aimant') Snd.tone(520, 180, .5, 'sawtooth', .07); else if (e.k === 'ballon') Snd.tone(300, 760, .3, 'sine', .2); else if (e.k === 'fusee') Snd.whoosh(); else if (e.k !== 'bombe') Snd.shoot(); if (e.k === 'fusee' && e.or) Snd.noise(.5, 900, .3, 400);
       for (let i = 0; i < N(16); i++) { const q = CARTES[e.k].direct||CARTES[e.k].inertia ? rnd(6.283) : Math.atan2(-e.u.y, -e.u.x) + rnd(-.7, .7), z = rnd(80, 380); fx('puff', e.x, e.y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .25, e: .7, l: .5, c: pick([k, 0xffffff]), d: 20 }); } break; }
     case 'swap': { Snd.pop(); Snd.tone(700, 260, .16, 'sine', .2); word('Hop, à ma place !', e.x1, e.y1 - 84, '#9fe0ff', 26); for (const [x, y] of [[e.x, e.y], [e.x1, e.y1]]) { fx('ring', x, y, { s: 1.2, e: .1, l: .35, c: 0x9fe0ff, d: 45 }); for (let i = 0; i < N(12); i++) { const q = rnd(6.283), z = rnd(60, 260); fx('puff', x, y, { vx: Math.cos(q) * z, vy: Math.sin(q) * z, dr: 4, s: .2, e: .6, l: .4, c: pick([0x9fe0ff, 0xffffff]), d: 35 }); } } for (const id of [e.by, e.to]) { const o = G.sim.chars[id]; o.px = o.x; o.py = o.y; } break; }
+    case 'peaPop':
+      Snd.tone(470,165,.095,'triangle',.13);
+      for(let i=0;i<N(10);i++)fx('puff',e.x,e.y,{vx:rnd(-155,155),vy:rnd(-180,80),g:400,s:.35,e:.05,l:.28,c:pick([0xc3ff47,0x71ba36,0xeeffab]),d:31});
+      break;
     case 'smash': {
       const victim=actors[e.to],speed=Math.hypot(victim.c.vx,victim.c.vy);
       const f=clamp(Math.max(e.v,speed*.86)/1200,.15,1.2);
@@ -1058,7 +1065,7 @@ function portal(g,x,y) {
   g.lineStyle(6,0xc578ff,1).strokeEllipse(x,y,46,87);
   g.lineStyle(3,0xffdaff,.9).strokeEllipse(x,y,27+7*Math.sin(V.t*9),68);
 }
-const TEINTE = { ricochet:0xffa43a,piment:0xff441e,filet:0x50fbd9, ...Object.fromEntries(Elan.LEGENDS.map(k=>[k,0xd990ff])), bouclier:0x48ffdf,ancre:0x4bd4ff,tornade:0x5afffa,glace:0x82eaff,portail:0xe594ff,gant:0xff5252,retour:0xffcc48,essaim:0xffd21e, enclume: 0xffc12e, bombe: 0xff5a2a, fusee: 0xff8a5a, ballon: 0xff7a9a, ressort: 0xffe9c0, geant: 0xffd05a, aimant: 0xff6a6a, echange: 0x9fe0ff };
+const TEINTE = { petitpois:0x9fe839, ricochet:0xffa43a,piment:0xff441e,filet:0x50fbd9, ...Object.fromEntries(Elan.LEGENDS.map(k=>[k,0xd990ff])), bouclier:0x48ffdf,ancre:0x4bd4ff,tornade:0x5afffa,glace:0x82eaff,portail:0xe594ff,gant:0xff5252,retour:0xffcc48,essaim:0xffd21e, enclume: 0xffc12e, bombe: 0xff5a2a, fusee: 0xff8a5a, ballon: 0xff7a9a, ressort: 0xffe9c0, geant: 0xffd05a, aimant: 0xff6a6a, echange: 0x9fe0ff };
 /** Ce que porte un légume pendant sa carte : enclume, fusée, ballon ou aimant. */
 function kit(a, c, x, y, b) {
   if(c.spice){
@@ -1091,7 +1098,7 @@ function drawShots() {
   const sim = G.sim, seen = new Set(sim.projs);
   shots.forEach((im, p) => { if (!seen.has(p)) { im.destroy(); shots.delete(p); } });
   for (const p of sim.projs) {
-    let im = shots.get(p); const w = p.w === 'pois' ? 'pea' : p.w, zs = { pea: .26, pepin: .32, popcorn: .36, grain: .34, meteore: .95, fantome: .5, petard: .5 }[w] || .56; if (!im) { im = spr(w === 'fantome' ? 'tomate' : w==='tnt'?'mine':w, p.x, p.y, 26); im.setScale(zs / K); shots.set(p, im); p.tr = []; }
+    let im = shots.get(p); const w = p.w === 'pois' ? 'pea' : p.w, zs = { pea: .43, pepin: .32, popcorn: .36, grain: .34, meteore: .95, fantome: .5, petard: .5 }[w] || .56; if (!im) { im = spr(w === 'fantome' ? 'tomate' : w==='tnt'?'mine':w, p.x, p.y, 26); im.setScale(zs / K); shots.set(p, im); p.tr = []; }
     const x = mix(p, 'x'), y = mix(p, 'y'); im.setScale(zs * V.big / K).setPosition(x, y).setRotation(p.w === 'carotte' || p.w === 'asperge' ? Math.atan2(p.vy, p.vx) : p.stuck ? 0 : V.t * (p.vx < 0 ? -9 : 9));
     if (WEAPONS[p.w].fuse && WEAPONS[p.w].fuse - p.age < .7) im.setScale((.56 + Math.sin(V.t * 34) * .09) * V.big / K);
     p.tr.push(x, y); if (p.tr.length > 26) p.tr.splice(0, 2);
@@ -1207,6 +1214,19 @@ function netLine(g,l){
 function drawCard(p, c, col) {
   const v=p.vise;if(!v)return;
   const z=1/V.z,b=V.big,k=TEINTE[p.k],o=v.zone;
+  if(v.shot){
+    const {x,y,kind}=v.shot,d=Math.hypot(x-c.x,y-c.y)||1;
+    const tint=kind==='barrel'||kind==='rail'?0xffc43d:0xc2fa46;
+    for(let i=34*b;i<d-8*z;i+=13*z){
+      const X=c.x+(x-c.x)*i/d,Y=c.y+(y-c.y)*i/d;
+      gAim.fillStyle(0x261835,.9).fillCircle(X,Y,4*z);
+      gAim.fillStyle(tint,1).fillCircle(X,Y,2.6*z);
+    }
+    if(!v.foes.length){
+      gAim.lineStyle(5*z,0x261835,1).strokeCircle(x,y,8*z);
+      gAim.lineStyle(2.5*z,tint,1).strokeCircle(x,y,8*z);
+    }
+  }
   if(v.link)netLine(gAim,v.link);
   if(p.k==='ancre'||p.k==='piment'){
     gAim.lineStyle(4*z,k,1).strokeCircle(c.x,c.y-8*b,46*b);
@@ -1344,7 +1364,7 @@ function start(){
   if(G.busy || !S)return;
   Snd.on();Snd.tap();G.busy=true;
   const lesson=guided()?set.intro+1:0,n=1+(lesson||set.bots);
-  const spec=newSpec(false,n);
+  const spec=newSpec(false,n);spec.simple=simple();
   if(lesson){
     spec.lesson=lesson;
     spec.uni=lesson===1?'potager':'banquise';
@@ -1355,7 +1375,7 @@ function start(){
   begin(['j',...Array(n-1).fill('bot')],spec);
 }
 function begin(who, spec, names, skins) {
-  const sig = who.join() + (names || ''); if (sig !== G.sig) { G.sig = sig; G.wins = {}; } let mine = 0; const list = skins || who.map(k => k === 'j' ? set.skins[mine++] : null);
+  const sig = set.rules + who.join() + (names || ''); if (sig !== G.sig) { G.sig = sig; G.wins = {}; } let mine = 0; const list = skins || who.map(k => k === 'j' ? set.skins[mine++] : null);
   G.names = names || null; G.result = null; G.best = G.fin = null; G.dead = []; G.kegs = 0; G.n = 0;
   ripples.length=0;
   G.game = (G.game || 0) + 1; G.fellAt = undefined; G.fore = null; G.think = []; G.gen = null; G.intents = []; G.rushing = false; show('rush', false); G.who = who; G.humans = who.filter(k => k === 'j').length; G.paused = false; G.lastW = {}; G.lastF = {}; G.plan = null; G.view = 'auto'; G.look = null; hot.length = 0;
@@ -1365,7 +1385,9 @@ function begin(who, spec, names, skins) {
   G.summary='';G.focus=null;G.riseAt=-1;G.lastZoom=-1;G.slow=0;G.comboUntil=0;$('comboHud').hidden=true;
   $('hud').innerHTML='';hud();layout(false);applyPost();$('msg').textContent='';
   G.tuto=false;breeze();
-  if(!spec.lesson)say(G.level,1050,'Anneaux · '+RINGS[G.sim.arenaKind].name);
+  $('panel').classList.toggle('simple',G.sim.simple);
+  if(G.sim.simple)say('Catapulte · Simple',1050,'Éjecte tes rivaux dans la soupe !');
+  else if(!spec.lesson)say(G.level,1050,'Anneaux · '+RINGS[G.sim.arenaKind].name);
   G.wait=spec.lesson ? .18 : .85;G.mode='intro';
 }
 function newRound() {
@@ -1411,6 +1433,7 @@ function threatTip(){
     return 'Glisse la Fusée vers ton rival';
   }
   if(G.sim.lesson===2 && G.sim.round<=2 && G.sim.chars[0].energy>=2)return 'Touche Bombe près d’un rival ou vise avec Fusée';
+  if(G.sim.simple && !+set.intents)return 'Glisse une arme ou touche le Bouclier';
   if(!+set.intents)return playTip;
   const by=G.sim.chars.filter(c=>c.alive && G.intents[c.id]?.kind==='attaque' && G.intents[c.id].to?.includes(G.cur));
   G.threat=by.length>0;
@@ -1449,16 +1472,16 @@ function drawIntents(){
 function planElan() {
   const c = G.sim.chars[G.cur], two = G.sim.phase === 'freeze'; hold=padMove=null;pad.classList.remove('on'); G.plan = { elan: true, beat: two ? 2 : 1, first: 'jump', m: 'saut', wait: 0 }; G.mode = 'plan'; G.step = 1; G.drag = G.knob = null; G.gens = {}; G.reach = null;
   $('pad').classList.add('fixed');
-  G.left = G.full = G.sim.lesson===1 ? Infinity : G.sim.lesson===2 ? (two?22:16) : (two?13:10); $('panel').classList.remove('down', 'ghost'); $('pad').dataset.b = two ? 2 : 1; $('pad').classList.remove('busy'); $('hold').textContent = 'Rester'; if(two)showHand(c); draft(c); pull(0, 0);
+  G.left = G.full = G.sim.simple || G.sim.lesson===1 ? Infinity : G.sim.lesson===2 ? (two?22:16) : (two?13:10); $('panel').classList.remove('down', 'ghost'); $('pad').dataset.b = two ? 2 : 1; $('pad').classList.remove('busy'); $('hold').textContent = 'Rester'; if(two)showHand(c); draft(c); pull(0, 0);
   G.threat=false;
   $('hint').textContent=two?threatTip():launchHint();
   $('pad').classList.remove('aimHere');$('hint').classList.remove('perfect');
-  $('launchTip').querySelector('small').textContent=G.sim.lesson===1?'Éjecte ton rival dans la soupe.':'Puis joue une carte.';
+  $('launchTip').querySelector('small').textContent=G.sim.simple?'Puis choisis une arme en vol.':G.sim.lesson===1?'Éjecte ton rival dans la soupe.':'Puis joue une carte.';
   hud();
 }
 const dore = k => `${CARTES[k].name} doré${CARTES[k].fem ? 'e' : ''}`;
 const pic = q => thumb('power', q.k, '');
-const launchHint=()=>G.sim.fracture?.camper===0?'Ça craque sous toi ! Saute ailleurs':G.sim.duel?'Dernier debout ou le moins blessé !':G.sim.lesson===1?(G.sim.round>=4?'Reste au-dessus de la ligne rouge':'Glisse vers ton rival pour bondir'):G.sim.lesson===2?'Traverse les caisses pour gagner 2 ϟ':G.sim.rings?.length?'Vise le terrain ou touche un anneau':'Vise le terrain';
+const launchHint=()=>G.sim.fracture?.camper===0?'Ça craque sous toi ! Saute ailleurs':G.sim.duel?'Dernier debout ou le moins blessé !':G.sim.simple?(G.sim.round>=4?'Reste au-dessus de la ligne rouge':'Saute vers ton rival ou reste en place'):G.sim.lesson===1?(G.sim.round>=4?'Reste au-dessus de la ligne rouge':'Glisse vers ton rival pour bondir'):G.sim.lesson===2?'Traverse les caisses pour gagner 2 ϟ':G.sim.rings?.length?'Vise le terrain ou touche un anneau':'Vise le terrain';
 const playTip='● Touche   ➤ Glisse pour viser';
 const rulesCard={
   ricochet:['Vise une paroi. Tu accélères à chacun des trois premiers rebonds.', 'Chaque rebond accélère davantage.'],
@@ -1482,6 +1505,7 @@ const rulesCard={
   essaim:['Vise un rival. Un insecte le pique et lui vole 1 énergie si tu as de la place.', 'Un deuxième insecte poursuit un autre rival s’il y en a un.']
 };
 const purpose={
+  petitpois:'Tire tout droit',
   ricochet:'3 rebonds',piment:'Choc renforcé',filet:'Relie 2 rivaux',
   enclume:'Frappe au sol',bombe:'Explose ici',fusee:'Fonce tout droit',ballon:'Plane et refroidit',
   ressort:'Rebondis au sol',geant:'Fonce et écrase',aimant:'Attire les rivaux',echange:'Prends sa place',
@@ -1491,13 +1515,18 @@ const purpose={
 const cardName=q=>q.or?dore(q.k):CARTES[q.k].name;
 function draft(c) {
   const b=$('discard'), two=G.plan.beat===2;
-  b.classList.remove('active');b.hidden=two||!!G.sim.lesson;
+  b.classList.remove('active');b.hidden=two||!!G.sim.lesson||G.sim.simple;
   if(!two){
     b.disabled=!G.sim.routes[c.id]?.some(Boolean);
     b.textContent=b.disabled?'Élan libre':'Viser l’anneau';
   }
   const turn=G.sim.round+(two?0:1);
   $('nextCard').textContent=G.sim.duel?'Mort subite '+(turn-G.sim.duelStart)+'/'+(G.sim.duelEnd-G.sim.duelStart):'Tour '+turn+(two?' · 1 action':'');
+  $('energy').hidden=G.sim.simple;
+  if(G.sim.simple){
+    $('energy').replaceChildren();$('energy').removeAttribute('aria-label');
+    return;
+  }
   $('energy').innerHTML='<span>ϟ '+c.energy+'/5</span><div>'+Array.from({length:Elan.MAX_ENERGY},(_,i)=>'<i class="'+(i<c.energy?'lit':'')+'"></i>').join('')+'</div>';
   $('energy').setAttribute('aria-label',c.energy+' énergies sur 5. Recharge de 1 et bonus de 1 dès 15 dégâts dans le tour.');
 }
@@ -1508,18 +1537,23 @@ function inspectCard(i){
   if(G.mode!=='plan'||G.paused||G.plan.beat!==2||hold||G.drag||G.plan.wait)return;
   const c=G.sim.chars[G.cur],q=c.hand[i],d=CARTES[q.k],missing=d.cost-c.energy;
   G.paused=true;
-  $('sheetKind').textContent=(q.once?'Légendaire · Usage unique':d.cost?'Coût · '+d.cost+' énergie'+(d.cost>1?'s':''):'Gratuit')+' · Temps en pause';
+  $('sheetBack').textContent=G.sim.simple?'Retour aux armes':'Retour aux cartes';
+  $('sheetKind').textContent=G.sim.simple?'Mode Simple':(q.once?'Légendaire · Usage unique':d.cost?'Coût · '+d.cost+' énergie'+(d.cost>1?'s':''):'Gratuit')+' · Temps en pause';
   $('sheetTitle').textContent=cardName(q);
-  $('sheetBody').innerHTML=`<div class="previewCard${q.or?' golden':''}" data-family="${d.famille}">${deckPic(q.k)}<div>${d.detail||rulesCard[q.k][0]}</div></div>`+
+  $('sheetBody').innerHTML=`<div class="previewCard${q.or?' golden':''}" data-family="${d.famille}">${deckPic(q.k)}<div>${G.sim.simple && q.k==='bouclier'?'Bloque un choc ou renvoie le Petit pois vers le tireur. Tu gardes ton élan.':d.detail||rulesCard[q.k][0]}</div></div>`+
     (q.or?'<div class="goldEffect">★ '+rulesCard[q.k][1]+'</div>':'')+
-    (q.k==='bouclier' && c.recover?'<p>Disponible au prochain tour.</p>':charged(c,q)?'<p>Déjà actif. Garde ton énergie pour un autre pouvoir.</p>':missing>0?`<p>Il te manque ${missing} énergie${missing>1?'s':''}. Tu en regagnes 1, ou 2 dès 15 dégâts dans le tour.</p>`:d.direct?'<p>Un appui bref suffit. Tu n’as pas besoin de viser.</p>':'<p>Glisse depuis cette carte vers la cible, puis relâche.</p>')+
-    '<div class="afterPlay">'+(q.once?'Carte de caisse gratuite. Elle disparaît après usage.':q.or?'Le bonus doré disparaît après usage. Tu gardes la carte.':d.cost?'Tu gardes cette carte. Tu paies uniquement quand tu la joues.':'Tu peux utiliser ce pouvoir même à zéro énergie.')+'</div>';
+    (q.k==='bouclier' && c.recover?'<p>Disponible au prochain tour.</p>':charged(c,q)?'<p>Déjà actif. Garde ton énergie pour un autre pouvoir.</p>':missing>0?`<p>Il te manque ${missing} énergie${missing>1?'s':''}. Tu en regagnes 1, ou 2 dès 15 dégâts dans le tour.</p>`:d.direct?'<p>Un appui bref suffit. Tu n’as pas besoin de viser.</p>':'<p>Glisse vers la cible puis relâche pour agir.</p>')+
+    '<div class="afterPlay">'+(G.sim.simple?(q.k==='bouclier'?'Recharge pendant le tour suivant.':'Disponible à chaque tour.'):q.once?'Carte de caisse gratuite. Elle disparaît après usage.':q.or?'Le bonus doré disparaît après usage. Tu gardes la carte.':d.cost?'Tu gardes cette carte. Tu paies uniquement quand tu la joues.':'Tu peux utiliser ce pouvoir même à zéro énergie.')+'</div>';
   $('aimHere').hidden=!!d.direct || !Elan.usable(c,i);
   $('aimHere').onclick=()=>{
-    closeSheet();card(i);G.plan.armed=true;
-    pad.classList.add('aimHere');$('hint').textContent=d.name+' · Glisse sur le terrain pour viser';
+    closeSheet();card(i);armWeapon();
   };
   sheet.showModal();sheet.scrollTop=0;
+}
+function armWeapon(){
+  G.plan.armed=true;
+  pad.classList.add('aimHere');
+  $('hint').textContent=CARTES[G.plan.k].name+(G.sim.simple?' · Touche la cible ou glisse sur le terrain':' · Glisse sur le terrain pour viser');
 }
 function closeSheet(){sheet.close();G.paused=false;$('hint').textContent=threatTip();}
 sheet.oncancel=e=>{e.preventDefault();closeSheet();};
@@ -1542,12 +1576,12 @@ function showHand(c){
   pane.style.setProperty('--count',c.hand.length);
   const slot=(q,i)=>{
     const d=CARTES[q.k],cost=d.cost,locked=!Elan.usable(c,i),cool=q.k==='bouclier'&&c.recover;
-    const label=cool?'Recharge':charged(c,q)?'Actif':q.once?'Unique':cost?'ϟ '+cost:'Gratuit';
+    const label=cool?'Recharge':G.sim.simple?(d.direct?'Touche':'Glisse'):charged(c,q)?'Actif':q.once?'Unique':cost?'ϟ '+cost:'Gratuit';
     return `<div data-family="${d.famille}" class="carte ${q.k}${d.direct?' direct':''}${q.or?' or':''}${locked?' locked':''}" role="button" tabindex="0" data-i="${i}" data-k="${q.k}" aria-label="${cardName(q)}, ${d.direct?'appui direct':'glisser pour viser'}, ${label}${locked && !cool && !charged(c,q)?', énergie insuffisante':''}" aria-pressed="false">
-      <em>${cool?'Recharge':charged(c,q)?'Actif':locked?'Manque '+(cost-c.energy)+' ϟ':(d.direct?'● ':'➤ ')+label}</em>${deckPic(q.k)}<b>${d.name}</b><span>${q.or?d.or:purpose[q.k]||d.info}</span></div>`;
+      <em>${cool?'Recharge':charged(c,q)?'Actif':locked?'Manque '+(cost-c.energy)+' ϟ':(d.direct?'● ':'➤ ')+label}</em>${deckPic(q.k)}<b>${d.name}</b><span>${q.or?d.or:G.sim.simple && q.k==='bouclier'?'Bloque ou renvoie':purpose[q.k]||d.info}</span></div>`;
   };
   const group=base=>c.hand.map((q,i)=>(i<2||!!q.once)===base?slot(q,i):'').join('');
-  pane.innerHTML='<div class="freeSkills">'+group(true)+'</div><div class="paidSkills">'+group(false)+'</div>';
+  pane.innerHTML=G.sim.simple?c.hand.map(slot).join(''):'<div class="freeSkills">'+group(true)+'</div><div class="paidSkills">'+group(false)+'</div>';
   pane.classList.toggle('noPaid',!c.hand.some(q=>CARTES[q.k].cost));
 }
 function card(i) { const p = G.plan, q = G.sim.chars[G.cur].hand[i]; p.i = i; p.k = q.k; p.or = q.or; for (const e of $('cartes').querySelectorAll('.carte')) e.setAttribute('aria-pressed', +e.dataset.i === i); }
@@ -1574,6 +1608,7 @@ function pull(dx, dy) {
     if(danger)hint=c.rescue?'Grappin utilisé si chute':'Chute fatale !';
     else if(low)hint='La soupe va monter ici !';
     else if(n===1 && first.blocked)hint='Cible protégée';
+    else if(p.k==='petitpois' && !n)hint=({rail:'Casse la barrière',barrel:'Fait exploser le tonneau',wall:'Creuse le terrain',soup:'Dans la soupe'})[p.vise.shot.kind]||'Aucune cible sur la ligne';
     else if(p.k==='gant' && !n)hint='Hors de portée ou à couvert';
     else if(first?.perfect && !first.blocked)hint='★ Parfait · +20 % de poussée';
     else if(n===1 && first.contact)hint=first.dy<-.22?'Soulève la cible':first.dy>.22?'Rabat la cible':'Pousse de côté';
@@ -1688,7 +1723,12 @@ st.addEventListener('pointermove', e => {
 const up = e => {
   fingers.delete(e.pointerId); if (pinch && fingers.size < 2) pinch = null;
   const d = G.drag; if (!d || e.pointerId !== d.id) return; if (G.mode === 'plan') {
-    if (moved) { drag(moved); moved = null; } if (d.kind === 'elan') { G.drag = null; if(e.type==='pointercancel') pull(0,0); return release(); }
+    if (moved) { drag(moved); moved = null; } if (d.kind === 'elan') { G.drag = null; if(e.type==='pointercancel') pull(0,0);
+      else if(G.sim.simple && G.plan.armed && Math.hypot(e.clientX-d.x,e.clientY-d.y)<10){
+        const c=G.sim.chars[G.cur];
+        pull(e.clientX-(c.x-V.x)*V.z,e.clientY-(c.y-V.y)*V.z);
+      }
+      return release(); }
     if(!d.on && d.kind==='pan' && e.type==='pointerup' && G.plan.elan && G.plan.beat===1){
       const idx=d.target;
       if(idx>=0){ G.drag=null; return ringAssist(idx); }
@@ -1733,8 +1773,11 @@ const padUp = e => {
   if(!same || G.paused)return;
   if(cancel && G.plan.beat===2){
     pull(0,0);G.plan.pull=false;G.plan.k=null;
-    for(const el of $('cartes').children)for(const card of el.children)card.setAttribute('aria-pressed','false');
+    for(const card of $('cartes').querySelectorAll('.carte'))card.setAttribute('aria-pressed','false');
     $('hint').textContent=threatTip();return;
+  }
+  if(tap && quick && G.sim.simple && G.plan.beat===2 && !CARTES[G.plan.k].direct){
+    pull(0,0);G.plan.pull=false;armWeapon();return;
   }
   if(tap && quick && G.plan.beat===2 && CARTES[G.plan.k].direct && Elan.usable(G.sim.chars[G.cur],G.plan.i)){
     pull(0,-PULL);release();return;
@@ -1767,16 +1810,21 @@ function counts(){
     b.onclick=()=>{set.bots=clamp(set.bots+d,1,3);save();counts();Snd.tap();};
   }
   $('play').disabled=!S;$('play').textContent='Jouer';
-  $('modeNote').textContent=guided()?['Éjecte ton rival dans la soupe','Attrape une caisse en vol'][set.intro]:'Éjecte tes rivaux dans la soupe !';
+  $('collection').textContent=simple()?'Les armes':'Mes decks';
+  $('modeNote').textContent=simple()?'Fusée, Bouclier et Petit pois · Sans chrono':guided()?['Éjecte ton rival dans la soupe','Attrape une caisse en vol'][set.intro]:'Construis ton deck · 4 cartes au choix';
   $('sum').textContent=guided()?['Découverte 1/2 · 1 rival · Sans chrono','Découverte 2/2 · 2 rivaux · Caisses'][set.intro]:
     (set.uni==='hasard'?'Univers surprise':UNI.find(x=>x.id===set.uni).name)+' · '+set.bots+(set.bots===1?' rival':' rivaux');
   $('skipIntro').hidden=!guided();
 }
-function skipIntro(){set.intro=2;save();counts();}
+function skipIntro(){set.practice=false;set.intro=2;save();counts();}
 $('skipIntro').onclick=skipIntro;
 function worlds() {
   $('worlds').innerHTML = [{ id: 'hasard', name: 'Surprise' }, ...UNI].map(u => `<button data-u="${u.id}" aria-pressed="${set.uni === u.id}">${u.pal ? `<img alt="" src="${postcard(u)}">` : '<b class="fat">?</b>'}<span>${u.name}</span></button>`).join('');
   if(set.mode==='catapulte'){
+    if(simple()){
+      $('uNote').textContent='Trois armes pour tous, sans énergie ni caisses.';
+      return;
+    }
     const a=RINGS[set.uni];
     $('uNote').textContent=a?a.name+' · '+a.note:'Chaque univers a ses propres anneaux.';
     return;
@@ -1789,6 +1837,7 @@ function postcard(u) { // petite vue de l'univers, avec un bout de vrai terrain
 $('worlds').onclick = e => { const b = e.target.closest('button'); if (!b) return; Snd.on(); Snd.tap(); set.uni = b.dataset.u; save(); worlds(); counts(); newWorld(true, crowd()); };
 const segs = [];
 function seg(id, key, fn) { const el = $(id), draw = () => { for (const b of el.children) b.setAttribute('aria-pressed', b.dataset.v === String(set[key])); }; el.onclick = e => { const b = e.target.closest('button'); if (!b) return; set[key] = b.dataset.v; save(); draw(); Snd.on(); Snd.tap(); fn && fn(); }; segs.push(draw); draw(); }
+seg('oRules','rules',()=>{counts();worlds();});
 seg('oLvl','lvl',counts);seg('oMus','mus');seg('oSnd','snd');seg('oFps','fps',()=>{show('fps',!!+set.fps);});
 seg('oIntent','intents',()=>{
   G.intents=[];G.threat=false;
@@ -1815,7 +1864,7 @@ function requality() { // change de rendu en gardant la partie en cours
   buildTerrain(); for (const h of G.holes) h.length > 1 ? crater(...h, true) : crumb(h[0]); // on rejoue tous les trous sur le nouveau dessin
   tufts = tufts.filter(u => { if (done.solid(u.x, u.y + 3)) return true; u.im.destroy(); return false; }); buildActors(); applyPost();
 }
-$('custom').onclick = () => { Snd.on(); Snd.tap(); show('perso', true); }; $('persoOk').onclick=()=>{Snd.tap();skipIntro();show('perso',false);};
+$('custom').onclick = () => { Snd.on(); Snd.tap(); show('perso', true); }; $('persoOk').onclick=()=>{Snd.tap();if(!simple())skipIntro();show('perso',false);};
 $('help').onclick=()=>{Snd.on();Snd.tap();powerHelp();};
 $('play').onclick=start;
 show('fps', !!+set.fps); $('fps').textContent = '…';
@@ -1835,7 +1884,20 @@ const openDress = () => { Snd.on(); Snd.tap(); who = 0; wardrobe(); show('dress'
 $('lucky').onclick = () => { Snd.pick(); set.skins[who] = { v: pick(VEG).id, h: pick(HATS).id }; save(); wardrobe(); };
 $('dressOk').onclick = () => { Snd.tap(); show('dress', false); if (G.mode === 'menu') newWorld(true, crowd()); };
 $('elanBack').onclick=()=>show('elanHelp',false);
+$('lessons').onclick=()=>{
+  set.practice=true;set.intro=0;save();show('elanHelp',false);start();
+};
 function powerHelp(){
+  $('rulesTitle').textContent=simple()?'Catapulte · Simple':'Catapulte · Stratégie';
+  show('simpleGuide',simple());show('strategyGuide',!simple());
+  if(simple()){
+    const tips={
+      fusee:'Glisse pour foncer sur un rival ou te sauver de la soupe.',
+      bouclier:'Bloque un choc ou renvoie un pois. Recharge au tour suivant.',
+      petitpois:'Glisse pour tirer sans changer ton vol. Essaie aussi les tonneaux et les barrières !'
+    };
+    $('simpleList').innerHTML=Elan.SIMPLE.map(k=>'<div>'+deckPic(k)+'<span><b>'+CARTES[k].name+'</b>'+tips[k]+'</span></div>').join('');
+  }
   show('intentHelp',!!+set.intents);
   $('lootHelp').innerHTML=lootGuide();
   show('elanHelp',true);
@@ -1984,7 +2046,7 @@ $('saveSlots').onclick=e=>{
   $('deckList').value=i;Snd.pick();
 };
 $('albumBack').onclick=()=>show('album',false);
-$('collection').onclick=()=>showDeck(false);
+$('collection').onclick=()=>simple()?powerHelp():showDeck(false);
 $('albumOk').onclick=()=>{
   if(!Elan.valid(draftDeck))return;
   const launch=guided(); set.deck=[...draftDeck];skipIntro();show('album',false);
@@ -1992,13 +2054,13 @@ $('albumOk').onclick=()=>{
 };
 const options = game => {
   show('intentSetting',game?!!G.sim.elan:set.mode==='catapulte');
-  const ring=game && !G.sim.lesson && G.sim.elan && RINGS[G.sim.arenaKind];
+  const ring=game && !G.sim.simple && !G.sim.lesson && G.sim.elan && RINGS[G.sim.arenaKind];
   show('ringNote',!!ring);
   if(ring)$('ringNote').textContent=ring.name+' · '+ring.note+' Un passage par manche et par légume.';
   show('waterNote',!!game);
-  show('lootPause',!!game && G.sim.lesson!==1);
+  show('lootPause',!!game && !G.sim.simple && G.sim.lesson!==1);
   if(game && G.sim.elan)$('lootPause').innerHTML=lootGuide();
-  if(game)$('waterNote').textContent=(G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':G.sim.elan?'Chute fatale sans grappin. ':'Un colis donne un grappin de secours. ')+(G.sim.elan?'À 50 % de dégâts, la poussée double. À 100 %, elle triple. Les fissures orange cèdent en fin de tour. ':'')+'Chaque barre bleue casse après un rebond ou une explosion.';
+  if(game)$('waterNote').textContent=(G.sim.simple?'Chute fatale dans la soupe. ':G.sim.chars[G.cur]?.rescue?'Grappin prêt pour une chute. ':G.sim.elan?'Chute fatale sans grappin. ':'Un colis donne un grappin de secours. ')+(G.sim.elan?'À 50 % de dégâts, la poussée double. À 100 %, elle triple. Les fissures orange cèdent en fin de tour. ':'')+'Chaque barre bleue casse après un rebond ou une explosion.';
   G.paused=true; $('optsT').textContent = game ? 'Pause' : 'Réglages'; $('optsOk').textContent = game ? 'Reprendre' : 'Fermer'; $('opts').classList.toggle('game', !!game); show('quit', game); show('redo',game); show('opts', true); };
 $('redo').onclick=()=>{show('opts',false);start();};
 $('cfg').onclick=()=>{Snd.on();options(false);};

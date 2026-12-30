@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8">
-<title>Patatrac ! · Catapulte 3.9.1</title>
+<title>Patatrac ! · Catapulte 3.9.2</title>
 <link rel="preload" href="affiche.webp" as="image">
 <link rel="preload" href="legumes.webp?v=22" as="image">
 <link rel="preload" href="cartes.webp?v=22" as="image">
@@ -60,7 +60,13 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <div class="sheet">
     <button class="btn sq fat float" id="help" aria-label="Comment jouer">?</button><button class="btn sq float right" id="cfg" aria-label="Réglages"><svg width="24" height="24" viewBox="0 0 28 28" fill="none" stroke="currentColor" stroke-width="3.500" stroke-linecap="round"><path d="M3 8h8M19 8h6M3 20h4M15 20h10"/><circle cx="15" cy="8" r="3.500"/><circle cx="11" cy="20" r="3.500"/></svg></button><button class="btn float mid" id="skin">Vestiaire</button>
     <button class="btn go" id="play">Jouer</button><p id="sum"></p><button id="skipIntro" hidden>Passer la découverte</button>
-    <div><b class="brand">CATAPULTE</b><p id="modeNote"></p></div>
+    <div id="chooseRules">
+      <div id="oRules" role="group" aria-label="Règles de Catapulte">
+        <button data-v="simple">Simple</button>
+        <button data-v="strategy">Stratégie</button>
+      </div>
+      <p id="modeNote" aria-live="polite"></p>
+    </div>
     <div class="last"><button class="btn" id="custom">Personnaliser</button><button class="btn" id="collection">Mes decks</button></div>
   </div>
 </section>
@@ -163,7 +169,7 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
       <div class="num"><button data-n="bots,-1" aria-label="Un bot de moins">−</button><span><b id="nBots"></b> <i id="tBots" style="font-style:normal"></i></span><button data-n="bots,1" aria-label="Un bot de plus">+</button></div>
     </div>
     <div class="opts" id="lvlRow"><div class="seg" id="oLvl" style="grid-column:1/-1"><button data-v="0">Bots mous</button><button data-v="1">Normaux</button><button data-v="2">Durs</button></div></div>
-    <button class="btn go" id="persoOk">Valider la partie libre</button></div></div>
+    <button class="btn go" id="persoOk">Valider</button></div></div>
 <div class="over" id="dress" hidden><div class="card"><div class="seg" id="tabs"></div><div class="stagey"><img id="look" alt=""></div><h2 id="lookName"></h2><p id="lookPow" hidden></p><div id="vegs"></div><div id="hats"></div><div class="two"><button class="btn" id="lucky">Au hasard</button><button class="btn go" id="dressOk">C'est moi !</button></div></div></div>
 <dialog id="cardSheet" aria-labelledby="sheetTitle">
   <div id="sheetKind"></div>
@@ -172,14 +178,23 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <div class="sheetActions"><button id="aimHere" hidden>Viser sur le terrain</button><button id="sheetBack" autofocus>Retour aux cartes</button></div>
 </dialog>
 <div class="over" id="elanHelp" hidden><div class="card">
-  <h2>C’est toi le projectile !</h2>
+  <h2 id="rulesTitle">Catapulte</h2>
+  <div id="simpleGuide" hidden>
+    <p>Glisse pour sauter. En vol, glisse une arme ou touche-la puis vise sur le terrain.</p>
+    <div id="simpleList"></div>
+    <p>Vise sous un rival pour le soulever. Plus son % monte, plus il vole loin. La soupe élimine au premier contact.</p>
+    <p>Après deux tours sans élan, attention aux fissures sous tes pieds.</p>
+  </div>
+  <div id="strategyGuide">
   <ol id="elanSteps">
-    <li><b>Lance ton légume</b>Glisse dans la zone violette, vers la cible. Plus tu tires loin, plus tu accélères.</li>
-    <li><b>Choisis un pouvoir</b>● Touche pour agir. ➤ Glisse pour viser. Reviens sur la carte pour annuler. Appui long pour lire ou viser depuis le terrain.<span id="intentHelp"><i class="a">Attaque</i><i class="d">Défense</i><i class="f">Fuite</i></span></li>
-    <li><b>Éjecte tes adversaires</b>Le point jaune marque l’impact, la flèche rouge la poussée. Plus le % monte, plus ils volent loin. Avec le Gant, vise le bord du légume pour faire briller une étoile et pousser 20 % plus fort. La soupe élimine.</li>
+    <li><b>Lance ton légume</b>Glisse vers la cible. Plus tu tires loin, plus tu accélères.</li>
+    <li><b>Choisis un pouvoir</b>● Touche pour agir. ➤ Glisse pour viser. Appui long pour lire la carte.<span id="intentHelp"><i class="a">Attaque</i><i class="d">Défense</i><i class="f">Fuite</i></span></li>
+    <li><b>Éjecte tes adversaires</b>La flèche rouge indique la poussée. Plus le % monte, plus ils volent loin. Avec le Gant, vise l’étoile pour pousser 20 % plus fort. La soupe élimine.</li>
   </ol>
   <p id="powerRule"><b>2 énergies au départ · +1 par tour</b><br>+1 dès 15 dégâts dans le tour · +1 par K.O. · max. 5. Fusée et Bouclier gratuits. Le Bouclier se recharge en un tour. Après deux élans passés, surveille les fissures sous tes pieds.</p>
   <div id="lootHelp" class="lootGuide"></div>
+  <button class="btn" id="lessons">Essayer les deux parties guidées</button>
+  </div>
   <div class="two"><button class="btn" id="elanBack">Retour</button><button class="btn go" id="elanGo">C’est parti</button></div></div></div>
 <div class="over" id="album" hidden><div class="card deckPanel" role="dialog" aria-labelledby="deckTitle">
   <header class="deckHeader">
@@ -236,12 +251,12 @@ h1,h2,.fat{font-family:"Lilita One",Nunito,system-ui,sans-serif;font-weight:400;
   <button class="btn go" id="optsOk">Reprendre</button><div class="two acts"><button class="btn" id="redo">Recommencer</button><button class="btn" id="quit">Quitter</button></div></div></div>
 <div class="over" id="end" hidden><div class="card"><img id="endImg" alt=""><h2 id="endT"></h2><p id="best" hidden></p><p id="recap" hidden></p><table id="endS"></table><div class="two"><button class="btn" id="toMenu">Menu</button><button class="btn go" id="again">Revanche</button></div></div></div>
 
-<link rel="stylesheet" href="patatrac.css?v=391">
+<link rel="stylesheet" href="patatrac.css?v=392">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.90.0/phaser.min.js"></script>
-<script src="sim.js?v=391"></script>
-<script src="elan.js?v=391"></script>
-<script src="univers.js?v=391"></script>
-<script src="art.js?v=391"></script>
-<script src="ambiance.js?v=391"></script>
-<script src="game.js?v=391"></script>
+<script src="sim.js?v=392"></script>
+<script src="elan.js?v=392"></script>
+<script src="univers.js?v=392"></script>
+<script src="art.js?v=392"></script>
+<script src="ambiance.js?v=392"></script>
+<script src="game.js?v=392"></script>
 </body></html>
